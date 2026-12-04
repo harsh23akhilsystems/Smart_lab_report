@@ -1,0 +1,1609 @@
+{
+  "_comment": "Static consultation text used when AI fails. Patient-facing: run the medical-safety-review checklist on any change. No medicine names, doses or supplement advice.",
+  "version": "1.0.0",
+  "groups": {
+    "lipid": {
+      "principles": [
+        {
+          "title": "Choose fibre-rich whole foods",
+          "detail": "Oats, whole dals, rajma, chana and vegetables add fibre that may help lower cholesterol."
+        },
+        {
+          "title": "Cut down fried and sugary foods",
+          "detail": "Limit pakoras, namkeen, sweets and sugary drinks, which may raise triglycerides."
+        },
+        {
+          "title": "Use oil wisely",
+          "detail": "Use about 3–4 teaspoons of oil per person a day and rotate mustard, groundnut and rice-bran oils."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Soluble fibre",
+          "why": "May help reduce LDL cholesterol absorbed from food.",
+          "foodSources": [
+            "Oats",
+            "Isabgol husk",
+            "Rajma",
+            "Apples",
+            "Guava"
+          ]
+        },
+        {
+          "nutrient": "Omega-3 fats",
+          "why": "May help lower triglycerides.",
+          "foodSources": [
+            "Flaxseeds (alsi)",
+            "Walnuts",
+            "Chia seeds",
+            "Fish such as mackerel (bangda)"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Oats or dalia",
+          "reason": "Soluble fibre may help lower cholesterol."
+        },
+        {
+          "item": "Whole dals and sprouts",
+          "reason": "Protein and fibre without saturated fat."
+        },
+        {
+          "item": "A handful of nuts (almonds, walnuts)",
+          "reason": "Healthy fats that support heart health."
+        },
+        {
+          "item": "Leafy vegetables and salads",
+          "reason": "Fibre and antioxidants for the heart."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Deep-fried snacks (samosa, pakora, puri)",
+          "reason": "Extra fat and calories may raise cholesterol."
+        },
+        {
+          "item": "Sweets, mithai and sugary drinks",
+          "reason": "Sugar can raise triglycerides."
+        },
+        {
+          "item": "Vanaspati, bakery biscuits and puffs",
+          "reason": "Trans fats raise bad cholesterol."
+        },
+        {
+          "item": "Red and processed meat",
+          "reason": "High in saturated fat."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Diet high in fried or sugary foods",
+          "Low physical activity",
+          "Extra body weight",
+          "Family history",
+          "Low thyroid activity"
+        ],
+        "LOW": [
+          "Usually not a concern",
+          "Sometimes linked to low food intake"
+        ]
+      },
+      "questions": [
+        "What is my overall heart risk?",
+        "When should I repeat my lipid profile?",
+        "Could my thyroid be affecting my cholesterol?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Start the day with fibre",
+          "why": "Soluble fibre in oats and dalia may help lower the cholesterol your body absorbs from food.",
+          "foods": [
+            "Oats",
+            "Dalia",
+            "Rajma",
+            "Isabgol"
+          ],
+          "image": "oats"
+        },
+        {
+          "category": "fats",
+          "title": "Pick healthy fats, in small amounts",
+          "why": "Nuts and seeds give heart-friendly fats. Using less oil overall may help cholesterol and triglycerides.",
+          "foods": [
+            "Walnuts",
+            "Almonds",
+            "Flaxseeds (alsi)",
+            "Mustard oil"
+          ],
+          "image": "nuts"
+        },
+        {
+          "category": "swap",
+          "title": "Swap fried snacks for roasted ones",
+          "why": "Fried snacks add fat and calories that may raise cholesterol.",
+          "foods": [
+            "Roasted chana",
+            "Makhana",
+            "Sprouts chaat"
+          ],
+          "image": "legumes",
+          "swapFrom": "Samosa, pakora, namkeen"
+        },
+        {
+          "category": "limit",
+          "title": "Limit sweets and sugary drinks",
+          "why": "Sugar may raise triglycerides, a type of fat in the blood.",
+          "foods": [
+            "Mithai",
+            "Cold drinks",
+            "Packaged juice",
+            "Biscuits"
+          ],
+          "image": "sweets"
+        }
+      ]
+    },
+    "cardiac_risk": {
+      "principles": [
+        {
+          "title": "Protect your heart",
+          "detail": "Daily walking, less salt and fewer fried foods may help reduce heart risk markers."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Antioxidants",
+          "why": "Colourful vegetables and fruits may help reduce inflammation.",
+          "foodSources": [
+            "Amla",
+            "Guava",
+            "Tomatoes",
+            "Spinach",
+            "Carrots"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Colourful seasonal vegetables",
+          "reason": "Antioxidants may help reduce inflammation."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Smoking and tobacco",
+          "reason": "They greatly increase heart risk."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Inflammation or recent illness",
+          "Inherited factors",
+          "Extra body weight",
+          "Smoking"
+        ],
+        "LOW": [
+          "Usually not a concern"
+        ]
+      },
+      "questions": [
+        "How do these markers change my heart risk?",
+        "Do I need any further heart tests?"
+      ],
+      "dietCards": [
+        {
+          "category": "produce",
+          "title": "Fill half your plate with vegetables",
+          "why": "Vegetables add fibre and protective nutrients that support heart health.",
+          "foods": [
+            "Lauki",
+            "Bhindi",
+            "Spinach",
+            "Carrot"
+          ],
+          "image": "vegetables"
+        },
+        {
+          "category": "limit",
+          "title": "Cut down on salt and pickles",
+          "why": "Less salt may help keep blood pressure and heart risk lower.",
+          "foods": [
+            "Pickles",
+            "Papad",
+            "Namkeen",
+            "Instant noodles"
+          ],
+          "image": "salt"
+        }
+      ]
+    },
+    "thyroid": {
+      "principles": [
+        {
+          "title": "Use iodised salt",
+          "detail": "Iodine is needed to make thyroid hormone; use iodised salt but keep total salt moderate."
+        },
+        {
+          "title": "Eat regular, balanced meals",
+          "detail": "Regular meals with protein and fibre may help with tiredness and weight changes."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Selenium",
+          "why": "Helps the thyroid make and use its hormones.",
+          "foodSources": [
+            "Brazil nuts (1–2 a day)",
+            "Sunflower seeds",
+            "Mushrooms",
+            "Eggs",
+            "Fish"
+          ]
+        },
+        {
+          "nutrient": "Iodine",
+          "why": "Essential building block of thyroid hormone.",
+          "foodSources": [
+            "Iodised salt",
+            "Curd",
+            "Milk",
+            "Eggs",
+            "Fish"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Curd, paneer and milk",
+          "reason": "Provide iodine and protein."
+        },
+        {
+          "item": "Pumpkin and sunflower seeds",
+          "reason": "Provide zinc and selenium that support the thyroid."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Large amounts of raw cabbage, cauliflower and soy",
+          "reason": "In big raw portions they may affect thyroid function; cooked, moderate amounts are fine."
+        },
+        {
+          "item": "Highly processed packaged foods",
+          "reason": "They add salt and calories without nutrients."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Underactive thyroid",
+          "Autoimmune thyroid condition",
+          "Low iodine",
+          "Recent illness"
+        ],
+        "LOW": [
+          "Overactive thyroid",
+          "Recent illness",
+          "Effect of some treatments"
+        ]
+      },
+      "questions": [
+        "Is my thyroid underactive or overactive?",
+        "Do I need an antibody test?",
+        "When should I repeat my thyroid test?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Use iodised salt, in moderation",
+          "why": "Iodine is needed to make thyroid hormone. Use iodised salt, but keep the total amount moderate.",
+          "foods": [
+            "Iodised salt"
+          ],
+          "image": "salt"
+        },
+        {
+          "category": "protein",
+          "title": "Include protein in regular meals",
+          "why": "Balanced meals with protein support steady energy, which thyroid changes can affect.",
+          "foods": [
+            "Curd",
+            "Paneer",
+            "Dal",
+            "Eggs"
+          ],
+          "image": "curd"
+        }
+      ]
+    },
+    "diabetes": {
+      "principles": [
+        {
+          "title": "Balance your plate",
+          "detail": "Half vegetables, a quarter protein (dal, paneer, eggs) and a quarter whole grains."
+        },
+        {
+          "title": "Prefer whole grains",
+          "detail": "Choose millets (bajra, jowar, ragi), brown rice or multigrain atta over maida and white rice."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Fibre",
+          "why": "Slows the rise of blood sugar after meals.",
+          "foodSources": [
+            "Millets",
+            "Whole dals",
+            "Vegetables",
+            "Methi seeds"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Millet rotis (bajra, jowar, ragi)",
+          "reason": "Release sugar more slowly than refined flour."
+        },
+        {
+          "item": "Sprouts and chana chaat",
+          "reason": "Protein and fibre keep sugar steadier."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Sugar, jaggery and sweets",
+          "reason": "Raise blood sugar quickly."
+        },
+        {
+          "item": "Fruit juices and soft drinks",
+          "reason": "Liquid sugar raises blood sugar fast."
+        },
+        {
+          "item": "Maida foods (white bread, biscuits)",
+          "reason": "Refined flour raises sugar quickly."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Diet high in sugar and refined carbs",
+          "Low activity",
+          "Extra weight",
+          "Family history",
+          "Stress or poor sleep"
+        ],
+        "LOW": [
+          "Long gaps between meals",
+          "Heavy exercise without eating"
+        ]
+      },
+      "questions": [
+        "Am I at risk of diabetes?",
+        "How often should I check my sugar?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Choose whole grains and millets",
+          "why": "Whole grains release sugar slowly, which may help keep blood sugar steadier.",
+          "foods": [
+            "Bajra roti",
+            "Jowar roti",
+            "Ragi",
+            "Brown rice"
+          ],
+          "image": "millet"
+        },
+        {
+          "category": "protein",
+          "title": "Add protein to every meal",
+          "why": "Protein with meals may slow the rise in blood sugar after eating.",
+          "foods": [
+            "Dal",
+            "Chana",
+            "Paneer",
+            "Eggs"
+          ],
+          "image": "legumes"
+        },
+        {
+          "category": "swap",
+          "title": "Swap white rice for millets",
+          "why": "Smaller portions of slow-digesting grains may help sugar levels after meals.",
+          "foods": [
+            "Millet khichdi",
+            "Brown rice",
+            "Dalia"
+          ],
+          "image": "rice",
+          "swapFrom": "Large portions of white rice"
+        },
+        {
+          "category": "limit",
+          "title": "Limit sweets, juices and maida",
+          "why": "These raise blood sugar quickly.",
+          "foods": [
+            "Mithai",
+            "Fruit juice",
+            "Cold drinks",
+            "White bread"
+          ],
+          "image": "sugary_drink"
+        }
+      ]
+    },
+    "liver": {
+      "principles": [
+        {
+          "title": "Go easy on the liver",
+          "detail": "Avoid alcohol, limit fried foods and sugar, and keep a healthy weight to reduce liver strain."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Antioxidants",
+          "why": "May help protect liver cells.",
+          "foodSources": [
+            "Amla",
+            "Turmeric in cooking",
+            "Green leafy vegetables",
+            "Beetroot"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Fresh vegetables and salads",
+          "reason": "Fibre and antioxidants support liver health."
+        },
+        {
+          "item": "Buttermilk (chaas)",
+          "reason": "A light, low-fat drink in place of sugary drinks."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Alcohol",
+          "reason": "Directly strains the liver."
+        },
+        {
+          "item": "Sugary drinks and sweets",
+          "reason": "Extra sugar may add fat to the liver."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Fatty liver",
+          "Alcohol",
+          "Extra body weight",
+          "Recent infection",
+          "Muscle strain"
+        ],
+        "LOW": [
+          "Usually not a concern"
+        ]
+      },
+      "questions": [
+        "Do I need an ultrasound of my liver?",
+        "When should I repeat my liver tests?"
+      ],
+      "dietCards": [
+        {
+          "category": "produce",
+          "title": "Load up on vegetables and salads",
+          "why": "Fresh vegetables add fibre and support a healthy weight, which is good for the liver.",
+          "foods": [
+            "Cucumber",
+            "Carrot",
+            "Leafy greens",
+            "Beetroot"
+          ],
+          "image": "salad"
+        },
+        {
+          "category": "swap",
+          "title": "Swap sugary drinks for unsweetened ones",
+          "why": "Cutting added sugar may help reduce fat building up in the liver.",
+          "foods": [
+            "Buttermilk (chaas)",
+            "Lemon water without sugar"
+          ],
+          "image": "water",
+          "swapFrom": "Cold drinks and packaged juices"
+        },
+        {
+          "category": "limit",
+          "title": "Avoid alcohol and limit fried food",
+          "why": "Alcohol, extra fat and sugar put strain on the liver.",
+          "foods": [
+            "Alcohol",
+            "Deep-fried snacks",
+            "Sweets"
+          ],
+          "image": "fried_snack"
+        }
+      ]
+    },
+    "kidney": {
+      "principles": [
+        {
+          "title": "Protect your kidneys",
+          "detail": "Drink enough water, keep salt low and avoid packaged salty foods unless your doctor advises otherwise."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Hydration",
+          "why": "Enough water helps kidneys clear waste.",
+          "foodSources": [
+            "Water",
+            "Buttermilk",
+            "Coconut water (if your doctor allows)"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Fresh home-cooked meals",
+          "reason": "Less hidden salt than restaurant food."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Pickles, papad and salty namkeen",
+          "reason": "High salt strains the kidneys."
+        },
+        {
+          "item": "Very high-protein diets",
+          "reason": "May add load on the kidneys."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Not drinking enough water",
+          "High-protein diet",
+          "Reduced kidney filtering",
+          "High blood sugar or blood pressure"
+        ],
+        "LOW": [
+          "Low muscle mass",
+          "Low-protein diet"
+        ]
+      },
+      "questions": [
+        "Are my kidneys working well?",
+        "Do I need a urine test for protein?"
+      ],
+      "dietCards": [
+        {
+          "category": "limit",
+          "title": "Cut down on salt and packaged foods",
+          "why": "Less salt may help your kidneys and blood pressure. Follow your doctor's advice on salt.",
+          "foods": [
+            "Pickles",
+            "Papad",
+            "Namkeen",
+            "Ready-to-eat foods"
+          ],
+          "image": "salt"
+        },
+        {
+          "category": "swap",
+          "title": "Flavour food with herbs, not extra salt",
+          "why": "Herbs and spices add taste without adding salt.",
+          "foods": [
+            "Lemon",
+            "Jeera",
+            "Coriander",
+            "Garlic"
+          ],
+          "image": "leafy_greens",
+          "swapFrom": "Extra salt and pickles"
+        }
+      ]
+    },
+    "electrolytes": {
+      "principles": [
+        {
+          "title": "Keep fluids and salt balanced",
+          "detail": "Drink water through the day and keep salt moderate."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Calcium",
+          "why": "Needed for bones and muscles.",
+          "foodSources": [
+            "Milk",
+            "Curd",
+            "Ragi",
+            "Sesame seeds (til)",
+            "Paneer"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Ragi and til",
+          "reason": "Rich in calcium."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Very salty snacks",
+          "reason": "Upset fluid balance."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Dehydration",
+          "Hormone imbalance"
+        ],
+        "LOW": [
+          "Fluid loss",
+          "Low intake",
+          "Low vitamin D"
+        ]
+      },
+      "questions": [
+        "Why are my minerals out of range?"
+      ],
+      "dietCards": [
+        {
+          "category": "limit",
+          "title": "Avoid very salty and packaged foods",
+          "why": "Your salt balance needs your doctor's guidance; avoiding very salty foods is a safe start.",
+          "foods": [
+            "Pickles",
+            "Papad",
+            "Namkeen",
+            "Instant soups"
+          ],
+          "image": "salt"
+        }
+      ]
+    },
+    "vitamins": {
+      "principles": [
+        {
+          "title": "Eat a varied diet",
+          "detail": "Different coloured vegetables, dals, dairy and nuts give a wide range of vitamins."
+        }
+      ],
+      "nutrients": [],
+      "eat": [],
+      "avoid": [],
+      "causes": {
+        "HIGH": [
+          "Too much intake from fortified foods or products"
+        ],
+        "LOW": [
+          "Low intake",
+          "Poor absorption"
+        ]
+      },
+      "questions": [
+        "Do I need to recheck my vitamin levels?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Include foods with vitamin D and B12",
+          "why": "Milk, curd, eggs and fish provide these vitamins. Ask your doctor whether you need more.",
+          "foods": [
+            "Milk",
+            "Curd",
+            "Eggs",
+            "Fish"
+          ],
+          "image": "milk"
+        }
+      ]
+    },
+    "cbc": {
+      "principles": [
+        {
+          "title": "Support healthy blood",
+          "detail": "Iron-rich foods with vitamin C help your body make healthy red blood cells."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Iron",
+          "why": "Needed to make haemoglobin.",
+          "foodSources": [
+            "Green leafy vegetables",
+            "Rajma",
+            "Chana",
+            "Jaggery in small amounts",
+            "Dates",
+            "Eggs",
+            "Chicken"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Leafy greens with a squeeze of lemon",
+          "reason": "Vitamin C helps iron absorption."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Tea or coffee with meals",
+          "reason": "Can reduce iron absorption; keep a 1-hour gap."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Dehydration",
+          "Infection or inflammation"
+        ],
+        "LOW": [
+          "Low iron",
+          "Low B12 or folate",
+          "Blood loss"
+        ]
+      },
+      "questions": [
+        "Do I have anaemia?",
+        "Should I check my iron levels?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Eat iron-rich foods",
+          "why": "Iron helps your body make healthy red blood cells.",
+          "foods": [
+            "Spinach",
+            "Rajma",
+            "Chana",
+            "Ragi"
+          ],
+          "image": "leafy_greens"
+        },
+        {
+          "category": "produce",
+          "title": "Pair iron foods with vitamin C",
+          "why": "Vitamin C helps your body absorb iron from plant foods.",
+          "foods": [
+            "Amla",
+            "Guava",
+            "Lemon",
+            "Orange"
+          ],
+          "image": "citrus"
+        },
+        {
+          "category": "limit",
+          "title": "Keep tea and coffee away from meals",
+          "why": "Tea and coffee with meals can reduce iron absorption; keep a one-hour gap.",
+          "foods": [
+            "Tea",
+            "Coffee"
+          ],
+          "image": "tea"
+        }
+      ]
+    },
+    "iron": {
+      "principles": [
+        {
+          "title": "Improve iron intake",
+          "detail": "Combine iron-rich foods with vitamin C foods like lemon, amla or guava."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Iron",
+          "why": "Builds haemoglobin and iron stores.",
+          "foodSources": [
+            "Spinach",
+            "Rajma",
+            "Chana",
+            "Pumpkin seeds",
+            "Dates",
+            "Eggs",
+            "Mutton liver"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Amla or guava",
+          "reason": "Vitamin C helps absorb iron from plant foods."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Tea or coffee with meals",
+          "reason": "Reduces iron absorption."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Inflammation",
+          "Iron overload"
+        ],
+        "LOW": [
+          "Low dietary iron",
+          "Blood loss",
+          "Poor absorption"
+        ]
+      },
+      "questions": [
+        "Are my iron stores low?"
+      ],
+      "dietCards": [
+        {
+          "category": "include",
+          "title": "Eat iron-rich foods",
+          "why": "Iron helps your body make healthy red blood cells.",
+          "foods": [
+            "Spinach",
+            "Rajma",
+            "Chana",
+            "Ragi"
+          ],
+          "image": "leafy_greens"
+        },
+        {
+          "category": "produce",
+          "title": "Pair iron foods with vitamin C",
+          "why": "Vitamin C helps your body absorb iron from plant foods.",
+          "foods": [
+            "Amla",
+            "Guava",
+            "Lemon",
+            "Orange"
+          ],
+          "image": "citrus"
+        },
+        {
+          "category": "limit",
+          "title": "Keep tea and coffee away from meals",
+          "why": "Tea and coffee with meals can reduce iron absorption; keep a one-hour gap.",
+          "foods": [
+            "Tea",
+            "Coffee"
+          ],
+          "image": "tea"
+        }
+      ]
+    },
+    "inflammation": {
+      "principles": [
+        {
+          "title": "Calm inflammation",
+          "detail": "Regular sleep, activity and fresh foods may help reduce inflammation."
+        }
+      ],
+      "nutrients": [],
+      "eat": [
+        {
+          "item": "Turmeric and ginger in cooking",
+          "reason": "Traditionally used spices that may help reduce inflammation."
+        }
+      ],
+      "avoid": [
+        {
+          "item": "Ultra-processed foods",
+          "reason": "May add to inflammation."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Infection",
+          "Joint inflammation",
+          "Age"
+        ],
+        "LOW": [
+          "Usually not a concern"
+        ]
+      },
+      "questions": [
+        "What could be causing inflammation?"
+      ],
+      "dietCards": [
+        {
+          "category": "produce",
+          "title": "Eat colourful fruits and vegetables",
+          "why": "Fresh produce may help calm inflammation as part of a balanced diet.",
+          "foods": [
+            "Guava",
+            "Carrot",
+            "Spinach",
+            "Pomegranate"
+          ],
+          "image": "fruit_bowl"
+        },
+        {
+          "category": "fats",
+          "title": "Add omega-3 rich foods",
+          "why": "These healthy fats may help reduce inflammation.",
+          "foods": [
+            "Walnuts",
+            "Flaxseeds (alsi)",
+            "Chia seeds",
+            "Fish"
+          ],
+          "image": "seeds"
+        }
+      ]
+    },
+    "urine": {
+      "principles": [
+        {
+          "title": "Stay well hydrated",
+          "detail": "Drink water regularly unless your doctor has asked you to limit fluids."
+        }
+      ],
+      "nutrients": [],
+      "eat": [],
+      "avoid": [
+        {
+          "item": "Holding urine for long periods",
+          "reason": "May increase infection risk."
+        }
+      ],
+      "causes": {
+        "HIGH": [
+          "Urine infection",
+          "High blood sugar",
+          "Kidney stress"
+        ],
+        "LOW": [
+          "Usually not a concern"
+        ]
+      },
+      "questions": [
+        "Do I need a repeat urine test?"
+      ],
+      "dietCards": [
+        {
+          "category": "hydration",
+          "title": "Drink water through the day",
+          "why": "Enough water helps flush the urinary tract. If your doctor limits fluids, follow their advice.",
+          "foods": [
+            "Water",
+            "Lemon water without sugar"
+          ],
+          "image": "water"
+        }
+      ]
+    }
+  },
+  "codes": {
+    "VITD": {
+      "principles": [
+        {
+          "title": "Get safe sunlight",
+          "detail": "15–20 minutes of morning sun on arms and face, a few days a week, helps your body make vitamin D."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Vitamin D",
+          "why": "Helps absorb calcium for bones and muscles.",
+          "foodSources": [
+            "Morning sunlight",
+            "Mushrooms dried in the sun",
+            "Fortified milk",
+            "Egg yolk",
+            "Fish"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Fortified milk and curd",
+          "reason": "Provide vitamin D and calcium together."
+        }
+      ],
+      "avoid": [],
+      "causes": {
+        "LOW": [
+          "Little time in sunlight",
+          "Covering skin outdoors",
+          "Low dietary intake",
+          "Older age"
+        ],
+        "HIGH": [
+          "Too much intake from fortified products"
+        ]
+      },
+      "questions": [
+        "How should I improve my vitamin D level?",
+        "When should I recheck vitamin D?"
+      ]
+    },
+    "B12": {
+      "principles": [
+        {
+          "title": "Include B12 foods daily",
+          "detail": "Milk, curd and paneer (and eggs or fish if you eat them) provide vitamin B12."
+        }
+      ],
+      "nutrients": [
+        {
+          "nutrient": "Vitamin B12",
+          "why": "Keeps nerves and red blood cells healthy.",
+          "foodSources": [
+            "Milk",
+            "Curd",
+            "Paneer",
+            "Eggs",
+            "Fish",
+            "Fortified foods"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Curd and buttermilk",
+          "reason": "Good vegetarian sources of B12."
+        }
+      ],
+      "avoid": [],
+      "causes": {
+        "LOW": [
+          "Vegetarian diet low in dairy",
+          "Poor absorption",
+          "Older age"
+        ],
+        "HIGH": [
+          "Usually from fortified foods or products"
+        ]
+      },
+      "questions": [
+        "Do I need anything for my B12 level?"
+      ]
+    },
+    "FOLATE": {
+      "principles": [],
+      "nutrients": [
+        {
+          "nutrient": "Folate",
+          "why": "Helps make healthy blood cells.",
+          "foodSources": [
+            "Spinach",
+            "Methi",
+            "Chana",
+            "Moong sprouts",
+            "Oranges"
+          ]
+        }
+      ],
+      "eat": [
+        {
+          "item": "Moong sprouts",
+          "reason": "Rich in folate."
+        }
+      ],
+      "avoid": [],
+      "causes": {
+        "LOW": [
+          "Low intake of greens and pulses"
+        ],
+        "HIGH": [
+          "Usually from fortified foods"
+        ]
+      },
+      "questions": [
+        "Should I recheck folate?"
+      ]
+    }
+  },
+  "general": {
+    "principles": [
+      {
+        "title": "Eat home-cooked balanced meals",
+        "detail": "Fill half your plate with vegetables, a quarter with protein and a quarter with whole grains."
+      },
+      {
+        "title": "Eat on time",
+        "detail": "Regular meals and an early, light dinner support digestion and sleep."
+      }
+    ],
+    "nutrients": [
+      {
+        "nutrient": "Protein",
+        "why": "Keeps muscles strong, especially with age.",
+        "foodSources": [
+          "Dal",
+          "Paneer",
+          "Curd",
+          "Sprouts",
+          "Eggs",
+          "Fish"
+        ]
+      }
+    ],
+    "eat": [
+      {
+        "item": "Seasonal fruits (1–2 a day)",
+        "reason": "Vitamins and fibre."
+      },
+      {
+        "item": "Dal or sprouts daily",
+        "reason": "Protein and fibre."
+      }
+    ],
+    "avoid": [
+      {
+        "item": "Packaged and fried snacks",
+        "reason": "Extra salt, fat and calories."
+      },
+      {
+        "item": "Sugary drinks",
+        "reason": "Empty calories."
+      }
+    ],
+    "dietCards": [
+      {
+        "category": "produce",
+        "title": "Eat fruits and plenty of vegetables",
+        "why": "Fruits and vegetables add fibre, vitamins and minerals for everyday health.",
+        "foods": [
+          "Seasonal fruit",
+          "Leafy greens",
+          "Carrot",
+          "Cucumber"
+        ],
+        "image": "fruit_bowl"
+      },
+      {
+        "category": "protein",
+        "title": "Have a protein food daily",
+        "why": "Protein keeps muscles strong, especially as we get older.",
+        "foods": [
+          "Dal",
+          "Curd",
+          "Sprouts",
+          "Eggs"
+        ],
+        "image": "dal"
+      },
+      {
+        "category": "hydration",
+        "title": "Drink water regularly",
+        "why": "Water supports digestion and energy. Follow your doctor's advice if they limit fluids.",
+        "foods": [
+          "Water",
+          "Buttermilk (chaas)"
+        ],
+        "image": "water"
+      },
+      {
+        "category": "limit",
+        "title": "Limit fried, sugary and packaged foods",
+        "why": "These add extra salt, sugar and fat without much nutrition.",
+        "foods": [
+          "Fried snacks",
+          "Sweets",
+          "Cold drinks",
+          "Namkeen"
+        ],
+        "image": "fried_snack"
+      }
+    ]
+  },
+  "mealPlans": {
+    "veg": [
+      {
+        "meal": "Breakfast",
+        "items": [
+          "Vegetable oats upma",
+          "Curd"
+        ],
+        "dishes": [
+          {
+            "name": "Vegetable oats upma",
+            "note": "1 bowl, with lots of vegetables",
+            "image": "oats"
+          },
+          {
+            "name": "Curd",
+            "note": "1 small bowl",
+            "image": "curd"
+          }
+        ]
+      },
+      {
+        "meal": "Mid-morning",
+        "items": [
+          "Seasonal fruit"
+        ],
+        "dishes": [
+          {
+            "name": "Seasonal fruit",
+            "note": "1 guava, apple or papaya",
+            "image": "fruit_bowl"
+          }
+        ]
+      },
+      {
+        "meal": "Lunch",
+        "items": [
+          "Millet roti with dal",
+          "Sabzi and salad"
+        ],
+        "dishes": [
+          {
+            "name": "Millet roti with dal",
+            "note": "2 rotis and 1 bowl of dal",
+            "image": "roti"
+          },
+          {
+            "name": "Sabzi and salad",
+            "note": "Make vegetables half your plate",
+            "image": "salad"
+          }
+        ]
+      },
+      {
+        "meal": "Evening",
+        "items": [
+          "Roasted chana",
+          "Green tea"
+        ],
+        "dishes": [
+          {
+            "name": "Roasted chana",
+            "note": "A small handful",
+            "image": "legumes"
+          },
+          {
+            "name": "Green tea",
+            "note": "Without sugar",
+            "image": "tea"
+          }
+        ]
+      },
+      {
+        "meal": "Dinner",
+        "items": [
+          "Paneer and vegetables",
+          "1–2 rotis"
+        ],
+        "dishes": [
+          {
+            "name": "Paneer and vegetables",
+            "note": "A light meal, 2–3 hours before bed",
+            "image": "paneer"
+          },
+          {
+            "name": "1–2 rotis",
+            "note": "Or a small bowl of brown rice",
+            "image": "roti"
+          }
+        ]
+      }
+    ],
+    "eggetarian": [
+      {
+        "meal": "Breakfast",
+        "items": [
+          "Vegetable egg-white omelette"
+        ],
+        "dishes": [
+          {
+            "name": "Vegetable egg-white omelette",
+            "note": "With 1 multigrain toast",
+            "image": "egg"
+          }
+        ]
+      },
+      {
+        "meal": "Mid-morning",
+        "items": [
+          "Seasonal fruit"
+        ],
+        "dishes": [
+          {
+            "name": "Seasonal fruit",
+            "note": "1 portion",
+            "image": "fruit_bowl"
+          }
+        ]
+      },
+      {
+        "meal": "Lunch",
+        "items": [
+          "Millet roti with dal",
+          "Sabzi and salad"
+        ],
+        "dishes": [
+          {
+            "name": "Millet roti with dal",
+            "note": "2 rotis and 1 bowl of dal",
+            "image": "roti"
+          },
+          {
+            "name": "Sabzi and salad",
+            "note": "Make vegetables half your plate",
+            "image": "salad"
+          }
+        ]
+      },
+      {
+        "meal": "Evening",
+        "items": [
+          "Sprouts chaat",
+          "Buttermilk (chaas)"
+        ],
+        "dishes": [
+          {
+            "name": "Sprouts chaat",
+            "note": "1 small bowl",
+            "image": "sprouts"
+          },
+          {
+            "name": "Buttermilk (chaas)",
+            "note": "1 glass, unsweetened",
+            "image": "milk"
+          }
+        ]
+      },
+      {
+        "meal": "Dinner",
+        "items": [
+          "Egg bhurji or paneer",
+          "1–2 rotis"
+        ],
+        "dishes": [
+          {
+            "name": "Egg bhurji or paneer",
+            "note": "With cooked vegetables",
+            "image": "egg"
+          },
+          {
+            "name": "1–2 rotis",
+            "note": "Keep dinner light",
+            "image": "roti"
+          }
+        ]
+      }
+    ],
+    "nonveg": [
+      {
+        "meal": "Breakfast",
+        "items": [
+          "Vegetable poha",
+          "Curd"
+        ],
+        "dishes": [
+          {
+            "name": "Vegetable poha",
+            "note": "1 plate, with peanuts",
+            "image": "rice"
+          },
+          {
+            "name": "Curd",
+            "note": "1 small bowl",
+            "image": "curd"
+          }
+        ]
+      },
+      {
+        "meal": "Mid-morning",
+        "items": [
+          "Seasonal fruit"
+        ],
+        "dishes": [
+          {
+            "name": "Seasonal fruit",
+            "note": "1 portion",
+            "image": "fruit_bowl"
+          }
+        ]
+      },
+      {
+        "meal": "Lunch",
+        "items": [
+          "Grilled fish or chicken curry",
+          "Millet roti and salad"
+        ],
+        "dishes": [
+          {
+            "name": "Grilled fish or chicken curry",
+            "note": "Cooked in less oil",
+            "image": "fish"
+          },
+          {
+            "name": "Millet roti and salad",
+            "note": "2 rotis and a big salad",
+            "image": "roti"
+          }
+        ]
+      },
+      {
+        "meal": "Evening",
+        "items": [
+          "Roasted chana",
+          "Green tea"
+        ],
+        "dishes": [
+          {
+            "name": "Roasted chana",
+            "note": "A small handful",
+            "image": "legumes"
+          },
+          {
+            "name": "Green tea",
+            "note": "Without sugar",
+            "image": "tea"
+          }
+        ]
+      },
+      {
+        "meal": "Dinner",
+        "items": [
+          "Dal with vegetables",
+          "1–2 rotis"
+        ],
+        "dishes": [
+          {
+            "name": "Dal with vegetables",
+            "note": "A light meal, 2–3 hours before bed",
+            "image": "dal"
+          },
+          {
+            "name": "1–2 rotis",
+            "note": "Or a small bowl of rice",
+            "image": "roti"
+          }
+        ]
+      }
+    ],
+    "vegan": [
+      {
+        "meal": "Breakfast",
+        "items": [
+          "Besan chilla",
+          "Fortified soy milk"
+        ],
+        "dishes": [
+          {
+            "name": "Besan chilla",
+            "note": "2 small, with vegetables",
+            "image": "legumes"
+          },
+          {
+            "name": "Fortified soy milk",
+            "note": "1 glass",
+            "image": "milk"
+          }
+        ]
+      },
+      {
+        "meal": "Mid-morning",
+        "items": [
+          "Seasonal fruit"
+        ],
+        "dishes": [
+          {
+            "name": "Seasonal fruit",
+            "note": "1 portion",
+            "image": "fruit_bowl"
+          }
+        ]
+      },
+      {
+        "meal": "Lunch",
+        "items": [
+          "Rajma or chana with roti",
+          "Sabzi and salad"
+        ],
+        "dishes": [
+          {
+            "name": "Rajma or chana with roti",
+            "note": "1 bowl and 2 millet rotis",
+            "image": "legumes"
+          },
+          {
+            "name": "Sabzi and salad",
+            "note": "Make vegetables half your plate",
+            "image": "salad"
+          }
+        ]
+      },
+      {
+        "meal": "Evening",
+        "items": [
+          "Roasted peanuts",
+          "Lemon water"
+        ],
+        "dishes": [
+          {
+            "name": "Roasted peanuts",
+            "note": "A small handful",
+            "image": "nuts"
+          },
+          {
+            "name": "Lemon water",
+            "note": "Without sugar",
+            "image": "water"
+          }
+        ]
+      },
+      {
+        "meal": "Dinner",
+        "items": [
+          "Tofu and vegetables",
+          "1–2 rotis"
+        ],
+        "dishes": [
+          {
+            "name": "Tofu and vegetables",
+            "note": "A light meal, 2–3 hours before bed",
+            "image": "tofu"
+          },
+          {
+            "name": "1–2 rotis",
+            "note": "Keep dinner light",
+            "image": "roti"
+          }
+        ]
+      }
+    ]
+  },
+  "lifestyle": [
+    {
+      "category": "activity",
+      "tip": "Walk briskly for 30 minutes most days; add light strength exercises twice a week.",
+      "olderTip": "Walk gently for 20–30 minutes daily and do simple balance exercises; start slowly and check with your doctor."
+    },
+    {
+      "category": "activity",
+      "tip": "Avoid sitting for long periods; stand and stretch every hour."
+    },
+    {
+      "category": "sleep",
+      "tip": "Aim for 7–8 hours of sleep with fixed sleeping and waking times."
+    },
+    {
+      "category": "stress",
+      "tip": "Try 10 minutes of deep breathing, pranayama or meditation daily."
+    },
+    {
+      "category": "hydration",
+      "tip": "Drink 8–10 glasses of water a day unless your doctor advises otherwise."
+    },
+    {
+      "category": "sunlight",
+      "tip": "Get 15–20 minutes of morning sunlight on your arms and face a few days a week."
+    },
+    {
+      "category": "habits",
+      "tip": "Avoid smoking and alcohol, and keep regular meal times."
+    }
+  ],
+  "weight": {
+    "lose": {
+      "summary": "A slow, steady weight loss of about half a kilo a week may help improve your results.",
+      "tips": [
+        "Use a smaller plate and fill half with vegetables.",
+        "Avoid second helpings of rice and rotis.",
+        "Replace fried snacks with roasted chana or fruit.",
+        "Track your weight once a week."
+      ]
+    },
+    "gain": {
+      "summary": "Gaining weight slowly with nutritious food may help your strength and energy.",
+      "tips": [
+        "Eat 5–6 small meals a day.",
+        "Add nuts, paneer, curd and banana to meals.",
+        "Include protein in every meal."
+      ]
+    },
+    "maintain": {
+      "summary": "Your weight is in a healthy range. Keep up balanced meals and regular activity.",
+      "tips": [
+        "Keep regular meal times.",
+        "Stay active every day.",
+        "Check your weight monthly."
+      ]
+    }
+  },
+  "doctorConsiderations": []
+}

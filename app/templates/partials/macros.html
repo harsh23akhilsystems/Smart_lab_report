@@ -1,0 +1,37 @@
+{% macro status_pill(status, t) -%}
+{%- set icon_ = {"NORMAL": "✓", "BORDERLINE": "⚠", "HIGH": "↑", "LOW": "↓", "CRITICAL": "‼", "UNKNOWN": "?"}[status] -%}
+<span class="pill-{{ status }}"><span aria-hidden="true">{{ icon_ }}</span>{{ t("status." ~ status) }}</span>
+{%- endmacro %}
+
+{% macro trend(tr, t) -%}
+{%- if tr.direction == "none" -%}<span class="text-slate-400">—</span>
+{%- else -%}
+{%- set arrow = {"up": "↑", "down": "↓", "stable": "→"}[tr.direction] -%}
+{%- set moved = tr.direction != "stable" -%}
+<span class="inline-flex items-center gap-1 whitespace-nowrap font-semibold {{ 'text-red-700' if moved and tr.meaning == 'worsening' else ('text-teal-700' if moved and tr.meaning == 'improving' else 'text-slate-600') }}">
+  <span aria-hidden="true">{{ arrow }}</span> {{ t("trend." ~ tr.direction) }}{% if moved and tr.meaning in ("improving", "worsening") %}, {{ t("meaning." ~ tr.meaning) }}{% endif %}
+</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro value(r) -%}
+{%- if r.value is not none -%}{{ r.value | num }}{%- else -%}{{ r.value_text or "—" }}{%- endif -%}
+{%- endmacro %}
+
+{% macro empty_state(t, text_key) -%}
+<div class="card tone-NORMAL tone-soft flex items-center gap-4">
+  <span class="icon-badge" style="background:linear-gradient(135deg,var(--color-success),var(--color-cyan))">
+    <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+  <div><p class="font-heading text-lg font-bold text-navy">{{ t("empty.title") }}</p><p class="text-sm text-slate-600">{{ t(text_key) }}</p></div>
+</div>
+{%- endmacro %}
+
+{# Only "Doctor reviewed" is shown; the AI-assisted / Standard guidance labels were removed at the
+   owner's request. AI use is disclosed once in the disclaimer (disclaimer.5). #}
+{% macro ai_badge(v, t) -%}
+<span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-gold/30 to-amber/20 px-2.5 py-1 text-[11px] font-semibold text-navy ring-1 ring-gold/40">✓ {{ t("ai.reviewed") }}</span>
+{%- endmacro %}
+
+{% macro code_chips(codes, names) -%}
+{%- for c in codes %}<span class="code-chip">{{ names.get(c, c) }}</span> {% endfor -%}
+{%- endmacro %}

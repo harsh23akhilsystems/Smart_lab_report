@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="{{ lang }}" class="print-root"><head><meta charset="utf-8"><title>{{ v.public_ref }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>{{ inline_css }}</style></head>
+<body class="bg-white">
+<div class="print-doc">
+{% for s in v.body_sections %}{% include "report/partials/section.html" %}{% endfor %}
+</div>
+</body></html>

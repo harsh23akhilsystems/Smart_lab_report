@@ -1,0 +1,22 @@
+{% from "partials/macros.html" import status_pill, trend, value, empty_state %}
+{% if not v.oor_rows %}{{ empty_state(t, "empty.oor") }}
+{% else %}
+<div class="card overflow-x-auto !p-0">
+  <table class="tbl tbl-stack">
+    <thead><tr><th>{{ t("table.test") }}</th><th>{{ t("table.result") }}</th><th>{{ t("table.trend") }}</th><th>{{ t("table.prev1") }}</th><th>{{ t("table.prev2") }}</th><th>{{ t("table.range") }}</th></tr></thead>
+    <tbody>
+    {% for r in v.oor_rows %}
+      <tr class="tone-{{ r.status.value }}">
+        <td><div class="flex items-center gap-2.5">{{ group_badge(r.group, "icon-badge !h-8 !w-8 !rounded-xl", "h-4 w-4") }}
+          {% if v.mode == "web" %}<a class="font-semibold text-navy hover:text-royal" href="#oor-{{ r.code }}">{{ r.display_name }}</a>{% else %}<span class="font-semibold text-navy">{{ r.display_name }}</span>{% endif %}</div></td>
+        <td class="whitespace-nowrap"><span class="tone-text text-base font-extrabold">{{ value(r) }}</span> <span class="text-xs text-slate-500">{{ r.unit }}</span><div class="mt-1">{{ status_pill(r.status.value, t) }}</div></td>
+        <td data-label="{{ t('table.trend') }}">{{ trend(r.trend, t) }}</td>
+        <td data-label="{{ t('table.prev1') }}" class="text-slate-600{% if r.trend.previous | length < 1 %} stack-hide{% endif %}">{{ r.trend.previous[0] | num if r.trend.previous | length > 0 else "—" }}</td>
+        <td data-label="{{ t('table.prev2') }}" class="text-slate-600{% if r.trend.previous | length < 2 %} stack-hide{% endif %}">{{ r.trend.previous[1] | num if r.trend.previous | length > 1 else "—" }}</td>
+        <td data-label="{{ t('table.range') }}" class="whitespace-nowrap text-slate-600">{{ fmt_range(r.ref_low, r.ref_high) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

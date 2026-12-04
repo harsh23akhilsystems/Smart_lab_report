@@ -1,0 +1,115 @@
+# Architecture
+
+A single **FastAPI** service renders the HTML pages (Jinja2) and runs all the logic. There is no separate
+frontend app. Interactivity (wizard steps, upload progress, editable table, body-map popovers, prescription
+rows) is **plain JavaScript** in `app/static/js/` — no framework and no `eval`, so the CSP can stay
+`script-src 'self'`. The same section partials render the web report and the A4 print report, and
+Playwright prints the print HTML to PDF.
+
+## Pipeline
+
+```mermaid
+flowchart TD
+    A[Wizard step 1-2<br/>patient + problems + consent] --> B[Step 3 upload<br/>PDF / JPG / PNG ≤15 MB]
+    B --> C[(Encrypted file store<br/>local / S3)]
+    B --> D{PDF has text layer?}
+    D -- yes --> E[pdfplumber text]
+    D -- no / image --> F[pypdfium2 render → Pillow preprocess → Tesseract OCR]
+    E --> G[Regex row parser]
+    F --> G
+    G -- unparsed lines --> H[De-identify → Groq structuring<br/>JSON rows only]
+    H --> I
+    G --> I[Normalise to analyte catalog<br/>synonyms · units · ranges]
+    I --> J[Step 4 review table<br/>user edits + confirms]
+    J --> K[Rules engine — deterministic<br/>status · trends · BMI · kcal · score · follow-ups · body regions]
+    K --> L[De-identified consultation input]
+    L --> M{Cached Consultation<br/>for input hash?}
+    M -- yes --> O
+    M -- no --> N[Groq JSON mode → Pydantic validate<br/>→ retry once → fallback]
+    N --> N2[Medicine guard] --> O[(DB)]
+    K --> O
+    O --> P[Fixed 18-section Jinja2 template]
+    P --> Q[/report/id — web view/]
+    P --> R[/report/id/print — A4/]
+    R --> S[Playwright Chromium → PDF]
+    O --> T[Doctor dashboard → prescription → Approve & Sign → AuditLog]
+    T --> P
+```
+
+## Request routes
+
+| Route | Method | Role | Purpose |
+|---|---|---|---|
+| `/` | GET | any signed-in | Wizard |
+| `/login`, `/logout` | GET/POST | public | Session auth |
+| `/api/reports` | POST | patient/staff | Create draft (steps 1–2, consent) |
+| `/api/catalog`, `/api/problems` | GET | signed in | Analyte list for step 4, problem chips |
+| `/api/reports/{id}` | GET/PUT | owner/staff | Resume / update wizard details |
+| `/api/reports/{id}/files` | POST | owner/staff | Upload (rate-limited) |
+| `/api/reports/{id}/files/{fid}` | DELETE | owner/staff | Remove an uploaded file |
+| `/api/reports/{id}/extract` | POST | owner/staff | Run extraction → status `EXTRACTED` |
+| `/api/reports/{id}/results` | PUT | owner/staff | Save confirmed step-4 rows |
+| `/api/reports/{id}/generate` | POST | owner/staff | Rules + consultation → `AWAITING_DOCTOR_REVIEW` (rate-limited) |
+| `/api/reports/{id}/regenerate-advice` | POST | staff/doctor | Explicit new Groq call |
+| `/report/{id}` | GET | owner/staff/doctor | Web smart report |
+| `/report/{id}/print` | GET | owner/staff/doctor | Preview of the exact body HTML the PDF prints |
+| `/report/{id}/download` | GET | owner/staff/doctor | Issues a signed 5-minute link → `/files/report/{token}` |
+| `/files/report/{token}` | GET | same user as the token | Renders and streams the PDF (rate-limited) |
+| `/doctor` | GET | doctor | Review queue |
+| `/doctor/reports/{id}` | GET | doctor | Review page |
+| `/doctor/reports/{id}/prescription` | POST | doctor | Save prescription (audit-logged) |
+| `/doctor/reports/{id}/advice` | POST | doctor | Edit diet/lifestyle text (new consultation version) |
+| `/doctor/reports/{id}/approve` | POST | doctor | Approve & Sign → `DOCTOR_APPROVED` |
+| `/doctor/reports/{id}/reopen` | POST | doctor | Back to `AWAITING_DOCTOR_REVIEW` |
+| `/doctor/profile` | GET/POST | doctor | Name, registration no., signature image |
+| `/api/reports/{id}/delete` | POST | owner/staff/admin | Delete report + files |
+
+## Key design decisions
+
+| Decision | Why |
+|---|---|
+| Server-rendered Jinja2 (no SPA) | One language, one render path. The web view and PDF share identical markup. |
+| Charts and body map as server-generated SVG | Deterministic output with no JS timing in Playwright, so the PDF matches the web view exactly. |
+| Plain JS, no framework | Small, no build step, compatible with a strict CSP (no `eval`). |
+| PDF = cover + body + back cover, merged with pypdf | Full-bleed covers without header/footer; a separate overlay PDF stamps the header and "Page X of Y" on body pages; hidden `[[Snn]]` markers give the table-of-contents page numbers (two-pass render). |
+| Tailwind v4 standalone CLI (`pytailwindcss`) | Tailwind without a Node toolchain. |
+| Pydantic for the AI contract | Plays the role Zod plays in the original brief: strict schema with readable errors fed back on retry. |
+| Rules output snapshotted on `Report.rules_snapshot` | Re-rendering can never drift even if the catalog changes later. Regenerate explicitly. |
+| Consultation cached by sha256 of the de-identified input | Same input → same advice. No Groq call on re-render. |
+
+## Folder structure
+
+```
+app/
+  main.py                  app factory, middleware (sessions, rate limit), router includes
+  config.py                pydantic-settings (secrets as SecretStr)
+  db.py                    engine, SessionLocal, Base
+  models/                  SQLAlchemy models
+  schemas/                 Pydantic request/response models
+  routers/                 pages, auth, upload, extract, generate, pdf, doctor
+  services/
+    extraction/            pdf_text, ocr, parser, normalize, deidentify
+    rules/                 catalog, status, trends, bmi, score, followup, engine
+    ai/                    client, schemas, input_builder, guard, fallback, prompts/consultation.py
+    bodymap/               regions.py (fixed coordinates), render.py (SVG)
+    report/                sections.py (fixed order), context.py, svg_charts.py
+    pdf/                   export.py
+    storage/               local.py, s3.py (Fernet-encrypted)
+  data/analytes.json       analyte catalog
+  i18n/                    en.json, hi.json
+  templates/               base.html, wizard/, report/{web,print}.html, report/sections/NN_*.html, doctor/
+  static/                  css/input.css → css/app.css (built), js/ (wizard, report, doctor, common)
+content/fallbacks/         static consultation text per analyte / section
+alembic/                   migrations
+tests/unit · tests/e2e · tests/fixtures
+docs/                      PRD, ARCHITECTURE, specs/, DESIGN_SYSTEM, SECURITY_PRIVACY
+.claude/                   skills/, commands/
+```
+
+## Data flow guarantees
+
+1. **Numbers** flow only from `LabResult` (confirmed) → rules engine → `rules_snapshot` → template.
+2. **AI text** flows only from `Consultation.output` → guard → template, autoescaped and placed in fixed slots.
+3. **Doctor-only data** (`doctorOnlyConsiderations`, current medicines) is passed only into `templates/doctor/*`.
+   Patient templates receive a context object without those keys (enforced by a test).
+4. **PII** never leaves the server except in the patient's own rendered report.

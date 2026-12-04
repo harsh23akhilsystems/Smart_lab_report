@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>{{ inline_css }}</style>
+<style>
+  .ov { width: 210mm; height: 297mm; position: relative; break-after: page; overflow: hidden; }
+  .ov:last-child { break-after: auto; }
+  .ov-h { position: absolute; top: 7mm; left: 14mm; right: 14mm; height: 10mm; }
+  .ov-f { position: absolute; bottom: 6mm; left: 14mm; right: 14mm; height: 8mm; }
+</style></head>
+<body style="background:transparent">
+{% for n in pages %}
+<div class="ov">
+  <div class="ov-h flex items-center justify-between border-b-2 border-gold pb-1">
+    <span class="flex items-center gap-2">{% with logo_class="h-6 w-6" %}{% include "partials/logo.html" %}{% endwith %}<span class="font-heading text-sm font-bold text-navy">{{ t("app.product") }}</span></span>
+    <span class="text-[9pt] text-slate-500">{{ v.patient_name }} · {{ v.public_ref }}</span>
+  </div>
+  <div class="ov-f flex items-center justify-between border-t border-slate-200 pt-1 text-[8.5pt] text-slate-500">
+    <span>{{ t("footer.note") }}</span>
+    <span class="font-semibold text-navy">{{ t("page.of", x=n, y=total) }}</span>
+  </div>
+</div>
+{% endfor %}
+</body></html>

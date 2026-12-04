@@ -1,0 +1,42 @@
+{
+  // Ctrl+Shift+B → "Run Augastam": builds CSS, migrates the database, starts the server,
+  // then opens http://localhost:8000 in your browser. Stop it with Ctrl+C in the task terminal.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run Augastam",
+      "group": { "kind": "build", "isDefault": true },
+      "dependsOn": ["Augastam: dev server"],
+      "type": "shell",
+      "command": "xdg-open http://localhost:8000",
+      "osx": { "command": "open http://localhost:8000" },
+      "windows": { "command": "start http://localhost:8000" },
+      "presentation": { "reveal": "silent", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Augastam: dev server",
+      "type": "shell",
+      "command": "make dev",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": {
+        "owner": "augastam",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "tailwindcss|Will watch for changes|Started reloader",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "Augastam: run all checks",
+      "type": "shell",
+      "command": "make check",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

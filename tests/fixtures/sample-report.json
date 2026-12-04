@@ -1,0 +1,52 @@
+{
+  "_comment": "Anonymised sample patient for rules-engine tests. No real PHI. See docs/specs/rules-engine.md §8.",
+  "patient": {
+    "name": "Sample Patient A",
+    "phone": "9000000000",
+    "email": "sample.patient@example.com",
+    "age": 70,
+    "gender": "female",
+    "height_cm": 152,
+    "weight_kg": 62.6,
+    "waist_cm": 92,
+    "activity": "light",
+    "diet_preference": "veg",
+    "region": "North Indian",
+    "allergies": [],
+    "problems": ["thyroid", "high_cholesterol"]
+  },
+  "reportDate": "2026-11-20",
+  "current": [
+    {"code": "TC",      "name": "Cholesterol Total",           "value": 302,  "unit": "mg/dL"},
+    {"code": "TG",      "name": "Triglycerides",               "value": 531,  "unit": "mg/dL"},
+    {"code": "HDL",     "name": "HDL Cholesterol",             "value": 67,   "unit": "mg/dL"},
+    {"code": "LDL",     "name": "LDL Cholesterol",             "value": 184,  "unit": "mg/dL"},
+    {"code": "VLDL",    "name": "VLDL Cholesterol",            "value": 106,  "unit": "mg/dL"},
+    {"code": "NONHDL",  "name": "Non-HDL Cholesterol",         "value": 235,  "unit": "mg/dL"},
+    {"code": "AST_ALT", "name": "SGOT/SGPT Ratio",             "value": 1.54, "unit": null},
+    {"code": "TSH",     "name": "TSH Ultrasensitive",          "value": 13.4, "unit": "µIU/mL"},
+    {"code": "FT4",     "name": "Free T4",                     "value": 0.90, "unit": "ng/dL"},
+    {"code": "VITD",    "name": "Vitamin D Total (25-OH)",     "value": 50.7, "unit": "nmol/L"},
+    {"code": "MCHC",    "name": "MCHC",                        "value": 29.9, "unit": "g/dL"},
+    {"code": "HBA1C",   "name": "HbA1c",                       "value": 5.5,  "unit": "%"},
+    {"code": "CREAT",   "name": "Creatinine",                  "value": 0.70, "unit": "mg/dL"},
+    {"code": "B12",     "name": "Vitamin B12",                 "value": 408,  "unit": "pg/mL"}
+  ],
+  "previousDate": "2026-05-18",
+  "previous": [
+    {"code": "TC",      "value": 292,  "unit": "mg/dL"},
+    {"code": "TG",      "value": 323,  "unit": "mg/dL"},
+    {"code": "LDL",     "value": 169,  "unit": "mg/dL"},
+    {"code": "VLDL",    "value": 65,   "unit": "mg/dL"},
+    {"code": "NONHDL",  "value": 226,  "unit": "mg/dL"},
+    {"code": "AST_ALT", "value": 1.75, "unit": null},
+    {"code": "TSH",     "value": 10.8, "unit": "µIU/mL"},
+    {"code": "FT4",     "value": 1.01, "unit": "ng/dL"},
+    {"code": "VITD",    "value": 18.2, "unit": "nmol/L"}
+  ],
+  "expected": {
+    "outOfRange": ["TC", "TG", "LDL", "VLDL", "NONHDL", "AST_ALT", "TSH", "FT4", "VITD", "MCHC"],
+    "normal": ["HDL", "HBA1C", "CREAT", "B12"],
+    "healthScore": 45
+  }
+}

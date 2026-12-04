@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t("app.product") }} · {{ v.public_ref }}{% endblock %}
+{% block content %}
+<div class="no-print glass mb-6 flex flex-wrap items-center gap-2 rounded-2xl p-2 pl-4">
+  <span class="pill-{{ 'NORMAL' if v.status == 'DOCTOR_APPROVED' else 'BORDERLINE' }}">{{ t("status_report." ~ v.status) }}</span>
+  <div class="ml-auto flex flex-wrap gap-2">
+    <a class="btn-secondary" href="?lang={{ 'en' if lang == 'hi' else 'hi' }}" lang="{{ 'en' if lang == 'hi' else 'hi' }}">{{ "English" if lang == "hi" else "हिन्दी" }}</a>
+    <a class="btn-primary" href="/report/{{ v.report_id }}/download?lang={{ lang }}">⬇ {{ t("ui.download_pdf") }}</a>
+    {% if can_regenerate %}
+    <form method="post" action="/api/reports/{{ v.report_id }}/regenerate-advice" data-confirm="{{ t('ui.regenerate_confirm') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary">↻ {{ t("ui.regenerate") }}</button></form>
+    {% endif %}
+    {% if can_edit %}<a class="btn-secondary" href="/?report={{ v.report_id }}">✎ {{ t("ui.edit_values") }}</a>{% endif %}
+  </div>
+</div>
+{% if flash %}<div class="notice no-print mb-6" role="status">{{ flash }}</div>{% endif %}
+{% set s = v.sections[0] %}
+<section id="{{ s.anchor }}" class="report-section mb-10" data-section="cover">{% include s.template %}</section>
+{% for s in v.body_sections %}{% include "report/partials/section.html" %}{% endfor %}
+{% set s = v.sections[-1] %}
+<section id="{{ s.anchor }}" class="report-section mb-10" data-section="back_cover">{% include s.template %}</section>
+{% if can_delete %}
+<form class="no-print mt-8 text-right" method="post" action="/api/reports/{{ v.report_id }}/delete" data-confirm="{{ t('ui.delete_confirm') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-danger">{{ t("ui.delete") }}</button></form>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/js/common.js" defer></script><script src="/static/js/report.js" defer></script>{% endblock %}

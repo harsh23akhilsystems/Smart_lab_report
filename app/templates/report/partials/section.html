@@ -1,0 +1,15 @@
+{# One fixed section: header + (notice | content). Shared by web and print. #}
+{% from "partials/macros.html" import ai_badge %}
+<section id="{{ s.anchor }}" class="report-section mb-12 scroll-mt-24" data-section="{{ s.key }}">
+  {% if v.mode == "print" %}<span class="toc-marker">[[S{{ "%02d" | format(s.fileno) }}]]</span>{% endif %}
+  <h2 class="section-title mb-5">
+    {{ section_badge(s.key) }}
+    <span class="flex flex-col leading-tight"><span class="section-num">{{ "%02d" | format(s.number) }}</span>{{ t("section." ~ s.key) }}</span>
+    {% if s.source in ("ai", "rules+ai") and v.doctor_reviewed %}<span class="ml-auto self-center">{{ ai_badge(v, t) }}</span>{% endif %}
+  </h2>
+  {% if s.key in v.guidance_sections and v.notice %}
+    <div class="notice-alert" role="note">{{ v.notice }}</div>
+  {% else %}
+    {% include s.template %}
+  {% endif %}
+</section>

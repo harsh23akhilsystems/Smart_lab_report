@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Reports · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between"><h1 class="text-2xl font-bold">Reports</h1><a href="/" class="btn-primary">+ New report</a></div>
+{% if deleted %}<p class="notice mt-4" role="status">The report and its files were deleted.</p>{% endif %}
+<div class="card mt-6 overflow-x-auto !p-0">
+  <table class="tbl">
+    <thead><tr><th>Report ID</th><th>Patient</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reports %}
+      <tr>
+        <td class="font-medium">{{ r.public_ref }}</td><td>{{ r.patient.name }}{% if r.patient.age %} · {{ r.patient.age }}{% endif %}</td><td>{{ r.created_at | date }}</td>
+        <td><span class="pill-{{ 'NORMAL' if r.status.value == 'DOCTOR_APPROVED' else ('BORDERLINE' if r.status.value == 'AWAITING_DOCTOR_REVIEW' else 'UNKNOWN') }}">{{ r.status.value.replace('_', ' ').title() }}</span></td>
+        <td class="text-right">{% if r.rules_snapshot %}<a class="font-semibold text-royal hover:underline" href="/report/{{ r.id }}">Open</a>{% else %}<a class="font-semibold text-royal hover:underline" href="/?report={{ r.id }}">Continue</a>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="py-8 text-center text-slate-500">No reports yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

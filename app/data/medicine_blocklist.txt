@@ -1,0 +1,127 @@
+# Medicine / drug names that must never appear in AI-written patient-facing text.
+# One lower-case term per line. Whole-word match. See docs/specs/ai-consultation.md §6.
+# Thyroid
+levothyroxine
+thyroxine sodium
+eltroxin
+thyronorm
+thyrox
+lethyrox
+carbimazole
+methimazole
+propylthiouracil
+neo-mercazole
+# Diabetes
+metformin
+glycomet
+glimepiride
+gliclazide
+glipizide
+sitagliptin
+vildagliptin
+teneligliptin
+linagliptin
+dapagliflozin
+empagliflozin
+canagliflozin
+pioglitazone
+voglibose
+acarbose
+insulin
+semaglutide
+liraglutide
+tirzepatide
+# Lipids
+statin
+statins
+atorvastatin
+rosuvastatin
+simvastatin
+pravastatin
+fenofibrate
+ezetimibe
+bempedoic
+# Blood pressure / heart
+amlodipine
+telmisartan
+losartan
+olmesartan
+ramipril
+enalapril
+metoprolol
+atenolol
+bisoprolol
+carvedilol
+hydrochlorothiazide
+chlorthalidone
+furosemide
+spironolactone
+aspirin
+ecosprin
+clopidogrel
+warfarin
+apixaban
+rivaroxaban
+# GI / liver / others
+pantoprazole
+omeprazole
+rabeprazole
+esomeprazole
+ranitidine
+ursodeoxycholic
+udiliv
+allopurinol
+febuxostat
+colchicine
+prednisolone
+methylprednisolone
+dexamethasone
+paracetamol
+ibuprofen
+diclofenac
+# Supplements by brand / pharma form
+cholecalciferol
+calcitriol
+ergocalciferol
+methylcobalamin
+cyanocobalamin injection
+ferrous
+ferric carboxymaltose
+folvite
+shelcal
+uprise
+calcirol
+d-rise
+neurobion
+becosules
+zincovit
+# common Indian brands / product names (added after multi-patient QA)
+crocin
+dolo
+calpol
+combiflam
+livogen
+dexorange
+becosules
+neurobion
+zincovit
+revital
+supradyn
+limcee
+uprise-d3
+calcirol
+tayo
+multivitamin
+multivitamins
+# Hindi (Devanagari) medicine names
+मेटफॉर्मिन
+मेटफोर्मिन
+थायरोक्सिन
+थायरॉक्सिन
+इंसुलिन
+इन्सुलिन
+पैरासिटामोल
+एस्पिरिन
+स्टैटिन
+एटोरवास्टेटिन
+रोसुवास्टेटिन

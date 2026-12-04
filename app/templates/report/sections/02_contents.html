@@ -1,0 +1,31 @@
+{# Table of contents — fixed section list, but notes, sub-entries and page numbers come from THIS report. #}
+<p class="-mt-2 mb-4 text-sm text-slate-500">{{ t("toc.subtitle") }}</p>
+<div class="card">
+  <ol class="divide-y divide-slate-100">
+    {% for e in v.toc %}
+    <li class="py-2.5">
+      <div class="flex items-center gap-3">
+        <span class="w-7 flex-none text-xs font-bold text-slate-400">{{ "%02d" | format(e.number) }}</span>
+        {{ section_badge(e.key, "icon-badge !h-7 !w-7 !rounded-lg", "h-3.5 w-3.5") }}
+        <span class="min-w-0 flex-1">
+          {% if v.mode == "web" %}<a class="font-semibold text-navy hover:text-royal" href="#s-{{ e.key }}">{{ e.title }}</a>{% else %}<span class="font-semibold text-navy">{{ e.title }}</span>{% endif %}
+          {% if e.note %}<span class="ml-2 text-xs text-slate-500">· {{ e.note }}</span>{% endif %}
+        </span>
+        {% if v.mode == "print" %}<span class="flex-none text-sm font-bold text-royal">{% if e.page %}{{ t("toc.page") }} {{ e.page }}{% endif %}</span>{% endif %}
+      </div>
+      {% if e.children %}
+      <ul class="ml-9 mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1 sm:ml-[4.25rem] sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+        {% for c in e.children %}
+        <li class="flex min-w-0 items-center gap-2 text-sm">
+          <span class="h-2 w-2 flex-none rounded-full {{ 'bg-alert' if c.status in ('HIGH','LOW','CRITICAL') else 'bg-success' }}" aria-hidden="true"></span>
+          {% if v.mode == "web" %}<a class="min-w-0 flex-1 truncate text-slate-700 hover:text-royal" href="#{{ c.anchor }}">{{ c.title }}</a>{% else %}<span class="min-w-0 flex-1 truncate text-slate-700">{{ c.title }}</span>{% endif %}
+          <span class="sr-only">{{ t("status." ~ c.status) }}</span>
+          {% if v.mode == "print" and c.page %}<span class="flex-none text-xs font-semibold text-slate-500">{{ c.page }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>

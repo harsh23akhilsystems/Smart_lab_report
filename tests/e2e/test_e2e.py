@@ -1,0 +1,190 @@
+"""Browser end-to-end: upload → smart report → PDF, then doctor approval.  Run: make e2e
+
+Starts a real uvicorn server on a free port with a throwaway database and seeded demo users.
+Screenshots are written to test-results/ for visual review.
+"""
+
+import io
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import httpx
+import pytest
+from playwright.sync_api import Page, expect, sync_playwright
+from pypdf import PdfReader
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORTS = ROOT / "tests" / "fixtures" / "reports"
+OUT = ROOT / "test-results"
+PW = "Augastam@123"
+
+pytestmark = pytest.mark.e2e
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[str]:
+    tmp = tempfile.mkdtemp(prefix="augastam-e2e-")
+    port = _free_port()
+    env = {
+        **os.environ,
+        "APP_ENV": "development",
+        "DATABASE_URL": f"sqlite:///{tmp}/e2e.db",
+        "UPLOAD_DIR": f"{tmp}/uploads",
+        "GROQ_API_KEY": "",
+        "APP_BASE_URL": f"http://127.0.0.1:{port}",
+    }
+    py = sys.executable
+    subprocess.run(
+        [py, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True
+    )
+    subprocess.run([py, "-m", "app.cli.seed"], cwd=ROOT, env=env, check=True, capture_output=True)
+    proc = subprocess.Popen(
+        [py, "-m", "uvicorn", "app.main:app", "--port", str(port)],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(100):
+        try:
+            if httpx.get(f"{base}/healthz").status_code == 200:
+                break
+        except httpx.HTTPError:
+            time.sleep(0.2)
+    else:
+        proc.kill()
+        pytest.fail("server did not start")
+    yield base
+    proc.terminate()
+    proc.wait(10)
+
+
+def _login(page: Page, base: str, email: str) -> None:
+    page.goto(f"{base}/login")
+    page.fill("#email", email)
+    page.fill("#password", PW)
+    page.click("button:has-text('Sign in')")
+    page.wait_for_load_state("networkidle")
+
+
+def _logout(page: Page) -> None:
+    page.click("button:has-text('Sign out')")
+    page.wait_for_url(re.compile(r".*/login"))
+
+
+def test_upload_to_pdf_and_doctor_approval(server: str) -> None:
+    OUT.mkdir(exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        page = ctx.new_page()
+        page.on("dialog", lambda d: d.accept())
+        errors: list[str] = []
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+
+        # ── patient: wizard ──
+        _login(page, server, "patient@augastam.local")
+        page.fill("#name", "E2E Sample Patient")
+        page.fill("#age", "70")
+        page.select_option("#gender", "female")
+        page.fill("#height_cm", "152")
+        page.fill("#weight_kg", "62.6")
+        page.fill("#waist_cm", "92")
+        page.select_option("#diet_preference", "veg")
+        page.fill("#region", "North Indian")
+        page.check("#consent")
+        page.screenshot(path=str(OUT / "01-wizard-step1.png"), full_page=True)
+        page.click("#btn-next")
+        page.click("[data-problem=thyroid]")
+        page.click("[data-problem=high_cholesterol]")
+        page.fill("#current_medicines", "E2E-MED thyroid tablet")
+        page.check("input[name=activity][value=light]")
+        page.click("#btn-next")
+
+        page.set_input_files(
+            "#file-input",
+            [str(REPORTS / "sample-lab.pdf"), str(REPORTS / "sample-lab-previous.pdf")],
+        )
+        items = page.locator("#file-list li")
+        expect(items).to_have_count(2)
+        items.nth(1).locator("select").select_option("0")
+        items.nth(1).locator("input[type=date]").fill("2026-05-18")
+        page.screenshot(path=str(OUT / "02-wizard-upload.png"), full_page=True)
+        page.click("#btn-next")
+
+        expect(page.locator("#rows-body tr")).to_have_count(22, timeout=60000)
+        page.screenshot(path=str(OUT / "03-wizard-review.png"), full_page=True)
+        page.click("#btn-next")
+        page.wait_for_url(re.compile(r".*/report/[0-9a-f]+$"), timeout=60000)
+        report_url = page.url
+
+        # ── patient: smart report ──
+        keys = page.eval_on_selector_all("[data-section]", "els => els.map(e => e.dataset.section)")
+        assert len(keys) == 17 and keys[0] == "cover" and keys[-1] == "back_cover"
+        assert "prescription" not in keys  # removed from the report
+        assert page.locator(".hb-cat[data-cat]").count() == 14  # every test category is clickable
+        page.locator('.hb-cat[data-cat="thyroid"]').focus()  # keyboard access
+        page.keyboard.press("Enter")
+        expect(page.locator("#bm-panel-thyroid")).to_be_visible()
+        expect(page.locator("#bm-panel-thyroid")).to_contain_text("TSH")
+        assert page.locator(".hb-panel:not(.hidden)").count() == 1
+        assert "is-active" in (page.locator('.hb-hl[data-hl="thyroid"]').get_attribute("class") or "")
+        assert "E2E-MED" not in page.content()
+        page.screenshot(path=str(OUT / "04-report-web.png"), full_page=True)
+
+        with page.expect_download(timeout=120000) as dl:
+            page.click("text=Download PDF")
+        pdf = Path(dl.value.path()).read_bytes()
+        (OUT / "05-report.pdf").write_bytes(pdf)
+        reader = PdfReader(io.BytesIO(pdf))
+        n = len(reader.pages)
+        assert pdf.startswith(b"%PDF") and n >= 15
+        assert f"Page 2 of {n}" in (reader.pages[1].extract_text() or "")
+        assert f"Page {n - 1} of {n}" in (reader.pages[n - 2].extract_text() or "")
+        _logout(page)
+
+        # ── doctor: review, prescribe, approve ──
+        _login(page, server, "doctor@augastam.local")
+        page.click("main table a:has-text('Review')")
+        expect(page.locator("text=AI-generated, for clinician review only")).to_be_visible()
+        expect(page.locator("text=E2E-MED thyroid tablet")).to_be_visible()
+        row = page.locator("#rx-rows tr").first
+        row.locator("input[name=medicine]").fill("Thyroid tablet E2E")
+        row.locator("input[name=dose]").fill("50 mcg")
+        row.locator("input[name=duration]").fill("3 months")
+        row.locator("select[name=timing_with_food]").select_option("Empty stomach")
+        page.fill("#drug_food_caution", "Take 30–60 min before breakfast")
+        page.click("button:has-text('Save prescription')")
+        expect(page.locator("text=Prescription saved")).to_be_visible()
+        page.screenshot(path=str(OUT / "06-doctor-review.png"), full_page=True)
+        page.click("button:has-text('Approve & Sign')")
+        expect(page.locator("text=Report approved and signed")).to_be_visible()
+        _logout(page)
+
+        # ── patient report never lists medicines (prescription section removed) ──
+        _login(page, server, "patient@augastam.local")
+        page.goto(report_url)
+        assert page.locator("#s-prescription").count() == 0
+        expect(page.locator("body")).not_to_contain_text("Thyroid tablet E2E")
+
+        # mobile layout: no horizontal scroll
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.reload()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        page.screenshot(path=str(OUT / "08-report-mobile.png"))
+        assert not [e for e in errors if "Content Security Policy" in e], errors
+        browser.close()

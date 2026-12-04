@@ -1,0 +1,173 @@
+# Spec — AI Consultation (OpenAI by default; Groq optional)
+
+Code: `app/services/ai/`. The AI writes **consultation text only**. It never produces numbers, flags,
+layout or medicines.
+
+## 1. Configuration
+
+| Setting | Value |
+|---|---|
+| Provider | `AI_PROVIDER=openai` (default, official `openai` SDK), `groq`, or `anthropic` (official `anthropic` SDK, `claude-opus-5-5`: no temperature, `effort` low/medium, server-side refusal fallback); server-side only |
+| Key | `OPENAI_API_KEY` (or `GROQ_API_KEY`) from `.env.local` → `SecretStr`; check with `make ai-check` |
+| Model | `OPENAI_MODEL`, default `gpt-6-luna` (Groq: `GROQ_MODEL`). Params a model rejects are dropped and retried once |
+| Mode | `response_format={"type": "json_object"}` |
+| Temperature | ≤ 0.2 (code clamps to 0.2). Reasoning models (gpt-5.x) accept `temperature`/`seed` **only with `reasoning_effort: none`**; with reasoning on they return 400 `unsupported_value` (param `temperature`, "Only the default (1) value is supported") and the call would run at temperature 1. So both calls send `reasoning_effort=none` (`AI_CONSULTATION_REASONING_EFFORT`, `AI_EXTRACT_REASONING_EFFORT`) |
+| Seed | fixed `seed=7` when supported (best-effort determinism) |
+| Timeout | Consultation 90 s (`AI_CONSULTATION_TIMEOUT_SECONDS`; the advice JSON takes ~30-35 s to write). Value reading 30 s (`AI_TIMEOUT_SECONDS`) with `reasoning_effort=none` (`AI_EXTRACT_REASONING_EFFORT`, OpenAI only) |
+| Retries | Transport errors: 1 retry, backoff 2 s ± jitter; a timeout is **not** retried (it would only double the wait). Validation errors: 1 corrective retry (below) |
+
+## 2. Input (built by `input_builder.py`)
+
+```json
+{
+  "language": "en",
+  "patient": { "age": 70, "gender": "female", "bmi": 27.1, "bmiBand": "Obese", "dietPreference": "veg",
+               "region": "North Indian", "activity": "light", "allergies": [] },
+  "problems": ["thyroid", "high cholesterol"],
+  "abnormal": [
+    { "code": "TSH", "name": "TSH Ultrasensitive", "value": 13.4, "unit": "µIU/mL",
+      "range": "0.27-4.20", "status": "HIGH", "previous": [10.8] }
+  ],
+  "normalSummary": ["HbA1c 5.5 %", "Creatinine 0.70 mg/dL"]
+}
+```
+
+**PII rules.** The builder takes typed fields only, never the `Patient` ORM object. It never includes name,
+phone, email, address, lab or sample IDs, dates of birth, free-text "other problems" (which could contain
+PII) or current medicines. A unit test asserts the serialised input contains none of the fixture's PII strings.
+Keys are sorted, and `input_hash = sha256(json)` is used for caching.
+
+## 3. System prompt (`prompts/consultation.py`, `PROMPT_VERSION = "2.1.0"`)
+
+**Parallel parts (2.1.0).** To cut waiting time, the advice is requested as seven parallel calls (eight with
+4+ abnormal tests, when the explanations are split by code into two requests) with the same rules and
+input, each returning only its own keys (`ADVICE_PARTS` in `schemas.py`):
+`parameterExplanations` · `weightManagement` + `diet.principles` · `sampleDayPlan` (merged back under `diet`,
+`NESTED_PART_KEYS`) · `dietCards` · `nutrients` + `doctorOnlyConsiderations` · `lifestyle` · `eat` + `avoid`.
+Each part gets the general rules plus only the output notes for its own keys. The day plan returns `dishes`
+only; `items` is filled from the dish names by `postprocess`. Each part is validated (with its own corrective
+retry), then the merged JSON is validated as one `ConsultationOutput`. If any part fails, the whole
+consultation uses the static fallback (never a mix). Wait ≈ the slowest part.
+
+**Caching.** Per report: same input hash + prompt version → stored advice, no AI call. Across reports: the
+same input hash (prompt version + model + whole de-identified input) reuses the latest non-fallback,
+non-doctor-edited advice (`_shared_advice`); "Regenerate advice" always calls the AI. The value reader
+(`extract_values.py`) is told which codes the built-in parser already read (their values win) and caches
+its reading in memory by hash of the de-identified text, skip list and model.
+
+**Timing logs.** `perf.stage` lines (`app/services/timing.py`) give the duration of each stage:
+`quick.read_file`, `quick.parse`, `quick.ai_extract`, `report.rules`, `report.consultation`,
+`ai.postprocess_guard`, `quick.generate_report`, `quick.total`, `pdf.export`; `ai.consultation` gives
+`parts_ms` per part. Only names, durations and counts are logged, never content.
+
+> You are a clinical nutrition and lifestyle educator for an Indian lab-report product. You explain lab
+> results in simple, kind, non-alarming language for a patient. Rules: (1) Respond ONLY with valid JSON
+> matching the provided schema. (2) Never name any medicine, drug, or supplement dose. (3) Never diagnose;
+> use phrases like "may be linked to" and "discuss with your doctor". (4) Prefer Indian foods and respect
+> the diet preference and allergies. (5) Base every recommendation on the abnormal values or stated
+> problems, and set linkedTo to the analyte codes that justify it. (6) Keep each item under 30 words.
+> (7) Do not invent lab values.
+
+The JSON Schema (`ConsultationOutput.model_json_schema()`) and the target language are appended to the system
+message. The user message is the input JSON.
+
+## 4. Output schema (`schemas.py`, Pydantic v2, `extra="forbid"`)
+
+```python
+class ParameterExplanation(BaseModel):
+    code: str; whatItIs: str; impact: str
+    commonCauses: list[str]; doctorQuestions: list[str]
+
+class WeightManagement(BaseModel): summary: str; tips: list[str]
+class DietPrinciple(BaseModel): title: str; detail: str; linkedTo: list[str]
+class MealPlan(BaseModel): meal: str; items: list[str]
+class Diet(BaseModel): principles: list[DietPrinciple]; sampleDayPlan: list[MealPlan]
+class Nutrient(BaseModel): nutrient: str; why: str; foodSources: list[str]; linkedTo: list[str]
+class FoodItem(BaseModel): item: str; reason: str; linkedTo: list[str]
+class LifestyleTip(BaseModel):
+    category: Literal["activity","sleep","stress","hydration","sunlight","habits"]; tip: str
+class DoctorConsideration(BaseModel): point: str; linkedTo: list[str]
+
+class ConsultationOutput(BaseModel):
+    parameterExplanations: list[ParameterExplanation]
+    weightManagement: WeightManagement
+    diet: Diet
+    nutrients: list[Nutrient]
+    eat: list[FoodItem]
+    avoid: list[FoodItem]
+    lifestyle: list[LifestyleTip]
+    doctorOnlyConsiderations: list[DoctorConsideration]   # Doctor Dashboard ONLY
+```
+
+### Semantic validators (after the schema check)
+
+- Every `linkedTo` code must be in `abnormal[].code` ∪ problem codes. Unknown codes are removed; an item left with no links is dropped.
+- `parameterExplanations[].code` must be an abnormal code. Extras are dropped; missing codes fall back per slot.
+- Every string ≤ 30 words (trimmed at a sentence boundary when over the limit). Lists are capped (eat/avoid ≤ 8, nutrients ≤ 6, tips ≤ 6).
+- Items whose `linkedTo` ends up empty are dropped (unless there are no abnormal values at all).
+- Fallback content is interleaved across conditions (round-robin) so the caps keep advice for every condition.
+- **No numbers invented:** a patient-facing string containing a number with a lab unit (e.g. `13.4 µIU/mL`) that doesn't match an input value is rejected for that item.
+- `sampleDayPlan` is remapped to the fixed meal slots (Breakfast, Mid-morning, Lunch, Evening, Dinner; "early morning" is dropped). Each meal has up to 2 `dishes` {name, note, image}; `items` = dish names. A missing slot comes from the fallback.
+- `dietCards` (2.0.0): kept only when linked to an abnormal code / problem; diet-preference and allergy filters on title, why and foods (not on `limit` foods); max 2 per category and 8 in total, one per category first; `swap` needs `swapFrom` + foods. If creatinine, eGFR, urea, BUN, electrolytes, urine protein or UACR is abnormal: no `protein`/`hydration` cards and no potassium-rich foods (`postprocess.DOCTOR_GUIDED_CODES`). Fewer than 3 cards → fallback cards for missing categories.
+- Allergy check: drop eat/diet items mentioning a declared allergen. Diet check: drop non-veg items for veg/vegan, and egg items for veg/vegan.
+
+### Diet safety filters (postprocess)
+
+- Diet preference and allergies apply to all food text; allergies also match other names
+  (peanut → groundnut/moongphali/chikki, milk → curd/paneer/ghee…, gluten → atta/maida/suji…, nuts, soy,
+  fish, shellfish, sesame, mustard, egg).
+- Food NAMES suggested to eat (card foods, dishes, nutrient sources, "eat" items) also drop: potassium-rich
+  foods and fluid amounts when kidney/electrolyte results are abnormal; sweet foods (jaggery, honey, dates,
+  juice…) when sugar or triglycerides are abnormal; high-purine foods when uric acid is abnormal.
+- Fallback cards and meals used to fill gaps pass the same filters. A positive card whose every example
+  food was removed is dropped. Empty eat/avoid lists for abnormal results are filled from the fallback.
+- When kidney/electrolyte results are abnormal: no potassium/fluid nutrient, and the hydration lifestyle
+  tip becomes "Ask your doctor how much fluid is right for you each day."
+- A report approved by the doctor goes back to review when the advice changes (new consultation),
+  not only when values change.
+
+## 5. Retry and fallback flow
+
+```
+call → JSON parse → Pydantic validate
+  ├─ ok → semantic validators → medicine guard → save
+  ├─ invalid → 1 corrective retry: append {"role":"user","content":"Your JSON failed validation: <errors>. Return corrected JSON only."}
+  │     ├─ ok → …
+  │     └─ invalid → FALLBACK
+  └─ 5xx/connection/auth error → 1 transport retry → FALLBACK;  timeout → FALLBACK (no retry)
+FALLBACK = content/fallbacks/*.json assembled per abnormal code + generic sections; is_fallback=True
+```
+
+A report **always** generates. Fallback text is pre-reviewed static content (per-analyte texts come from the catalog `static*` fields).
+
+## 6. Medicine guard (`guard.py`)
+
+Runs over every **patient-facing** string (everything except `doctorOnlyConsiderations`):
+- Blocklist (`app/data/medicine_blocklist.txt`): common generic and brand drug names (levothyroxine, thyronorm,
+  eltroxin, metformin, atorvastatin, rosuvastatin, statin, insulin, glimepiride, telmisartan, amlodipine,
+  aspirin, …) plus supplement-dose phrases.
+- Dose regex: `\b\d+(\.\d+)?\s?(mg|mcg|µg|ug|iu|units?|tablets?|tabs?|capsules?|caps?|sachets?)\b`.
+  Grams and millilitres are **not** blocked (food portions such as "30 g nuts", "200 ml buttermilk" are legitimate).
+- Frequency (`once/twice a day`, `3 times a day`) is blocked only together with a product word (tablet, capsule, supplement…).
+- Generic product words without a name ("supplement", "tablet"): single texts are replaced with
+  "Discuss with your doctor whether you need any supplement."; list items are dropped.
+  `doctorQuestions` may mention supplements generically (asking the doctor is the safe behaviour).
+- Names/doses: list items are dropped; single texts are blanked so the template falls back to static text for that slot.
+- `guard_triggered=True`, and an `ai.guard_triggered` log line records the **field paths only**, never the text.
+- Static content is scanned by `test_static_patient_text_has_no_medicines` (names/doses only).
+
+
+QA additions: doses in `ml`, `drops`, "60K" (not "10k steps"), "Dolo 650"; generic Hindi product words
+(गोली, कैप्सूल, इंजेक्शन, सिरप, सप्लीमेंट, टैबलेट); common Indian brands and Devanagari medicine names in
+`medicine_blocklist.txt`.
+
+## 7. Caching and regeneration
+
+- Lookup: active `Consultation` where `report_id` matches and `input_hash` matches → reuse. Rendering or PDF export never calls Groq.
+- "Regenerate advice" (staff/doctor) → new call → new row, the old row is set `is_active=False`, and an audit log entry is written.
+- Doctor edits to diet and lifestyle text produce a new active row with `doctor_edited=True`. The guard still runs on doctor-edited patient text and warns the doctor, but does not strip it.
+
+## 8. Logging
+
+Log: rejected params as `ai.bad_request` (model, status, code, param, the API's error message — never the prompt) and `ai.param_unsupported`; model, prompt version, latency, token counts, outcome (`ok|retry_ok|fallback`), guard trigger paths.
+**Never** log the input, the output, or the key.

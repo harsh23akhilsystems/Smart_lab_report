@@ -1,0 +1,3839 @@
+{
+  "version": "1.0.0",
+  "analytes": [
+    {
+      "code": "HB",
+      "displayName": "Haemoglobin",
+      "synonyms": [
+        "hemoglobin",
+        "hb",
+        "hgb",
+        "haemoglobin hb"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "g/dL",
+      "unitAliases": [
+        "gm/dl",
+        "g/dl",
+        "gm%"
+      ],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 0.1,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 13.0,
+          "high": 17.0
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 12.0,
+          "high": 15.0
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 12.0,
+          "high": 17.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 7.0,
+      "criticalHigh": 20.0,
+      "plausibleMin": 2,
+      "plausibleMax": 25,
+      "direction": "both",
+      "qualitative": false,
+      "importance": 1.1,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Iron studies with ferritin",
+          "timing": "with next blood test",
+          "reason": "Small or pale red cells may be linked to low iron.",
+          "skipIfPresent": [
+            "FERRITIN"
+          ]
+        }
+      ],
+      "staticDescription": "Haemoglobin is the protein in red blood cells that carries oxygen around the body.",
+      "staticImpactHigh": "A high level may be linked to dehydration, smoking or living at high altitude.",
+      "staticImpactLow": "A low level may be linked to anaemia and can cause tiredness or breathlessness."
+    },
+    {
+      "code": "RBC",
+      "displayName": "Red Blood Cell Count",
+      "synonyms": [
+        "rbc",
+        "rbc count",
+        "total rbc count",
+        "red cell count",
+        "erythrocyte count"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "million/µL",
+      "unitAliases": [
+        "mill/cumm",
+        "million/cumm",
+        "10^6/µL",
+        "10^12/L",
+        "x10^12/l",
+        "mil/µl"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.5,
+          "high": 5.5
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.8,
+          "high": 4.8
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.8,
+          "high": 5.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 9,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The number of red blood cells, which carry oxygen.",
+      "staticImpactHigh": "A high count may be linked to dehydration or low oxygen levels.",
+      "staticImpactLow": "A low count may be linked to anaemia or blood loss."
+    },
+    {
+      "code": "HCT",
+      "displayName": "Haematocrit (PCV)",
+      "synonyms": [
+        "hematocrit",
+        "pcv",
+        "packed cell volume",
+        "hct"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 40.0,
+          "high": 50.0
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 36.0,
+          "high": 46.0
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 36.0,
+          "high": 50.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 75,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The share of your blood made up of red blood cells.",
+      "staticImpactHigh": "A high value may be linked to dehydration.",
+      "staticImpactLow": "A low value may be linked to anaemia."
+    },
+    {
+      "code": "MCV",
+      "displayName": "Mean Corpuscular Volume (MCV)",
+      "synonyms": [
+        "mcv",
+        "mean cell volume"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "fL",
+      "unitAliases": [
+        "fl",
+        "cu micron"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 83,
+          "high": 101
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 50,
+      "plausibleMax": 140,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Iron studies with ferritin",
+          "timing": "with next blood test",
+          "reason": "Small or pale red cells may be linked to low iron.",
+          "skipIfPresent": [
+            "FERRITIN"
+          ]
+        }
+      ],
+      "staticDescription": "The average size of your red blood cells.",
+      "staticImpactHigh": "Larger red cells may be linked to low vitamin B12 or folate.",
+      "staticImpactLow": "Smaller red cells may be linked to low iron."
+    },
+    {
+      "code": "MCH",
+      "displayName": "Mean Corpuscular Haemoglobin (MCH)",
+      "synonyms": [
+        "mch",
+        "mean cell haemoglobin",
+        "mean corpuscular hemoglobin"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "pg",
+      "unitAliases": [
+        "picogram"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 27,
+          "high": 32
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 50,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The average amount of haemoglobin inside each red blood cell.",
+      "staticImpactHigh": "A high value may be linked to low vitamin B12 or folate.",
+      "staticImpactLow": "A low value may be linked to low iron."
+    },
+    {
+      "code": "MCHC",
+      "displayName": "Mean Corpuscular Haemoglobin Concentration (MCHC)",
+      "synonyms": [
+        "mchc",
+        "mean corpuscular hemoglobin concentration",
+        "mean cell haemoglobin concentration"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "g/dL",
+      "unitAliases": [
+        "gm/dl",
+        "g/dl",
+        "%"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 31.5,
+          "high": 34.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 20,
+      "plausibleMax": 45,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Iron studies with ferritin",
+          "timing": "with next blood test",
+          "reason": "Small or pale red cells may be linked to low iron.",
+          "skipIfPresent": [
+            "FERRITIN"
+          ]
+        }
+      ],
+      "staticDescription": "How concentrated the haemoglobin is inside your red blood cells.",
+      "staticImpactHigh": "A high value is uncommon and may be linked to certain red cell conditions.",
+      "staticImpactLow": "A low value may be linked to low iron, which can make red cells paler."
+    },
+    {
+      "code": "RDW",
+      "displayName": "Red Cell Distribution Width (RDW-CV)",
+      "synonyms": [
+        "rdw",
+        "rdw cv",
+        "rdw-cv",
+        "red cell distribution width"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 11.6,
+          "high": 14.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 5,
+      "plausibleMax": 40,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "How much your red blood cells vary in size.",
+      "staticImpactHigh": "A high value may be linked to low iron, B12 or folate.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "WBC",
+      "displayName": "Total White Blood Cell Count",
+      "synonyms": [
+        "wbc",
+        "tlc",
+        "total leucocyte count",
+        "total leukocyte count",
+        "total wbc count",
+        "white cell count"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "10^3/µL",
+      "unitAliases": [
+        "thou/µl",
+        "10^9/L",
+        "x10^9/l",
+        "x10^3/µl",
+        "k/µl"
+      ],
+      "unitConversions": [
+        {
+          "from": "/cumm",
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        {
+          "from": "cells/µL",
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        {
+          "from": "/µL",
+          "factor": 0.001,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.0,
+          "high": 10.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 2.0,
+      "criticalHigh": 30.0,
+      "plausibleMin": 0.3,
+      "plausibleMax": 200,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "White blood cells help your body fight infections.",
+      "staticImpactHigh": "A high count may be linked to an infection, inflammation or stress.",
+      "staticImpactLow": "A low count may be linked to a viral infection or other causes your doctor can check."
+    },
+    {
+      "code": "NEUT",
+      "displayName": "Neutrophils",
+      "synonyms": [
+        "neutrophils",
+        "polymorphs",
+        "neutrophil"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 40,
+          "high": 80
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 100,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The most common white blood cell, which fights bacterial infections.",
+      "staticImpactHigh": "A high share may be linked to a bacterial infection or inflammation.",
+      "staticImpactLow": "A low share may be linked to a viral infection."
+    },
+    {
+      "code": "LYMPH",
+      "displayName": "Lymphocytes",
+      "synonyms": [
+        "lymphocytes",
+        "lymphocyte"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 20,
+          "high": 40
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 100,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "White blood cells that help fight viral infections.",
+      "staticImpactHigh": "A high share may be linked to a viral infection.",
+      "staticImpactLow": "A low share may be linked to stress or a recent illness."
+    },
+    {
+      "code": "MONO",
+      "displayName": "Monocytes",
+      "synonyms": [
+        "monocytes",
+        "monocyte"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2,
+          "high": 10
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 100,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "White blood cells that help clear infection and repair tissue.",
+      "staticImpactHigh": "A high share may be linked to a long-lasting infection or inflammation.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "EOS",
+      "displayName": "Eosinophils",
+      "synonyms": [
+        "eosinophils",
+        "eosinophil"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 1,
+          "high": 6
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 100,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "White blood cells involved in allergies and fighting parasites.",
+      "staticImpactHigh": "A high share may be linked to allergies, asthma or a parasitic infection.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "BASO",
+      "displayName": "Basophils",
+      "synonyms": [
+        "basophils",
+        "basophil"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 100,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A small group of white blood cells involved in allergic reactions.",
+      "staticImpactHigh": "A high share may be linked to allergies or inflammation.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "PLT",
+      "displayName": "Platelet Count",
+      "synonyms": [
+        "platelets",
+        "platelet count",
+        "plt",
+        "thrombocyte count"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "10^3/µL",
+      "unitAliases": [
+        "thou/µl",
+        "10^9/L",
+        "x10^9/l",
+        "x10^3/µl",
+        "k/µl"
+      ],
+      "unitConversions": [
+        {
+          "from": "lakh/cumm",
+          "factor": 100,
+          "offset": 0.0
+        },
+        {
+          "from": "lakhs/cumm",
+          "factor": 100,
+          "offset": 0.0
+        },
+        {
+          "from": "lakh",
+          "factor": 100,
+          "offset": 0.0
+        },
+        {
+          "from": "lakhs",
+          "factor": 100,
+          "offset": 0.0
+        },
+        {
+          "from": "/cumm",
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        {
+          "from": "/µL",
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        {
+          "from": "cells/cumm",
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        {
+          "from": "cells/µL",
+          "factor": 0.001,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 150,
+          "high": 410
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 50,
+      "criticalHigh": 1000,
+      "plausibleMin": 5,
+      "plausibleMax": 2000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Platelets help your blood to clot and stop bleeding.",
+      "staticImpactHigh": "A high count may be linked to inflammation, low iron or recent infection.",
+      "staticImpactLow": "A low count may be linked to a viral infection and can increase bruising."
+    },
+    {
+      "code": "MPV",
+      "displayName": "Mean Platelet Volume (MPV)",
+      "synonyms": [
+        "mpv",
+        "mean platelet volume"
+      ],
+      "group": "cbc",
+      "bodyRegion": "blood",
+      "defaultUnit": "fL",
+      "unitAliases": [
+        "fl"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 7.5,
+          "high": 11.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 3,
+      "plausibleMax": 20,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The average size of your platelets.",
+      "staticImpactHigh": "Larger platelets may be linked to the body making new platelets quickly.",
+      "staticImpactLow": "Smaller platelets are usually not a concern on their own."
+    },
+    {
+      "code": "ESR",
+      "displayName": "Erythrocyte Sedimentation Rate (ESR)",
+      "synonyms": [
+        "esr",
+        "sed rate",
+        "erythrocyte sedimentation rate"
+      ],
+      "group": "inflammation",
+      "bodyRegion": "blood",
+      "defaultUnit": "mm/hr",
+      "unitAliases": [
+        "mm/1st hr",
+        "mm/1sthr",
+        "mm/h"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 15
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 20
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 20
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 150,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A general marker of inflammation in the body.",
+      "staticImpactHigh": "A high value may be linked to infection, inflammation or joint problems, and also rises with age.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "HBA1C",
+      "displayName": "HbA1c (Glycated Haemoglobin)",
+      "synonyms": [
+        "hba1c",
+        "glycated haemoglobin",
+        "glycosylated hemoglobin",
+        "a1c",
+        "hb a1c",
+        "hbaic",
+        "hbalc"
+      ],
+      "group": "diabetes",
+      "bodyRegion": "pancreas",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/mol",
+          "factor": 0.0915,
+          "offset": 2.15
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.0,
+          "high": 5.6
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": 5.6,
+      "criticalLow": null,
+      "criticalHigh": 14.0,
+      "plausibleMin": 3,
+      "plausibleMax": 20,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "BORDERLINE",
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat HbA1c",
+          "timing": "in 3 months",
+          "reason": "To see how your average sugar is changing.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "BORDERLINE",
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Fasting and post-meal blood glucose",
+          "timing": "in 3 months",
+          "reason": "To understand your day-to-day sugar levels.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "Shows your average blood sugar over the last 2–3 months.",
+      "staticImpactHigh": "A high value may be linked to prediabetes or diabetes and needs a doctor's review.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "FBS",
+      "displayName": "Fasting Blood Glucose",
+      "synonyms": [
+        "fasting blood sugar",
+        "fasting glucose",
+        "fbs",
+        "glucose fasting",
+        "fasting plasma glucose",
+        "plasma glucose fasting",
+        "fbg"
+      ],
+      "group": "diabetes",
+      "bodyRegion": "pancreas",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 18.016,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 70,
+          "high": 99
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 40,
+      "criticalHigh": 450,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "HbA1c",
+          "timing": "with next blood test",
+          "reason": "To check your average sugar over 3 months.",
+          "skipIfPresent": [
+            "HBA1C"
+          ]
+        }
+      ],
+      "staticDescription": "Your blood sugar level after not eating for 8–10 hours.",
+      "staticImpactHigh": "A high value may be linked to prediabetes or diabetes.",
+      "staticImpactLow": "A low value may be linked to skipping meals and can cause shakiness or dizziness."
+    },
+    {
+      "code": "PPBS",
+      "displayName": "Post-meal Blood Glucose (2 hr)",
+      "synonyms": [
+        "post prandial blood sugar",
+        "ppbs",
+        "postprandial glucose",
+        "pp glucose",
+        "glucose pp",
+        "glucose post prandial",
+        "plasma glucose pp"
+      ],
+      "group": "diabetes",
+      "bodyRegion": "pancreas",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 18.016,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 70,
+          "high": 139
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 40,
+      "criticalHigh": 450,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Your blood sugar 2 hours after a meal.",
+      "staticImpactHigh": "A high value may be linked to prediabetes or diabetes.",
+      "staticImpactLow": "A low value after meals is uncommon; discuss with your doctor."
+    },
+    {
+      "code": "RBS",
+      "displayName": "Random Blood Glucose",
+      "synonyms": [
+        "random blood sugar",
+        "rbs",
+        "random glucose",
+        "glucose random"
+      ],
+      "group": "diabetes",
+      "bodyRegion": "pancreas",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 18.016,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 70,
+          "high": 139
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 40,
+      "criticalHigh": 450,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Your blood sugar at any time of day, regardless of meals.",
+      "staticImpactHigh": "A high value may be linked to high blood sugar and should be checked with a fasting test.",
+      "staticImpactLow": "A low value may cause shakiness or dizziness."
+    },
+    {
+      "code": "TC",
+      "displayName": "Total Cholesterol",
+      "synonyms": [
+        "total cholesterol",
+        "cholesterol total",
+        "cholesterol",
+        "serum cholesterol",
+        "chol"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 38.67,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 200
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 30,
+      "plausibleMax": 1000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat lipid profile (fasting)",
+          "timing": "in 3 months",
+          "reason": "To see whether diet and lifestyle changes are helping.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "The total amount of cholesterol in your blood.",
+      "staticImpactHigh": "A high level may be linked to a higher risk of heart and blood vessel problems.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "TG",
+      "displayName": "Triglycerides",
+      "synonyms": [
+        "triglycerides",
+        "triglyceride",
+        "tg",
+        "serum triglycerides"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 88.57,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 150
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 1000,
+      "plausibleMin": 10,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat lipid profile (fasting)",
+          "timing": "in 3 months",
+          "reason": "To see whether diet and lifestyle changes are helping.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A type of fat in the blood that comes from food and extra calories.",
+      "staticImpactHigh": "A high level may be linked to heart risk, fatty liver and a diet high in sugar or refined carbs.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "HDL",
+      "displayName": "HDL Cholesterol",
+      "synonyms": [
+        "hdl",
+        "hdl cholesterol",
+        "hdl-c",
+        "cholesterol hdl",
+        "hdl cholesterol direct",
+        "high density lipoprotein"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 38.67,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 40,
+          "high": null
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 50,
+          "high": null
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 40,
+          "high": null
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 5,
+      "plausibleMax": 200,
+      "direction": "low_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The 'good' cholesterol that helps remove extra cholesterol from the blood.",
+      "staticImpactHigh": "A higher value is usually not a concern on its own.",
+      "staticImpactLow": "A low level may be linked to a higher heart risk; regular activity can help raise it."
+    },
+    {
+      "code": "LDL",
+      "displayName": "LDL Cholesterol",
+      "synonyms": [
+        "ldl",
+        "ldl cholesterol",
+        "ldl-c",
+        "cholesterol ldl",
+        "ldl cholesterol direct",
+        "low density lipoprotein",
+        "low density lipoprotein cholesterol",
+        "low density lipoprotein cholesterol direct"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 38.67,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 100
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 5,
+      "plausibleMax": 800,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat lipid profile (fasting)",
+          "timing": "in 3 months",
+          "reason": "To see whether diet and lifestyle changes are helping.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "The 'bad' cholesterol that can build up in blood vessel walls.",
+      "staticImpactHigh": "A high level may be linked to a higher risk of heart disease and stroke.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "VLDL",
+      "displayName": "VLDL Cholesterol",
+      "synonyms": [
+        "vldl",
+        "vldl cholesterol",
+        "cholesterol vldl",
+        "very low density lipoprotein"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 38.67,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 30
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 500,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Cholesterol carried by particles that also carry triglycerides.",
+      "staticImpactHigh": "A high level usually goes along with high triglycerides and may be linked to heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "NONHDL",
+      "displayName": "Non-HDL Cholesterol",
+      "synonyms": [
+        "non hdl cholesterol",
+        "non-hdl cholesterol",
+        "non hdl",
+        "non-hdl"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 38.67,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 130
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "All the cholesterol that is not 'good' HDL cholesterol.",
+      "staticImpactHigh": "A high level may be linked to a higher heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "TC_HDL",
+      "displayName": "Total Cholesterol / HDL Ratio",
+      "synonyms": [
+        "tc/hdl ratio",
+        "chol/hdl ratio",
+        "total cholesterol/hdl ratio",
+        "cholesterol hdl ratio",
+        "tc hdl ratio"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 5.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 30,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Compares total cholesterol to 'good' HDL cholesterol.",
+      "staticImpactHigh": "A high ratio may be linked to a higher heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "LDL_HDL",
+      "displayName": "LDL / HDL Ratio",
+      "synonyms": [
+        "ldl/hdl ratio",
+        "ldl hdl ratio"
+      ],
+      "group": "lipid",
+      "bodyRegion": "heart",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 3.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.1,
+      "plausibleMax": 30,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Compares 'bad' LDL cholesterol to 'good' HDL cholesterol.",
+      "staticImpactHigh": "A high ratio may be linked to a higher heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "AST",
+      "displayName": "AST (SGOT)",
+      "synonyms": [
+        "sgot",
+        "ast",
+        "aspartate aminotransferase",
+        "aspartate transaminase",
+        "ast sgot",
+        "sgot ast"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "U/L",
+      "unitAliases": [
+        "iu/l",
+        "u/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 40
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 32
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 40
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 1000,
+      "plausibleMin": 1,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat liver function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To see whether the liver values settle.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Ultrasound of the abdomen (discuss with your doctor)",
+          "timing": "if your doctor advises",
+          "reason": "To look at the liver if values stay high.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "An enzyme found mainly in the liver, heart and muscles.",
+      "staticImpactHigh": "A high level may be linked to liver strain, fatty liver, alcohol or muscle injury.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "ALT",
+      "displayName": "ALT (SGPT)",
+      "synonyms": [
+        "sgpt",
+        "alt",
+        "alanine aminotransferase",
+        "alanine transaminase",
+        "alt sgpt",
+        "sgpt alt"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "U/L",
+      "unitAliases": [
+        "iu/l",
+        "u/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 41
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 33
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 41
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 1000,
+      "plausibleMin": 1,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat liver function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To see whether the liver values settle.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Ultrasound of the abdomen (discuss with your doctor)",
+          "timing": "if your doctor advises",
+          "reason": "To look at the liver if values stay high.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "An enzyme found mainly in the liver.",
+      "staticImpactHigh": "A high level may be linked to liver strain, such as fatty liver.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "AST_ALT",
+      "displayName": "AST : ALT Ratio",
+      "synonyms": [
+        "sgot/sgpt ratio",
+        "ast/alt ratio",
+        "ast:alt ratio",
+        "sgot sgpt ratio",
+        "de ritis ratio"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 1.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.05,
+      "plausibleMax": 20,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat liver function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To see whether the liver values settle.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "Compares two liver enzymes; the pattern helps your doctor understand liver health.",
+      "staticImpactHigh": "A higher ratio may be linked to certain liver or muscle conditions; your doctor will interpret it with other values.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "GGT",
+      "displayName": "Gamma GT (GGT)",
+      "synonyms": [
+        "ggt",
+        "gamma gt",
+        "ggtp",
+        "gamma glutamyl transferase",
+        "gamma glutamyl transpeptidase"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "U/L",
+      "unitAliases": [
+        "iu/l",
+        "u/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 71
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 42
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 71
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 5000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat liver function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To see whether the liver values settle.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Ultrasound of the abdomen (discuss with your doctor)",
+          "timing": "if your doctor advises",
+          "reason": "To look at the liver if values stay high.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A liver enzyme that is sensitive to bile flow and alcohol.",
+      "staticImpactHigh": "A high level may be linked to fatty liver, alcohol intake or bile-flow problems.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "ALP",
+      "displayName": "Alkaline Phosphatase (ALP)",
+      "synonyms": [
+        "alp",
+        "alkaline phosphatase",
+        "alk phos",
+        "serum alkaline phosphatase"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "U/L",
+      "unitAliases": [
+        "iu/l",
+        "u/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 40,
+          "high": 129
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 35,
+          "high": 104
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 35,
+          "high": 129
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 5,
+      "plausibleMax": 5000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "An enzyme found in the liver and bones.",
+      "staticImpactHigh": "A high level may be linked to bone or liver conditions.",
+      "staticImpactLow": "A low level is uncommon and may be linked to nutrition."
+    },
+    {
+      "code": "BILT",
+      "displayName": "Bilirubin (Total)",
+      "synonyms": [
+        "total bilirubin",
+        "bilirubin total",
+        "s. bilirubin total",
+        "serum bilirubin total",
+        "tbil"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 0.05848,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.0,
+          "high": 1.2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 15,
+      "plausibleMin": 0,
+      "plausibleMax": 50,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A yellow substance made when old red blood cells break down and cleared by the liver.",
+      "staticImpactHigh": "A high level may cause yellowing of the eyes or skin and may be linked to liver or blood conditions.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "BILD",
+      "displayName": "Bilirubin (Direct)",
+      "synonyms": [
+        "direct bilirubin",
+        "bilirubin direct",
+        "conjugated bilirubin",
+        "dbil"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 0.05848,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.0,
+          "high": 0.3
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 30,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The part of bilirubin already processed by the liver.",
+      "staticImpactHigh": "A high level may be linked to bile-flow or liver problems.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "BILI",
+      "displayName": "Bilirubin (Indirect)",
+      "synonyms": [
+        "indirect bilirubin",
+        "bilirubin indirect",
+        "unconjugated bilirubin"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 0.05848,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.0,
+          "high": 0.9
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 30,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The part of bilirubin not yet processed by the liver.",
+      "staticImpactHigh": "A high level may be linked to faster breakdown of red cells or a harmless inherited pattern.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "TP",
+      "displayName": "Total Protein",
+      "synonyms": [
+        "total protein",
+        "protein total",
+        "serum protein",
+        "total proteins"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "g/dL",
+      "unitAliases": [
+        "gm/dl",
+        "g/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 0.1,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 6.4,
+          "high": 8.3
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 2,
+      "plausibleMax": 15,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The total amount of protein (albumin and globulins) in your blood.",
+      "staticImpactHigh": "A high level may be linked to dehydration or ongoing inflammation.",
+      "staticImpactLow": "A low level may be linked to poor nutrition, liver or kidney conditions."
+    },
+    {
+      "code": "ALB",
+      "displayName": "Albumin",
+      "synonyms": [
+        "albumin",
+        "serum albumin",
+        "s. albumin"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "g/dL",
+      "unitAliases": [
+        "gm/dl",
+        "g/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 0.1,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.5,
+          "high": 5.2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 8,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The main protein made by the liver; it keeps fluid inside blood vessels.",
+      "staticImpactHigh": "A high level is usually linked to dehydration.",
+      "staticImpactLow": "A low level may be linked to poor nutrition, liver or kidney conditions."
+    },
+    {
+      "code": "GLOB",
+      "displayName": "Globulin",
+      "synonyms": [
+        "globulin",
+        "serum globulin"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "g/dL",
+      "unitAliases": [
+        "gm/dl",
+        "g/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 0.1,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2.0,
+          "high": 3.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 10,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A group of proteins that includes antibodies for fighting infection.",
+      "staticImpactHigh": "A high level may be linked to ongoing inflammation or infection.",
+      "staticImpactLow": "A low level may be linked to nutrition or immune conditions."
+    },
+    {
+      "code": "AG",
+      "displayName": "Albumin : Globulin Ratio",
+      "synonyms": [
+        "a/g ratio",
+        "a:g ratio",
+        "albumin globulin ratio",
+        "albumin/globulin ratio",
+        "ag ratio"
+      ],
+      "group": "liver",
+      "bodyRegion": "liver",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 1.0,
+          "high": 2.1
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.1,
+      "plausibleMax": 5,
+      "direction": "low_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Compares albumin to globulin proteins.",
+      "staticImpactHigh": "A high ratio is usually not a concern.",
+      "staticImpactLow": "A low ratio may be linked to inflammation or liver conditions."
+    },
+    {
+      "code": "CREAT",
+      "displayName": "Creatinine",
+      "synonyms": [
+        "creatinine",
+        "serum creatinine",
+        "s. creatinine",
+        "creatinine serum"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 0.01131,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.7,
+          "high": 1.2
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.51,
+          "high": 0.95
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.51,
+          "high": 1.2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 7.0,
+      "plausibleMin": 0.1,
+      "plausibleMax": 25,
+      "direction": "both",
+      "qualitative": false,
+      "importance": 1.3,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat kidney function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To confirm how well the kidneys are filtering.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Urine albumin-creatinine ratio (UACR)",
+          "timing": "with next kidney test",
+          "reason": "An early marker of kidney stress.",
+          "skipIfPresent": [
+            "UACR"
+          ]
+        }
+      ],
+      "staticDescription": "A waste product from muscles that healthy kidneys filter out.",
+      "staticImpactHigh": "A high level may be linked to reduced kidney filtering or dehydration.",
+      "staticImpactLow": "A low level is usually linked to lower muscle mass and is not a concern on its own."
+    },
+    {
+      "code": "EGFR",
+      "displayName": "eGFR",
+      "synonyms": [
+        "egfr",
+        "estimated gfr",
+        "estimated glomerular filtration rate",
+        "gfr"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mL/min/1.73m²",
+      "unitAliases": [
+        "ml/min/1.73m2",
+        "ml/min/1.73 m2",
+        "ml/min"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 60,
+          "high": null
+        }
+      ],
+      "borderlineLow": 90,
+      "borderlineHigh": null,
+      "criticalLow": 15,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 200,
+      "direction": "low_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW",
+            "CRITICAL"
+          ],
+          "test": "Repeat kidney function tests",
+          "timing": "in 4–6 weeks",
+          "reason": "To confirm how well the kidneys are filtering.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "LOW",
+            "CRITICAL"
+          ],
+          "test": "Urine albumin-creatinine ratio (UACR)",
+          "timing": "with next kidney test",
+          "reason": "An early marker of kidney stress.",
+          "skipIfPresent": [
+            "UACR"
+          ]
+        }
+      ],
+      "staticDescription": "An estimate of how well your kidneys filter blood.",
+      "staticImpactHigh": "A higher value is usually not a concern on its own.",
+      "staticImpactLow": "A low value may be linked to reduced kidney function and needs a doctor's review."
+    },
+    {
+      "code": "UREA",
+      "displayName": "Blood Urea",
+      "synonyms": [
+        "urea",
+        "blood urea",
+        "serum urea",
+        "s. urea"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 6.006,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 17,
+          "high": 43
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 200,
+      "plausibleMin": 1,
+      "plausibleMax": 500,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A waste product from protein breakdown, cleared by the kidneys.",
+      "staticImpactHigh": "A high level may be linked to dehydration, a high-protein diet or reduced kidney filtering.",
+      "staticImpactLow": "A low level may be linked to a low-protein diet."
+    },
+    {
+      "code": "BUN",
+      "displayName": "Blood Urea Nitrogen (BUN)",
+      "synonyms": [
+        "bun",
+        "blood urea nitrogen",
+        "urea nitrogen"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 2.801,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 6,
+          "high": 20
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 250,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The nitrogen part of urea in the blood.",
+      "staticImpactHigh": "A high level may be linked to dehydration or reduced kidney filtering.",
+      "staticImpactLow": "A low level may be linked to a low-protein diet."
+    },
+    {
+      "code": "BUN_CREAT",
+      "displayName": "BUN : Creatinine Ratio",
+      "synonyms": [
+        "bun/creatinine ratio",
+        "bun creatinine ratio",
+        "urea creatinine ratio"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 10,
+          "high": 20
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 100,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Compares urea nitrogen with creatinine.",
+      "staticImpactHigh": "A high ratio may be linked to dehydration.",
+      "staticImpactLow": "A low ratio may be linked to a low-protein diet."
+    },
+    {
+      "code": "URIC",
+      "displayName": "Uric Acid",
+      "synonyms": [
+        "uric acid",
+        "serum uric acid",
+        "s. uric acid"
+      ],
+      "group": "kidney",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 0.01681,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.4,
+          "high": 7.0
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2.4,
+          "high": 5.7
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2.4,
+          "high": 7.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 20,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH"
+          ],
+          "test": "Repeat uric acid",
+          "timing": "in 3 months",
+          "reason": "To see if diet changes help.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A waste product from breaking down purines in food.",
+      "staticImpactHigh": "A high level may be linked to gout, kidney stones, or a diet high in purines and sugary drinks.",
+      "staticImpactLow": "A low level is usually not a concern."
+    },
+    {
+      "code": "NA",
+      "displayName": "Sodium",
+      "synonyms": [
+        "sodium",
+        "serum sodium",
+        "na+",
+        "s. sodium"
+      ],
+      "group": "electrolytes",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mmol/L",
+      "unitAliases": [
+        "meq/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 136,
+          "high": 145
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 120,
+      "criticalHigh": 160,
+      "plausibleMin": 90,
+      "plausibleMax": 200,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A mineral that controls fluid balance and nerve signals.",
+      "staticImpactHigh": "A high level may be linked to dehydration.",
+      "staticImpactLow": "A low level may be linked to excess water intake or other causes; it can cause tiredness or confusion."
+    },
+    {
+      "code": "K",
+      "displayName": "Potassium",
+      "synonyms": [
+        "potassium",
+        "serum potassium",
+        "k+",
+        "s. potassium"
+      ],
+      "group": "electrolytes",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mmol/L",
+      "unitAliases": [
+        "meq/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.5,
+          "high": 5.1
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 2.8,
+      "criticalHigh": 6.2,
+      "plausibleMin": 1,
+      "plausibleMax": 10,
+      "direction": "both",
+      "qualitative": false,
+      "importance": 1.2,
+      "followUpTests": [],
+      "staticDescription": "A mineral important for the heart and muscles.",
+      "staticImpactHigh": "A high level may affect heart rhythm and needs a doctor's review.",
+      "staticImpactLow": "A low level may cause muscle weakness or cramps."
+    },
+    {
+      "code": "CL",
+      "displayName": "Chloride",
+      "synonyms": [
+        "chloride",
+        "serum chloride",
+        "cl-",
+        "s. chloride"
+      ],
+      "group": "electrolytes",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mmol/L",
+      "unitAliases": [
+        "meq/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 98,
+          "high": 107
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 60,
+      "plausibleMax": 150,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A mineral that works with sodium to keep fluids balanced.",
+      "staticImpactHigh": "A high level may be linked to dehydration.",
+      "staticImpactLow": "A low level may be linked to vomiting or fluid loss."
+    },
+    {
+      "code": "CA",
+      "displayName": "Calcium",
+      "synonyms": [
+        "calcium",
+        "serum calcium",
+        "total calcium",
+        "s. calcium"
+      ],
+      "group": "electrolytes",
+      "bodyRegion": "bones_joints",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 4.008,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 8.6,
+          "high": 10.2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 6.5,
+      "criticalHigh": 13.0,
+      "plausibleMin": 3,
+      "plausibleMax": 20,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A mineral essential for bones, muscles and nerves.",
+      "staticImpactHigh": "A high level needs a doctor's review and may be linked to hormone or vitamin D imbalance.",
+      "staticImpactLow": "A low level may be linked to low vitamin D or low dietary calcium."
+    },
+    {
+      "code": "PHOS",
+      "displayName": "Phosphorus",
+      "synonyms": [
+        "phosphorus",
+        "inorganic phosphorus",
+        "serum phosphorus",
+        "phosphate"
+      ],
+      "group": "electrolytes",
+      "bodyRegion": "bones_joints",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mmol/L",
+          "factor": 3.097,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2.5,
+          "high": 4.5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 15,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A mineral that works with calcium to build bones.",
+      "staticImpactHigh": "A high level may be linked to reduced kidney function.",
+      "staticImpactLow": "A low level may be linked to nutrition or vitamin D levels."
+    },
+    {
+      "code": "TSH",
+      "displayName": "TSH (Ultrasensitive)",
+      "synonyms": [
+        "tsh",
+        "thyroid stimulating hormone",
+        "tsh ultrasensitive",
+        "ultrasensitive tsh",
+        "s. tsh",
+        "tsh 3rd generation"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "µIU/mL",
+      "unitAliases": [
+        "uiu/ml",
+        "miu/l",
+        "µiu/ml",
+        "microiu/ml",
+        "mu/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.27,
+          "high": 4.2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": 0.01,
+      "criticalHigh": 100,
+      "plausibleMin": 0.001,
+      "plausibleMax": 500,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Anti-TPO antibodies",
+          "timing": "with next thyroid test",
+          "reason": "Helps your doctor understand why TSH is high.",
+          "skipIfPresent": [
+            "ANTITPO"
+          ]
+        },
+        {
+          "when": [
+            "HIGH",
+            "LOW",
+            "CRITICAL"
+          ],
+          "test": "Repeat TSH with Free T4",
+          "timing": "in 6–8 weeks",
+          "reason": "To confirm the thyroid result.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A hormone from the brain that tells the thyroid gland how much hormone to make.",
+      "staticImpactHigh": "A high level may be linked to an underactive thyroid, which can cause tiredness and weight gain.",
+      "staticImpactLow": "A low level may be linked to an overactive thyroid, which can cause weight loss and a fast heartbeat."
+    },
+    {
+      "code": "FT3",
+      "displayName": "Free T3",
+      "synonyms": [
+        "free t3",
+        "ft3",
+        "free triiodothyronine",
+        "triiodothyronine free"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "pg/mL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "pmol/L",
+          "factor": 0.651,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 2.0,
+          "high": 4.4
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.2,
+      "plausibleMax": 50,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The active form of thyroid hormone that is free to act in the body.",
+      "staticImpactHigh": "A high level may be linked to an overactive thyroid.",
+      "staticImpactLow": "A low level may be linked to an underactive thyroid or recent illness."
+    },
+    {
+      "code": "FT4",
+      "displayName": "Free T4",
+      "synonyms": [
+        "free t4",
+        "ft4",
+        "free thyroxine",
+        "thyroxine free"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "ng/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "pmol/L",
+          "factor": 0.0777,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0.93,
+          "high": 1.7
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.05,
+      "plausibleMax": 10,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The main thyroid hormone that is free to act in the body.",
+      "staticImpactHigh": "A high level may be linked to an overactive thyroid.",
+      "staticImpactLow": "A low level may be linked to an underactive thyroid, especially when TSH is high."
+    },
+    {
+      "code": "T3",
+      "displayName": "Total T3",
+      "synonyms": [
+        "t3",
+        "total t3",
+        "triiodothyronine",
+        "t3 total"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "ng/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "nmol/L",
+          "factor": 65.1,
+          "offset": 0.0
+        },
+        {
+          "from": "ng/mL",
+          "factor": 100,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 80,
+          "high": 200
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The total amount of T3 thyroid hormone in the blood.",
+      "staticImpactHigh": "A high level may be linked to an overactive thyroid.",
+      "staticImpactLow": "A low level may be linked to an underactive thyroid."
+    },
+    {
+      "code": "T4",
+      "displayName": "Total T4",
+      "synonyms": [
+        "t4",
+        "total t4",
+        "thyroxine",
+        "t4 total"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "µg/dL",
+      "unitAliases": [
+        "ug/dl",
+        "mcg/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "nmol/L",
+          "factor": 0.0777,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 5.1,
+          "high": 14.1
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 40,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The total amount of T4 thyroid hormone in the blood.",
+      "staticImpactHigh": "A high level may be linked to an overactive thyroid.",
+      "staticImpactLow": "A low level may be linked to an underactive thyroid."
+    },
+    {
+      "code": "ANTITPO",
+      "displayName": "Anti-TPO Antibodies",
+      "synonyms": [
+        "anti tpo",
+        "anti-tpo",
+        "thyroid peroxidase antibodies",
+        "tpo antibodies",
+        "anti tpo antibodies"
+      ],
+      "group": "thyroid",
+      "bodyRegion": "thyroid",
+      "defaultUnit": "IU/mL",
+      "unitAliases": [
+        "iu/ml"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 34
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Antibodies that can attack the thyroid gland.",
+      "staticImpactHigh": "A high level may be linked to autoimmune thyroid conditions.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "B12",
+      "displayName": "Vitamin B12",
+      "synonyms": [
+        "vitamin b12",
+        "b12",
+        "cyanocobalamin",
+        "cobalamin",
+        "vit b12",
+        "vitamin b-12"
+      ],
+      "group": "vitamins",
+      "bodyRegion": "brain_nerves",
+      "defaultUnit": "pg/mL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "pmol/L",
+          "factor": 1.355,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 197,
+          "high": 771
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 20,
+      "plausibleMax": 5000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Recheck Vitamin B12",
+          "timing": "in 3 months",
+          "reason": "To see whether levels improve.",
+          "skipIfPresent": []
+        },
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Homocysteine",
+          "timing": "with next B12 test",
+          "reason": "Helps your doctor judge the effect of low B12.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A vitamin needed for healthy nerves and red blood cells.",
+      "staticImpactHigh": "A high level is usually linked to supplements or diet and is rarely a concern.",
+      "staticImpactLow": "A low level may be linked to tiredness, tingling in hands and feet, or memory problems."
+    },
+    {
+      "code": "FOLATE",
+      "displayName": "Folate (Folic Acid)",
+      "synonyms": [
+        "folate",
+        "folic acid",
+        "serum folate",
+        "vitamin b9"
+      ],
+      "group": "vitamins",
+      "bodyRegion": "brain_nerves",
+      "defaultUnit": "ng/mL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "nmol/L",
+          "factor": 0.4413,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 3.9,
+          "high": 26.8
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.5,
+      "plausibleMax": 100,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A B-vitamin needed to make healthy cells.",
+      "staticImpactHigh": "A high level is usually linked to diet or supplements.",
+      "staticImpactLow": "A low level may be linked to a diet low in leafy greens and pulses."
+    },
+    {
+      "code": "VITD",
+      "displayName": "Vitamin D (25-OH)",
+      "synonyms": [
+        "vitamin d",
+        "25-oh vitamin d",
+        "25 hydroxy vitamin d",
+        "vitamin d 25 hydroxy",
+        "vitamin d total",
+        "vitamin d total 25 hydroxy",
+        "25 hydroxy cholecalciferol",
+        "vitamin d 25 hydroxy cholecalciferol",
+        "cholecalciferol",
+        "25(oh) vitamin d",
+        "vit d",
+        "25-hydroxyvitamin d"
+      ],
+      "group": "vitamins",
+      "bodyRegion": "bones_joints",
+      "defaultUnit": "ng/mL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "nmol/L",
+          "factor": 0.4006,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 30,
+          "high": 100
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": 150,
+      "plausibleMin": 1,
+      "plausibleMax": 300,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "LOW"
+          ],
+          "test": "Recheck 25-OH Vitamin D",
+          "timing": "in 3 months",
+          "reason": "To see whether levels improve.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "Helps your body absorb calcium for strong bones and muscles.",
+      "staticImpactHigh": "A very high level is usually linked to too many supplements; discuss with your doctor.",
+      "staticImpactLow": "A low level may be linked to weak bones, muscle aches and tiredness."
+    },
+    {
+      "code": "IRON",
+      "displayName": "Serum Iron",
+      "synonyms": [
+        "iron",
+        "serum iron",
+        "s. iron"
+      ],
+      "group": "iron",
+      "bodyRegion": "blood",
+      "defaultUnit": "µg/dL",
+      "unitAliases": [
+        "ug/dl",
+        "mcg/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 5.585,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 65,
+          "high": 175
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 50,
+          "high": 170
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 50,
+          "high": 175
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 5,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The amount of iron circulating in your blood.",
+      "staticImpactHigh": "A high level may be linked to iron overload; discuss with your doctor.",
+      "staticImpactLow": "A low level may be linked to low iron stores."
+    },
+    {
+      "code": "TIBC",
+      "displayName": "Total Iron Binding Capacity (TIBC)",
+      "synonyms": [
+        "tibc",
+        "total iron binding capacity"
+      ],
+      "group": "iron",
+      "bodyRegion": "blood",
+      "defaultUnit": "µg/dL",
+      "unitAliases": [
+        "ug/dl",
+        "mcg/dl"
+      ],
+      "unitConversions": [
+        {
+          "from": "µmol/L",
+          "factor": 5.585,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 250,
+          "high": 450
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 50,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Shows how much iron your blood can carry.",
+      "staticImpactHigh": "A high value may be linked to low iron stores.",
+      "staticImpactLow": "A low value may be linked to inflammation."
+    },
+    {
+      "code": "UIBC",
+      "displayName": "Unsaturated Iron Binding Capacity (UIBC)",
+      "synonyms": [
+        "uibc",
+        "unsaturated iron binding capacity"
+      ],
+      "group": "iron",
+      "bodyRegion": "blood",
+      "defaultUnit": "µg/dL",
+      "unitAliases": [
+        "ug/dl",
+        "mcg/dl"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 110,
+          "high": 370
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 1000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The spare iron-carrying capacity of your blood.",
+      "staticImpactHigh": "A high value may be linked to low iron.",
+      "staticImpactLow": "A low value may be linked to high iron."
+    },
+    {
+      "code": "TSAT",
+      "displayName": "Transferrin Saturation",
+      "synonyms": [
+        "transferrin saturation",
+        "% saturation",
+        "iron saturation",
+        "tsat"
+      ],
+      "group": "iron",
+      "bodyRegion": "blood",
+      "defaultUnit": "%",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 20,
+          "high": 50
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 100,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "How much of your blood's iron carrier is filled with iron.",
+      "staticImpactHigh": "A high value may be linked to iron overload.",
+      "staticImpactLow": "A low value may be linked to low iron."
+    },
+    {
+      "code": "FERRITIN",
+      "displayName": "Ferritin",
+      "synonyms": [
+        "ferritin",
+        "serum ferritin"
+      ],
+      "group": "iron",
+      "bodyRegion": "blood",
+      "defaultUnit": "ng/mL",
+      "unitAliases": [
+        "µg/l",
+        "ug/l"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 30,
+          "high": 400
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 13,
+          "high": 150
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 13,
+          "high": 400
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1,
+      "plausibleMax": 10000,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A protein that stores iron; it shows your body's iron reserves.",
+      "staticImpactHigh": "A high level may be linked to inflammation, liver strain or iron overload.",
+      "staticImpactLow": "A low level may be linked to low iron stores, even before anaemia appears."
+    },
+    {
+      "code": "HSCRP",
+      "displayName": "hs-CRP (High-sensitivity C-reactive protein)",
+      "synonyms": [
+        "hs-crp",
+        "hscrp",
+        "high sensitivity crp",
+        "hs crp",
+        "c-reactive protein high sensitivity"
+      ],
+      "group": "cardiac_risk",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/L",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mg/dL",
+          "factor": 10,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 3.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": 1.0,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 300,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A sensitive marker of low-grade inflammation, used to judge heart risk.",
+      "staticImpactHigh": "A high level may be linked to inflammation and a higher heart risk; a recent illness can also raise it.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "APOA1",
+      "displayName": "Apolipoprotein A1",
+      "synonyms": [
+        "apo a1",
+        "apolipoprotein a1",
+        "apoa1",
+        "apo a-1",
+        "apolipoprotein a-i"
+      ],
+      "group": "cardiac_risk",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 100,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 110,
+          "high": 205
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 125,
+          "high": 215
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 110,
+          "high": 215
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 20,
+      "plausibleMax": 400,
+      "direction": "low_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The main protein in 'good' HDL cholesterol.",
+      "staticImpactHigh": "A higher value is usually not a concern on its own.",
+      "staticImpactLow": "A low level may be linked to a higher heart risk."
+    },
+    {
+      "code": "APOB",
+      "displayName": "Apolipoprotein B",
+      "synonyms": [
+        "apo b",
+        "apolipoprotein b",
+        "apob",
+        "apo-b"
+      ],
+      "group": "cardiac_risk",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "g/L",
+          "factor": 100,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 66,
+          "high": 133
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 60,
+          "high": 117
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 60,
+          "high": 133
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 10,
+      "plausibleMax": 400,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "The main protein in 'bad' cholesterol particles.",
+      "staticImpactHigh": "A high level may be linked to a higher heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "APOB_APOA1",
+      "displayName": "Apo B / Apo A1 Ratio",
+      "synonyms": [
+        "apo b/apo a1 ratio",
+        "apob/apoa1 ratio",
+        "apo b apo a1 ratio"
+      ],
+      "group": "cardiac_risk",
+      "bodyRegion": "heart",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 0.9
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 0.8
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 0.9
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0.05,
+      "plausibleMax": 5,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Compares 'bad' to 'good' cholesterol proteins.",
+      "staticImpactHigh": "A high ratio may be linked to a higher heart risk.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "LPA",
+      "displayName": "Lipoprotein (a)",
+      "synonyms": [
+        "lipoprotein a",
+        "lp(a)",
+        "lpa",
+        "lipoprotein (a)"
+      ],
+      "group": "cardiac_risk",
+      "bodyRegion": "heart",
+      "defaultUnit": "mg/dL",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 30
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 500,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "An inherited type of cholesterol particle linked to heart risk.",
+      "staticImpactHigh": "A high level may be linked to a higher heart risk and often runs in families.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_PH",
+      "displayName": "Urine pH",
+      "synonyms": [
+        "urine ph",
+        "ph",
+        "reaction ph",
+        "reaction"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "pH",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 5.0,
+          "high": 8.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 3,
+      "plausibleMax": 10,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Shows how acidic or alkaline your urine is.",
+      "staticImpactHigh": "A high (alkaline) value may be linked to diet or a urine infection.",
+      "staticImpactLow": "A low (acidic) value may be linked to diet or dehydration."
+    },
+    {
+      "code": "U_SG",
+      "displayName": "Urine Specific Gravity",
+      "synonyms": [
+        "specific gravity",
+        "urine specific gravity",
+        "sp. gravity",
+        "sp gravity"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "ratio",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 1.005,
+          "high": 1.03
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 1.0,
+      "plausibleMax": 1.06,
+      "direction": "both",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Shows how concentrated your urine is.",
+      "staticImpactHigh": "A high value may be linked to not drinking enough water.",
+      "staticImpactLow": "A low value may be linked to drinking a lot of water."
+    },
+    {
+      "code": "U_PROTEIN",
+      "displayName": "Urine Protein",
+      "synonyms": [
+        "urine protein",
+        "protein urine",
+        "albumin urine",
+        "urine albumin",
+        "proteins"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 0,
+      "direction": "high_bad",
+      "qualitative": true,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Checks for protein leaking into the urine.",
+      "staticImpactHigh": "Protein in the urine may be linked to kidney stress, infection or high blood pressure.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_GLUCOSE",
+      "displayName": "Urine Glucose",
+      "synonyms": [
+        "urine glucose",
+        "urine sugar",
+        "glucose urine",
+        "sugar"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 0,
+      "direction": "high_bad",
+      "qualitative": true,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Checks for sugar in the urine.",
+      "staticImpactHigh": "Sugar in the urine may be linked to high blood sugar.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_KETONES",
+      "displayName": "Urine Ketones",
+      "synonyms": [
+        "ketones",
+        "urine ketones",
+        "ketone bodies",
+        "acetone"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 0,
+      "direction": "high_bad",
+      "qualitative": true,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Checks for ketones, made when the body burns fat for energy.",
+      "staticImpactHigh": "Ketones may be linked to fasting, a very low-carb diet or uncontrolled sugar.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_BLOOD",
+      "displayName": "Urine Blood",
+      "synonyms": [
+        "urine blood",
+        "blood urine",
+        "occult blood",
+        "haemoglobin urine"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "",
+      "unitAliases": [],
+      "unitConversions": [],
+      "referenceRanges": [],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 0,
+      "direction": "high_bad",
+      "qualitative": true,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Checks for traces of blood in the urine.",
+      "staticImpactHigh": "Blood in the urine may be linked to infection, stones or other causes your doctor can check.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_PUS",
+      "displayName": "Urine Pus Cells",
+      "synonyms": [
+        "pus cells",
+        "urine pus cells",
+        "wbc urine",
+        "leucocytes urine",
+        "pus cells (wbc)"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "/hpf",
+      "unitAliases": [
+        "/hpf",
+        "cells/hpf"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 200,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "White blood cells in the urine.",
+      "staticImpactHigh": "A high count may be linked to a urine infection.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_RBC",
+      "displayName": "Urine Red Blood Cells",
+      "synonyms": [
+        "red blood cells urine",
+        "rbc urine",
+        "urine rbc",
+        "erythrocytes urine"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "/hpf",
+      "unitAliases": [
+        "/hpf",
+        "cells/hpf"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 2
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 200,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Red blood cells seen in the urine under a microscope.",
+      "staticImpactHigh": "A high count may be linked to infection, stones or other causes your doctor can check.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "U_EPI",
+      "displayName": "Urine Epithelial Cells",
+      "synonyms": [
+        "epithelial cells",
+        "urine epithelial cells",
+        "squamous epithelial cells"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "/hpf",
+      "unitAliases": [
+        "/hpf",
+        "cells/hpf"
+      ],
+      "unitConversions": [],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 0,
+          "high": 5
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 200,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "Cells from the lining of the urinary tract.",
+      "staticImpactHigh": "A high count is often from sample collection and is rarely a concern.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "UACR",
+      "displayName": "Urine Albumin-Creatinine Ratio",
+      "synonyms": [
+        "uacr",
+        "urine albumin creatinine ratio",
+        "microalbumin creatinine ratio",
+        "acr"
+      ],
+      "group": "urine",
+      "bodyRegion": "kidneys",
+      "defaultUnit": "mg/g",
+      "unitAliases": [
+        "mg/gm",
+        "µg/mg",
+        "ug/mg"
+      ],
+      "unitConversions": [
+        {
+          "from": "mg/mmol",
+          "factor": 8.84,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 30
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "An early marker of protein leaking from the kidneys.",
+      "staticImpactHigh": "A high value may be linked to early kidney stress, often from high sugar or blood pressure.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    }
+  ]
+}

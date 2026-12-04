@@ -1,0 +1,30 @@
+# Secrets
+.env.local
+.env.*.local
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Local data (PHI) — never commit
+*.db
+*.db-journal
+uploads/*
+!uploads/.gitkeep
+generated_pdfs/
+
+# Build output
+app/static/css/app.css
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# Editor: keep the shared run task, ignore personal settings
+.vscode/*
+!.vscode/tasks.json

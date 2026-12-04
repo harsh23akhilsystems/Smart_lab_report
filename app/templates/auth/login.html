@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md card">
+  <h1 class="text-2xl font-bold">Sign in</h1>
+  {% if error %}<p class="notice-alert mt-4" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login" class="mt-6 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <div><label class="label" for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="username" required value="{{ email or '' }}"></div>
+    <div><label class="label" for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn-primary w-full">Sign in</button>
+  </form>
+  <p class="mt-4 text-center text-sm text-slate-600">New here? <a class="font-semibold text-royal hover:underline" href="/register">Create an account</a></p>
+</div>
+{% endblock %}

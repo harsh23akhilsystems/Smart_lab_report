@@ -1,0 +1,82 @@
+[project]
+name = "augastam-lab-report"
+version = "0.1.0"
+description = "Augastam Lab Report — your lab report, explained."
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "anthropic>=2.17.0",
+    "boto3>=1.44.16",
+    "cryptography>=50.0.2",
+    "fastapi>=0.165.0",
+    "groq>=1.7.0",
+    "httpx>=0.29.0",
+    "itsdangerous>=2.2.0",
+    "jinja2>=3.1.6",
+    "openai>=3.62.2",
+    "pdfplumber>=0.11.11",
+    "pillow>=13.0.0",
+    "playwright>=1.65.2",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "pymongo>=4.20.2",
+    "pypdf>=7.2.0",
+    "pypdfium2>=5.15.2",
+    "pytesseract>=0.3.13",
+    "python-multipart>=0.0.34",
+    "slowapi>=0.1.10",
+    "sqlalchemy>=2",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["docs", ".claude", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "ASYNC"]
+ignore = ["S101", "UP047", "SIM108"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501"]
+"scripts/build_catalog.py" = ["E501"]
+"alembic/versions/**" = ["E501"]
+"alembic/env.py" = ["E402"]
+"app/services/report/svg_charts.py" = ["E501"]
+"app/services/report/icons.py" = ["E501"]
+"app/services/bodymap/hologram.py" = ["E501"]
+"app/services/bodymap/categories.py" = ["E501"]
+"app/cli/seed.py" = ["S105"]
+"tests/conftest.py" = ["E402"]
+"scripts/**" = ["E501"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["boto3", "pypdfium2", "pytesseract"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]
+markers = ["e2e: end-to-end browser tests (need running server + Playwright browsers)"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytailwindcss>=0.4.2",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-playwright>=0.10.0",
+    "ruff>=0.17.6",
+]

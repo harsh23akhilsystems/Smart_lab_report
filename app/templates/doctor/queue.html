@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Review queue · Augastam{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold">Doctor review queue</h1>
+{% if request.query_params.get("msg") %}<p class="notice mt-4" role="status">{{ request.query_params.get("msg") }}</p>{% endif %}
+{% if not profile_ok %}<p class="notice-alert mt-4">Add your registration number and signature in <a class="font-semibold underline" href="/doctor/profile">your profile</a> before approving reports.</p>{% endif %}
+<div class="card mt-6 overflow-x-auto !p-0">
+  <table class="tbl">
+    <thead><tr><th>Report</th><th>Patient</th><th>Out of range</th><th>Score</th><th>Problems</th><th>Waiting since</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}{% set r = row.r %}
+      <tr>
+        <td class="font-medium">{{ r.public_ref }}</td>
+        <td>{{ r.patient.age or "—" }} · {{ r.patient.gender }}{% if r.patient.is_pregnant %} · <span class="pill-BORDERLINE">Pregnant</span>{% endif %}</td>
+        <td>{% if row.rules %}<span class="{{ 'val-abnormal' if row.rules.out_of_range else '' }}">{{ row.rules.out_of_range | length }}</span>{% endif %}</td>
+        <td>{{ row.rules.health_score.score if row.rules else "—" }}</td>
+        <td class="text-xs text-slate-600">{{ (r.problems or []) | join(", ") | replace("_", " ") }}</td>
+        <td class="text-slate-600">{{ r.generated_at | date }}</td>
+        <td class="text-right"><a class="btn-primary !min-h-9 !py-1.5" href="/doctor/reports/{{ r.id }}">Review</a></td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="py-8 text-center text-slate-500">No reports are waiting for review.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if recent %}
+<h2 class="mt-10 text-lg font-bold">Recently approved</h2>
+<ul class="mt-3 divide-y divide-slate-100 card !p-0">{% for r in recent %}<li class="flex justify-between px-4 py-2 text-sm"><span>{{ r.public_ref }} · {{ r.patient.age or "—" }} · {{ r.patient.gender }}</span><a class="text-royal hover:underline" href="/doctor/reports/{{ r.id }}">Open</a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

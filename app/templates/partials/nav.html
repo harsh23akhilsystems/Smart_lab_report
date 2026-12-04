@@ -1,0 +1,30 @@
+<header class="no-print z-30 sm:sticky sm:top-0 border-b border-white/60 bg-white/70 backdrop-blur-xl">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+    <a href="/" class="flex items-center gap-2">
+      {% include "partials/logo.html" %}
+      <span class="flex flex-col leading-tight"><span class="font-heading text-lg font-extrabold text-navy">Smart Lab <span class="bg-gradient-to-r from-royal to-cyan bg-clip-text text-transparent">Intelligence</span></span>
+        <span class="hidden text-[11px] text-slate-500 sm:block">Your Personal Health Intelligence Platform · Augastam</span></span>
+    </a>
+    {% if user %}
+    <nav class="flex flex-wrap items-center gap-1 text-sm max-sm:w-full max-sm:justify-between">
+      {% if user.role.value in ("patient", "staff", "admin") %}<a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/">New report</a>
+      <a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/reports">Reports</a>{% endif %}
+      {% if user.role.value == "doctor" %}<a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/doctor">Review queue</a>
+      <a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/doctor/profile">Profile</a>{% endif %}
+      {% if auth_disabled %}
+      <form method="post" action="/switch-role" class="flex items-center gap-1 rounded-xl bg-canvas p-1 ring-1 ring-slate-200" aria-label="View as">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <span class="hidden px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:inline">View as</span>
+        {% for r in ["patient", "doctor", "staff", "admin"] %}
+        <button name="role" value="{{ r }}" aria-pressed="{{ 'true' if user.role.value == r else 'false' }}"
+          class="rounded-lg px-2.5 py-1.5 text-xs font-semibold {{ 'bg-royal text-white' if user.role.value == r else 'text-slate-600 hover:bg-white' }}">{{ r.title() }}</button>
+        {% endfor %}
+      </form>
+      {% else %}
+      <span class="hidden px-2 text-slate-500 sm:inline">{{ user.name }} · {{ user.role.value }}</span>
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100">Sign out</button></form>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</header>

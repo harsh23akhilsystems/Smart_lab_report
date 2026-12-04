@@ -1,0 +1,36 @@
+{% from "partials/macros.html" import status_pill, value %}
+<div class="space-y-5">
+{% for g, rs in v.groups %}
+  {% set n_bad = rs | selectattr("status", "in", OUT_OF_RANGE) | list | length %}
+  <div id="grp-{{ g }}" class="relative card reveal avoid-break scroll-mt-24">
+    {% if v.mode == "print" %}<span class="toc-marker">[[G:{{ g }}]]</span>{% endif %}
+    <div class="flex flex-wrap items-center gap-3">
+      {{ group_badge(g) }}
+      <h3 class="flex-1 text-lg font-bold">{{ t("group." ~ g) }}</h3>
+      {% if n_bad %}<span class="pill-HIGH">↑↓ {{ n_bad }} {{ t("overview.outside") }}</span>{% else %}<span class="pill-NORMAL">✓ {{ t("overview.all_normal") }}</span>{% endif %}
+    </div>
+    <div class="mt-4">{{ v.group_visuals[g] }}</div>
+    <details class="disclosure mt-3 border-t border-slate-200/70 pt-3" {% if v.mode == "print" %}open{% endif %}>
+      <summary>{{ t("panel.values") }}</summary>
+      <div class="mt-2 overflow-x-auto">
+      <table class="tbl">
+        <thead><tr><th>{{ t("table.test") }}</th><th>{{ t("table.result") }}</th><th>{{ t("table.unit") }}</th><th>{{ t("table.range") }}</th><th>{{ t("table.status") }}</th></tr></thead>
+        <tbody>
+        {% for r in rs %}{% set bad = r.status in OUT_OF_RANGE %}
+          <tr><td class="font-medium text-navy">{{ r.display_name }}</td>
+            {% set st = r.status.value %}
+            <td>{% if st == "NORMAL" %}<span class="val-normal">{{ value(r) }}</span><span class="val-note text-green-700"><span aria-hidden="true">✓ </span>{{ t("status.NORMAL") }}</span>
+              {%- elif bad %}<span class="val-abnormal">{{ value(r) }}</span><span class="val-note text-red-700"><span aria-hidden="true">{{ "↑ " if st == "HIGH" else ("↓ " if st == "LOW" else "‼ ") }}</span>{{ t("band.attention") }}</span>
+              {%- elif st == "BORDERLINE" %}<span class="val-borderline">{{ value(r) }}</span><span class="val-note text-amber-700"><span aria-hidden="true">⚠ </span>{{ t("status.BORDERLINE") }}</span>
+              {%- else %}<span class="font-semibold">{{ value(r) }}</span>{% endif %}</td>
+            <td class="text-slate-600">{{ r.unit }}</td>
+            <td class="whitespace-nowrap text-slate-600">{{ fmt_range(r.ref_low, r.ref_high) }}{% if r.range_source == "report" %}<span class="ml-1 text-[10px] text-slate-400">({{ t("range_source.report") }})</span>{% endif %}</td>
+            <td>{{ status_pill(r.status.value, t) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+  </div>
+{% endfor %}
+</div>

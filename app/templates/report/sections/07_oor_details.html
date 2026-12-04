@@ -1,0 +1,46 @@
+{% from "partials/macros.html" import status_pill, trend, value, empty_state %}
+{% if not v.oor_cards %}{{ empty_state(t, "empty.details") }}
+{% else %}
+<div class="space-y-5">
+{% for c in v.oor_cards %}{% set r = c.result %}
+  <article id="oor-{{ r.code }}" class="relative card tone-{{ r.status.value }} tone-glow tone-bar lift reveal avoid-break scroll-mt-24">
+    {% if v.mode == "print" %}<span class="toc-marker">[[B:{{ r.code }}]]</span>{% endif %}
+    <header class="flex flex-wrap items-center gap-3">
+      {{ c.badge }}
+      <div class="min-w-0 flex-1"><h3 class="text-xl font-extrabold">{{ r.display_name }}</h3><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t("group." ~ r.group) }}</p></div>
+      {{ status_pill(r.status.value, t) }}
+    </header>
+    <div class="mt-4 grid gap-6 md:grid-cols-[1.25fr_1fr] md:items-center">
+      <div>
+        <p class="text-[15px] font-semibold leading-snug text-navy">{{ c.interp }}</p>
+        <div class="mt-3 flex justify-center md:justify-start">{{ c.range_svg }}</div>
+        <p class="mt-3 text-sm text-slate-600"><span class="font-semibold text-navy">{{ t("card.why") }}:</span> {{ c.why }}</p>
+      </div>
+      <div class="rounded-2xl bg-white/70 p-4 ring-1 ring-slate-200/70">
+        <div class="flex items-baseline justify-between gap-3">
+          <p class="tone-text font-heading text-4xl font-extrabold">{{ value(r) }} <span class="text-sm font-semibold text-slate-500">{{ r.unit }}</span></p>
+          <p class="text-xs">{{ trend(r.trend, t) }}</p>
+        </div>
+        {% if c.trend_svg %}<div class="mt-2">{{ c.trend_svg }}</div>{% else %}<p class="mt-3 text-sm text-slate-500">{{ t("oor.first") }}</p>{% endif %}
+      </div>
+    </div>
+    <details class="disclosure mt-4 border-t border-slate-200/70 pt-3" {% if v.mode == "print" %}open{% endif %}>
+      <summary>{{ t("card.details") }}</summary>
+      <div class="mt-3 grid gap-5 text-sm md:grid-cols-3">
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2"><dt class="text-slate-500">{{ t("card.your_value") }}</dt><dd class="font-bold text-navy">{{ value(r) }} {{ r.unit }}</dd></div>
+          <div class="flex justify-between gap-2"><dt class="text-slate-500">{{ t("card.range") }}</dt><dd class="font-semibold text-navy">{{ fmt_range(r.ref_low, r.ref_high) }}</dd></div>
+          <div class="flex justify-between gap-2"><dt class="text-slate-500">&nbsp;</dt><dd class="text-xs text-slate-500">{{ t("range_source." ~ r.range_source) }}</dd></div>
+          {% if r.original_unit and r.original_unit != r.unit and r.original_value is not none %}<p class="text-xs text-slate-500">{{ t("oor.converted", value=(r.original_value | num), unit=r.original_unit) }}</p>{% endif %}
+          {% if r.trend.history | length > 1 %}<div class="pt-2"><dt class="text-slate-500">{{ t("card.previous") }}</dt>
+            <dd class="mt-1 flex flex-wrap gap-1.5">{% for p in r.trend.history %}<span class="rounded-lg bg-slate-100 px-2 py-0.5 text-xs"><b>{{ p.value | num }}</b> · {{ p.date | date }}</span>{% endfor %}</dd></div>{% endif %}
+        </dl>
+        <div><p class="font-semibold text-navy">{{ t("oor.what") }}</p><p class="mt-1 text-slate-700">{{ c.what_it_is }}</p>
+          {% if c.causes %}<p class="mt-3 font-semibold text-navy">{{ t("oor.causes") }}</p><ul class="mt-1 flex flex-wrap gap-1.5">{% for x in c.causes %}<li class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">{{ x }}</li>{% endfor %}</ul>{% endif %}</div>
+        {% if c.questions %}<div class="notice"><p class="font-semibold">{{ icon("stethoscope", "inline h-4 w-4") }} {{ t("oor.discuss") }}</p><ul class="ml-4 mt-1 list-disc space-y-0.5">{% for q in c.questions %}<li>{{ q }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+    </details>
+  </article>
+{% endfor %}
+</div>
+{% endif %}

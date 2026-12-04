@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}New Smart Report · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-extrabold">New Smart Report</h1>
+    <p class="mt-1 text-slate-600">Your lab report, explained — in four short steps.</p>
+  </div>
+  {% if demo_mode %}
+  <form method="post" action="/demo/sample-report">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn text-navy shadow-lg shadow-gold/30 hover:brightness-105" style="background:linear-gradient(135deg,var(--color-gold),var(--color-amber))">⚡ See sample report (one click)</button>
+  </form>
+  {% endif %}
+</div>
+{% if demo_patient %}<script type="application/json" id="demo-patient">{{ demo_patient | tojson }}</script>
+<p class="notice mb-4">Demo: patient details are pre-filled. Press <strong>Continue</strong> twice, upload a lab report and click <strong>Generate</strong>.</p>{% endif %}
+<div id="wizard" class="card !p-0 overflow-hidden" data-resume="{{ resume_id }}">
+  <ol id="stepper" class="grid grid-cols-4 border-b border-slate-200 text-center text-xs font-semibold sm:text-sm">
+    {% for n, label in [(1, "Your details"), (2, "Health problems"), (3, "Upload report"), (4, "Review values")] %}
+    <li data-stepper="{{ n }}" class="border-b-2 border-transparent px-2 py-3 text-slate-400"><span class="mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100">{{ n }}</span><span class="hidden sm:inline">{{ label }}</span></li>
+    {% endfor %}
+  </ol>
+  <div id="wizard-error" class="notice-alert m-6 hidden" role="alert"></div>
+
+  <!-- Step 1 -->
+  <section data-step="1" class="p-6">
+    <form id="f-details" class="grid gap-4 sm:grid-cols-2" novalidate>
+      <div class="sm:col-span-2"><label class="label" for="name">Full name *</label><input class="input" id="name" name="name" required maxlength="120"></div>
+      <div><label class="label" for="age">Age (years) *</label><input class="input" id="age" name="age" type="number" min="1" max="120" required></div>
+      <div><label class="label" for="gender">Gender *</label><select class="input" id="gender" name="gender" required><option value="">Select…</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></div>
+      <div><label class="label" for="height_cm">Height (cm) *</label><input class="input" id="height_cm" name="height_cm" type="number" step="0.1" min="50" max="250" required></div>
+      <div><label class="label" for="weight_kg">Weight (kg) *</label><input class="input" id="weight_kg" name="weight_kg" type="number" step="0.1" min="10" max="300" required></div>
+      <div><label class="label" for="waist_cm">Waist (cm) <span class="font-normal text-slate-500">optional</span></label><input class="input" id="waist_cm" name="waist_cm" type="number" step="0.1" min="30" max="250"></div>
+      <div><label class="label" for="diet_preference">Diet preference *</label><select class="input" id="diet_preference" name="diet_preference" required><option value="">Select…</option><option value="veg">Vegetarian</option><option value="nonveg">Non-vegetarian</option><option value="eggetarian">Eggetarian</option><option value="vegan">Vegan</option></select></div>
+      <div><label class="label" for="phone">Phone <span class="font-normal text-slate-500">optional</span></label><input class="input" id="phone" name="phone" type="tel" maxlength="20"></div>
+      <div><label class="label" for="email">Email <span class="font-normal text-slate-500">optional</span></label><input class="input" id="email" name="email" type="email" maxlength="200"></div>
+      <div><label class="label" for="region">Region / cuisine</label><input class="input" id="region" name="region" list="regions" maxlength="60" placeholder="e.g. North Indian">
+        <datalist id="regions"><option>North Indian</option><option>South Indian</option><option>East Indian</option><option>West Indian</option><option>Gujarati</option><option>Bengali</option><option>Punjabi</option><option>Maharashtrian</option></datalist></div>
+      <div><label class="label" for="allergies">Known food allergies</label><input class="input" id="allergies" name="allergies" maxlength="300" placeholder="comma separated, e.g. peanut, milk"></div>
+      <div><label class="label" for="language">Report language</label><select class="input" id="language" name="language"><option value="en">English</option><option value="hi">हिन्दी (Hindi)</option></select></div>
+      <div><label class="label" for="package_name">Package name <span class="font-normal text-slate-500">optional</span></label><input class="input" id="package_name" name="package_name" maxlength="100" placeholder="e.g. Full Body Checkup"></div>
+      <div id="pregnancy-wrap" class="sm:col-span-2 hidden">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="is_pregnant" name="is_pregnant" class="h-4 w-4"> I am currently pregnant</label>
+        <p id="pregnancy-notice" class="notice-alert mt-2 hidden">Diet and lifestyle guidance in this report is not designed for pregnancy. Your values will still be explained, but please follow your obstetrician's advice.</p>
+      </div>
+      <div class="sm:col-span-2 rounded-xl bg-canvas p-4">
+        <label class="flex items-start gap-3 text-sm"><input type="checkbox" id="consent" name="consent" class="mt-0.5 h-4 w-4" required>
+        <span>I consent to Augastam storing my lab report securely (encrypted) to prepare this Smart Report. De-identified clinical values (no name or contact details) are sent to an AI service to draft diet and lifestyle guidance, which a doctor reviews. I can delete my report at any time. *</span></label>
+      </div>
+    </form>
+  </section>
+
+  <!-- Step 2 -->
+  <section data-step="2" class="hidden p-6">
+    <form id="f-problems" class="space-y-6" novalidate>
+      <fieldset><legend class="label">Current health problems <span class="font-normal text-slate-500">(select all that apply)</span></legend>
+        <div class="mt-2 flex flex-wrap gap-2" id="problem-chips">
+          {% for code, label in problems.items() %}<button type="button" class="chip" data-problem="{{ code }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+        </div></fieldset>
+      <div id="other-wrap" class="hidden"><label class="label" for="problems_other">Other (describe)</label><textarea class="input" id="problems_other" name="problems_other" rows="2" maxlength="500"></textarea></div>
+      <div><label class="label" for="current_medicines">Current medicines <span class="font-normal text-slate-500">(only your doctor sees this)</span></label><textarea class="input" id="current_medicines" name="current_medicines" rows="3" maxlength="1000" placeholder="Name, dose and how often — so your doctor can check for interactions"></textarea></div>
+      <fieldset><legend class="label">Activity level *</legend>
+        <div class="mt-2 grid gap-2 sm:grid-cols-4">
+          {% for v, l, d in [("sedentary", "Sedentary", "Mostly sitting"), ("light", "Light", "Walks 1–3 days/week"), ("moderate", "Moderate", "Exercise 3–5 days/week"), ("active", "Active", "Exercise 6–7 days/week")] %}
+          <label class="flex cursor-pointer flex-col rounded-xl p-3 ring-1 ring-slate-300 has-[:checked]:bg-royal/5 has-[:checked]:ring-2 has-[:checked]:ring-royal"><span class="flex items-center gap-2 font-semibold text-navy"><input type="radio" name="activity" value="{{ v }}" {% if v == "sedentary" %}checked{% endif %}> {{ l }}</span><span class="text-xs text-slate-500">{{ d }}</span></label>
+          {% endfor %}
+        </div></fieldset>
+    </form>
+  </section>
+
+  <!-- Step 3 -->
+  <section data-step="3" class="hidden p-6">
+    <label id="dropzone" for="file-input" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-canvas px-6 py-10 text-center hover:border-royal">
+      <svg viewBox="0 0 24 24" class="h-10 w-10" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-royal)"/></svg>
+      <span class="mt-3 font-semibold text-navy">Drag & drop your lab reports here, or click to choose</span>
+      <span class="mt-1 text-sm text-slate-500">PDF, JPG or PNG · up to 15 MB each · add previous reports too, to see trends</span>
+      <input id="file-input" type="file" accept="application/pdf,image/jpeg,image/png" multiple class="sr-only">
+    </label>
+    <ul id="file-list" class="mt-4 space-y-3"></ul>
+  </section>
+
+  <!-- Step 4 -->
+  <section data-step="4" class="hidden p-6">
+    <p class="text-sm text-slate-600">Check every value against your report. Fix anything read incorrectly, choose the matching test for unrecognised rows, or remove rows you don't need. Rows marked <span class="pill-BORDERLINE">Check</span> need a closer look.</p>
+    <div id="extract-messages" class="mt-3 space-y-2"></div>
+    <div class="mt-4 overflow-x-auto">
+      <table class="tbl min-w-[920px]" id="rows-table">
+        <thead><tr><th>Test (as printed)</th><th>Matched test</th><th>Value</th><th>Unit</th><th>Range low</th><th>Range high</th><th>Sample date</th><th>Report</th><th></th></tr></thead>
+        <tbody id="rows-body"></tbody>
+      </table>
+    </div>
+    <button type="button" id="add-row" class="btn-secondary mt-3">+ Add a value</button>
+  </section>
+
+  <div class="flex items-center justify-between gap-3 border-t border-slate-200 p-6">
+    <button type="button" id="btn-back" class="btn-secondary invisible">← Back</button>
+    <span id="wizard-status" class="text-sm text-slate-500" role="status" aria-live="polite"></span>
+    <button type="button" id="btn-next" class="btn-primary">Continue →</button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/common.js" defer></script><script src="/static/js/wizard.js" defer></script>{% endblock %}
