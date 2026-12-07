@@ -67,7 +67,7 @@ uv run alembic revision --autogenerate -m "msg"   # after changing app/models
 ## Rule 3 — AI provider (OpenAI default, Groq optional) / PII
 
 - `OPENAI_API_KEY` (or `GROQ_API_KEY` with `AI_PROVIDER=groq`, or `ANTHROPIC_API_KEY` with `AI_PROVIDER=anthropic`) lives in `.env.local`, read via `app/config.py` (`SecretStr`).
-  `make ai-check` verifies key + model. Never render it, log it,
+  `make ai-check` verifies key + model; `make ai-usage` shows the tokens used (table `ai_usage`). Never render it, log it,
   or send it to the browser. All Groq calls are server-side.
 - Send Groq **only** de-identified input built by `app/services/ai/input_builder.py`: age, gender, BMI,
   diet, region, activity, allergies, problems, clinical values. Never name/phone/email/address/lab IDs.
@@ -105,7 +105,7 @@ Never log report contents, extracted text, AI prompts/outputs, or secrets. See `
 - Adding an analyte or lab format → `lab-report-parsing` skill / `/new-analyte` command.
 - Changing a report section → `report-section` skill. Changing prompt/schema → `ai-consultation` skill.
 - Switching/adding an AI provider or model → `ai-provider` skill. MongoDB copy, latency traces or
-  timing (`make mongo-sync`, `latency_traces`) → `mongodb-tracing` skill.
+  timing (`make mongo-sync`, the single `report_trace` collection) → `mongodb-tracing` skill.
 - Keep `docs/specs/*` in sync with code in the same change.
 - After each build phase: run `make lint typecheck test`, run the app, summarise what changed.
 
@@ -120,9 +120,10 @@ app/
   web.py             Jinja env + filters;  limiter.py  slowapi
   routers/           auth.py, pages.py (wizard, report web/print, PDF), reports_api.py, doctor.py
   services/
-    extraction/      pdf_text.py, ocr.py, parser.py, normalize.py, deidentify.py
+    extraction/      pdf_text.py, ocr.py, parser.py, normalize.py, deidentify.py, store.py
     rules/           catalog.py, status.py, trends.py, bmi.py, score.py, followup.py, engine.py
-    ai/              client.py, schemas.py, input_builder.py, guard.py, fallback.py, prompts/
+    ai/              client.py, providers.py, schemas.py, input_builder.py, postprocess.py, guard.py,
+                     doctor_edit.py, fallback.py, usage.py (tokens → ai_usage), prompts/
     bodymap/         regions.py, render.py
     report/          sections.py (fixed order), context.py (patient allow-list), svg_charts.py, generate.py
     audit.py         append-only audit log helper

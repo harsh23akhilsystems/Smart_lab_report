@@ -8,27 +8,19 @@ import sys
 import time
 
 from app.config import get_settings
-from app.services.ai.client import ChatClient, GroqChat, OpenAIChat
+from app.services.ai.providers import provider
 
 
 def main() -> None:
     s = get_settings()
-    key_var = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}.get(
-        s.ai_provider, "GROQ_API_KEY"
-    )
+    key_var = provider(s).key_env
     print(f"provider : {s.ai_provider}")
     print(f"model    : {s.ai_model}")
     if not s.ai_enabled:
         print(f"result   : NO KEY — add {key_var}=... to .env.local, then restart the app.")
         sys.exit(1)
     try:
-        client: ChatClient
-        if s.ai_provider == "anthropic":
-            from app.services.ai.anthropic_chat import AnthropicChat
-
-            client = AnthropicChat(effort=s.anthropic_extract_effort)
-        else:
-            client = OpenAIChat() if s.ai_provider == "openai" else GroqChat()
+        client = provider(s).build(s, "extract")  # the same client the value reader uses
         t0 = time.monotonic()
         raw = client.complete(
             [

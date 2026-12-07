@@ -21,7 +21,7 @@ Use `/new-analyte` (`.claude/commands/new-analyte.md`). In short:
 1. Add a full catalog entry. Every field in the rules-engine spec §1 is required, including `direction`,
    `bodyRegion` (must exist in `app/services/bodymap/regions.py`), `plausibleMin/Max`, and the three `static*` fallback texts.
 2. Cite the reference-range source in the PR description (lab kit insert, guideline).
-3. If it needs a combination follow-up rule, add it to `app/services/rules/followup.py` **and** the table in `rules-engine.md` §6.
+3. If it needs a combination follow-up rule, add a function to `COMBINATION_RULES` in `app/services/rules/followup.py` **and** the table in `rules-engine.md` §6.
 4. Run the medical-safety checklist on the `static*` texts (skill `medical-safety-review`).
 
 ## C. Support a new lab report layout

@@ -1,4 +1,4 @@
-.PHONY: mongo-sync install css css-watch dev stop ai-check design-lock design-lock-update test e2e lint format typecheck migrate seed sample-pdf check
+.PHONY: mongo-sync install css css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck migrate seed sample-pdf check
 
 install:
 	uv sync
@@ -49,6 +49,10 @@ stop:
 # Check that the AI key + model in .env.local work (prints OK or the provider's error).
 ai-check:
 	uv run python -m app.cli.ai_check
+
+# Tokens the AI key has used (ai_usage table): all time + last 7 days. `make ai-usage DAYS=30`
+ai-usage:
+	uv run python -m app.cli.ai_usage $(or $(DAYS),7)
 
 # Report design lock (see .claude/skills/report-design-lock/SKILL.md)
 design-lock:

@@ -159,6 +159,28 @@ class Consultation(Base):
     report: Mapped[Report] = relationship(back_populates="consultations")
 
 
+class AIUsage(Base):
+    """Tokens one AI request used (see app/services/ai/usage.py). Counts only: no prompts, no output.
+
+    `report_id` is not a foreign key on purpose: the tokens stay counted after a report is deleted.
+    """
+
+    __tablename__ = "ai_usage"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    report_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))  # consultation | extract | structure
+    part: Mapped[str | None] = mapped_column(String(48))  # advice part, e.g. AdviceFoods
+    provider: Mapped[str] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(64))
+    outcome: Mapped[str] = mapped_column(String(16))  # ok | retry_ok | fallback
+    requests: Mapped[int] = mapped_column(default=1)  # API responses (first call + retries)
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)  # includes thinking/reasoning tokens
+    cached_input_tokens: Mapped[int] = mapped_column(default=0)  # part of input_tokens
+    latency_ms: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
 class Prescription(Base):
     __tablename__ = "prescriptions"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)

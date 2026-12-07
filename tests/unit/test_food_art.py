@@ -24,14 +24,14 @@ def test_food_svg_is_inline_and_safe() -> None:
 
 
 def test_doctor_card_lines_parse() -> None:
-    from app.routers.doctor import _diet_cards_from_form
+    from app.services.ai.doctor_edit import diet_cards_from_form
 
     text = (
         "swap :: Swap white rice for millets :: Slower sugar rise :: Ragi, Jowar :: White rice\n"
         "weird :: Eat dal daily :: Protein and fibre :: Dal\n"
         "bad line without parts\n"
     )
-    cards = _diet_cards_from_form(text, {}, {})
+    cards = diet_cards_from_form(text, {}, {})
     assert [c["category"] for c in cards] == ["swap", "include"]  # unknown category → include
     assert cards[0]["swapFrom"] == "White rice" and cards[0]["foods"] == ["Ragi", "Jowar"]
     assert cards[1]["swapFrom"] == "" and cards[1]["image"] == "plate"

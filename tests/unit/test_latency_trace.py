@@ -81,3 +81,24 @@ def test_trace_has_tenant_status_model_latency_error(monkeypatch: pytest.MonkeyP
     assert user_err["status"] == "error"
     assert user_err["error"] == {"type": "QuickError", "message": "No test values were found."}
     assert other["error"] == {"type": "KeyError", "message": ""} and "Aarav" not in str(other)
+
+
+def test_trace_is_appended_to_its_report_document() -> None:
+    """One collection: each request is pushed into report_trace/<report id>; no report → one shared doc."""
+    doc = {
+        "report_id": "r1",
+        "public_ref": "AGL-1",
+        "tenant_id": "t",
+        "facility_id": "f",
+        "kind": "generate",
+        "total_s": 2.5,
+        "status": "success",
+    }
+    flt, upd = latency_trace.save_update(doc)
+    assert latency_trace.COLLECTION == "report_trace" and flt == {"_id": "r1"}
+    entry = upd["$push"]["latency"]
+    assert entry == {"kind": "generate", "total_s": 2.5, "status": "success"}
+    assert upd["$max"] == {"slowest_request_s": 2.5} and upd["$set"] == {"public_ref": "AGL-1"}
+    assert upd["$setOnInsert"] == {"tenant_id": "t", "facility_id": "f"}
+    flt, upd = latency_trace.save_update({**doc, "report_id": None, "public_ref": None})
+    assert flt == {"_id": latency_trace.NO_REPORT_ID} and "$set" not in upd

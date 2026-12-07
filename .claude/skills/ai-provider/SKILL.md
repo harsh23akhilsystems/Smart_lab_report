@@ -14,9 +14,10 @@ Every provider implements `ChatClient.complete(messages) -> str` and returns JSO
 | OpenAI | `openai` | `OpenAIChat` in `client.py` | `OPENAI_API_KEY`, `OPENAI_MODEL` |
 | Groq | `groq` | `GroqChat` in `client.py` | `GROQ_API_KEY`, `GROQ_MODEL` |
 
-Selection: `default_client()` in `app/services/ai/service.py` (extract vs consultation timeouts/effort);
-model name: `Settings.ai_model`; key check: `app/cli/ai_check.py`. Any other `AI_PROVIDER` value currently
-falls through to Groq.
+Selection: the `PROVIDERS` table in `app/services/ai/providers.py` (one `Provider` row per provider: its key
+variable and how to build its client for `extract` vs `consultation`). `default_client()` (service.py) and
+`make ai-check` both build from it. Key + model: `Settings._provider_key_and_model()` (`ai_enabled`, `ai_model`).
+`AI_PROVIDER` is a `Literal` in `app/config.py`: any other value stops the app at start-up with a clear error.
 
 ## Switch provider (no code change)
 
@@ -35,7 +36,8 @@ falls through to Groq.
    uses the provider's official SDK with its own retries off (`max_retries=0`), and never logs prompts or output.
 2. Settings in `app/config.py` (`SecretStr` key, model, timeouts) + `<name>_enabled`; extend `ai_enabled` and
    `ai_model`.
-3. Wire it in `default_client()` and `app/cli/ai_check.py`; add the env vars to `.env.example` and the README table.
+3. Add it to `AIProvider` and `_provider_key_and_model()` in `app/config.py` and one `Provider` row in
+   `app/services/ai/providers.py` (nothing else to wire); add the env vars to `.env.example` and the README table.
 4. Tests in `tests/unit/test_ai_provider.py`: selection per purpose, request shape (no unsupported params),
    JSON unwrap, refusal/error → exception (→ fallback). No network.
 5. Docs: `docs/specs/ai-consultation.md` provider row, `CLAUDE.md` Rule 3 line.

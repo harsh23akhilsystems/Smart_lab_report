@@ -8,13 +8,15 @@ import json
 import logging
 import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
+from typing import TypeVar
 
-from app.services.ai.schemas import PatientAdvice
+from app.services.ai.schemas import DietCard, Nutrient, PatientAdvice
 
 log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 BLOCKLIST_PATH = Path(__file__).resolve().parents[2] / "data" / "medicine_blocklist.txt"
 SAFE_SUPPLEMENT_SENTENCE = "Discuss with your doctor whether you need any supplement."
@@ -65,6 +67,57 @@ def clean_text(text: str) -> tuple[str | None, bool]:
     return text, False
 
 
+def _safe(*texts: str) -> bool:
+    """No medicine, dose or product word in any of the texts."""
+    return not any(has_medicine(t) or mentions_product(t) for t in texts)
+
+
+class _Guard:
+    """Cleans patient-facing advice and records the field path of every removed or replaced text."""
+
+    def __init__(self) -> None:
+        self.hits: list[str] = []
+
+    def text(self, text: str, path: str) -> str:
+        """A single text: medicine/dose → "" (static text is shown); product word → safe sentence."""
+        if has_medicine(text):
+            self.hits.append(path)
+            return ""
+        if mentions_product(text):
+            self.hits.append(path)
+            return SAFE_SUPPLEMENT_SENTENCE
+        return text
+
+    def items(self, texts: list[str], path: str, *, allow_generic: bool = False) -> list[str]:
+        """List items are dropped (allow_generic: may mention supplements generically, never by name)."""
+        out = []
+        for i, t in enumerate(texts):
+            if has_medicine(t) or (not allow_generic and mentions_product(t)):
+                self.hits.append(f"{path}[{i}]")
+                continue
+            out.append(t)
+        return out
+
+    def keep(
+        self,
+        objs: list[T],
+        path: str,
+        texts: Callable[[T], tuple[str, ...]],
+        then: Callable[[T, str], None] | None = None,
+    ) -> list[T]:
+        """Drops whole objects with any unsafe text; `then` cleans the kept ones further."""
+        kept = []
+        for i, obj in enumerate(objs):
+            at = f"{path}[{i}]"
+            if not _safe(*texts(obj)):
+                self.hits.append(at)
+                continue
+            if then is not None:
+                then(obj, at)
+            kept.append(obj)
+        return kept
+
+
 def guard_advice(advice: PatientAdvice) -> tuple[PatientAdvice, list[str]]:
     """Apply the guard to every patient-facing string. Returns (clean advice, triggered field paths).
 
@@ -74,96 +127,41 @@ def guard_advice(advice: PatientAdvice) -> tuple[PatientAdvice, list[str]]:
       with SAFE_SUPPLEMENT_SENTENCE; list items are dropped. Questions for the doctor may mention
       supplements generically (asking the doctor is the safe behaviour).
     """
-    hits: list[str] = []
-
-    def one(text: str, path: str, *, allow_generic: bool = False) -> str:
-        if has_medicine(text):
-            hits.append(path)
-            return ""
-        if not allow_generic and mentions_product(text):
-            hits.append(path)
-            return SAFE_SUPPLEMENT_SENTENCE
-        return text
-
-    def items(texts: list[str], path: str, *, allow_generic: bool = False) -> list[str]:
-        out = []
-        for i, t in enumerate(texts):
-            if has_medicine(t) or (not allow_generic and mentions_product(t)):
-                hits.append(f"{path}[{i}]")
-                continue
-            out.append(t)
-        return out
-
-    def ok(*texts: str) -> bool:
-        return not any(has_medicine(t) or mentions_product(t) for t in texts)
-
+    g = _Guard()
     a = advice.model_copy(deep=True)
+
     for i, pe in enumerate(a.parameterExplanations):
         base = f"parameterExplanations[{i}]"
-        pe.whatItIs = one(pe.whatItIs, f"{base}.whatItIs")
-        pe.impact = one(pe.impact, f"{base}.impact")
-        pe.commonCauses = items(pe.commonCauses, f"{base}.commonCauses")
-        pe.doctorQuestions = items(pe.doctorQuestions, f"{base}.doctorQuestions", allow_generic=True)
-    a.weightManagement.summary = one(a.weightManagement.summary, "weightManagement.summary")
-    a.weightManagement.tips = items(a.weightManagement.tips, "weightManagement.tips")
+        pe.whatItIs = g.text(pe.whatItIs, f"{base}.whatItIs")
+        pe.impact = g.text(pe.impact, f"{base}.impact")
+        pe.commonCauses = g.items(pe.commonCauses, f"{base}.commonCauses")
+        pe.doctorQuestions = g.items(pe.doctorQuestions, f"{base}.doctorQuestions", allow_generic=True)
+    a.weightManagement.summary = g.text(a.weightManagement.summary, "weightManagement.summary")
+    a.weightManagement.tips = g.items(a.weightManagement.tips, "weightManagement.tips")
 
-    kept_p = []
-    for i, dp in enumerate(a.diet.principles):
-        if ok(dp.title, dp.detail):
-            kept_p.append(dp)
-        else:
-            hits.append(f"diet.principles[{i}]")
-    a.diet.principles = kept_p
+    a.diet.principles = g.keep(a.diet.principles, "diet.principles", lambda p: (p.title, p.detail))
     for i, m in enumerate(a.diet.sampleDayPlan):
-        m.items = items(m.items, f"diet.sampleDayPlan[{i}].items")
-        kept_d = []
-        for j, d in enumerate(m.dishes):
-            if ok(d.name, d.note):
-                kept_d.append(d)
-            else:
-                hits.append(f"diet.sampleDayPlan[{i}].dishes[{j}]")
-        m.dishes = kept_d
+        base = f"diet.sampleDayPlan[{i}]"
+        m.items = g.items(m.items, f"{base}.items")
+        m.dishes = g.keep(m.dishes, f"{base}.dishes", lambda d: (d.name, d.note))
         if m.dishes:
             m.items = [d.name for d in m.dishes]
 
-    kept_c = []
-    for i, c in enumerate(a.dietCards):
-        if ok(c.title, c.why, c.swapFrom):
-            c.foods = items(c.foods, f"dietCards[{i}].foods")
-            kept_c.append(c)
-        else:
-            hits.append(f"dietCards[{i}]")
-    a.dietCards = kept_c
+    def card_foods(c: DietCard, at: str) -> None:
+        c.foods = g.items(c.foods, f"{at}.foods")
 
-    kept_n = []
-    for i, n in enumerate(a.nutrients):
-        if ok(n.nutrient, n.why):
-            n.foodSources = items(n.foodSources, f"nutrients[{i}].foodSources")
-            kept_n.append(n)
-        else:
-            hits.append(f"nutrients[{i}]")
-    a.nutrients = kept_n
+    def nutrient_foods(n: Nutrient, at: str) -> None:
+        n.foodSources = g.items(n.foodSources, f"{at}.foodSources")
 
-    for name in ("eat", "avoid"):
-        kept = []
-        for i, f in enumerate(getattr(a, name)):
-            if ok(f.item, f.reason):
-                kept.append(f)
-            else:
-                hits.append(f"{name}[{i}]")
-        setattr(a, name, kept)
+    a.dietCards = g.keep(a.dietCards, "dietCards", lambda c: (c.title, c.why, c.swapFrom), card_foods)
+    a.nutrients = g.keep(a.nutrients, "nutrients", lambda n: (n.nutrient, n.why), nutrient_foods)
+    a.eat = g.keep(a.eat, "eat", lambda f: (f.item, f.reason))
+    a.avoid = g.keep(a.avoid, "avoid", lambda f: (f.item, f.reason))
+    a.lifestyle = g.keep(a.lifestyle, "lifestyle", lambda tip: (tip.tip,))
 
-    kept_l = []
-    for i, tip in enumerate(a.lifestyle):
-        if ok(tip.tip):
-            kept_l.append(tip)
-        else:
-            hits.append(f"lifestyle[{i}]")
-    a.lifestyle = kept_l
-
-    if hits:
-        log.warning("ai.guard_triggered", extra={"paths": hits})
-    return a, hits
+    if g.hits:
+        log.warning("ai.guard_triggered", extra={"paths": g.hits})
+    return a, g.hits
 
 
 def _strings(obj: object) -> Iterable[str]:

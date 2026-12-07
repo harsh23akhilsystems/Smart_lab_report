@@ -1,4 +1,10 @@
-"""Per-request latency traces saved to MongoDB (collection `latency_traces`) for MongoDB Compass.
+"""Per-request latency traces saved to MongoDB for MongoDB Compass.
+
+Everything lives in ONE collection, `report_trace`: one document per report (`_id` = report id). Each
+traced request is appended to that report's `latency` list and `slowest_request_s` is kept up to date;
+`scripts/mongo_sync.py` fills in the rest of the document (patient, values, advice, timeline). Requests
+that never reached a report (for example an upload with no readable values) go to the single document
+`_id = "requests-without-report"`.
 
     with collect("quick_report") as trace:
         ...                      # every `stage(...)` inside is recorded with its duration
@@ -6,7 +12,7 @@
 
 Active only when MONGODB_URL is set (.env.local). The document holds stage names, durations, counts and
 AI timing/caching facts (model, part latencies, cache hits): never report contents, names, prompts or
-AI output. Each document carries tenant_id, facility_id (from settings), kind, status
+AI output. Each latency entry carries tenant_id, facility_id (from settings), kind, status
 (success / fallback / error), model, latency_ms and error (type, plus the message only for errors
 written for the user). It is written on a background thread, so a slow or stopped MongoDB never
 delays the user; failures are logged (error type only) and otherwise ignored.
@@ -25,7 +31,10 @@ from app.config import get_settings
 from app.services.timing import current_trace
 
 log = logging.getLogger(__name__)
-COLLECTION = "latency_traces"
+COLLECTION = "report_trace"
+NO_REPORT_ID = "requests-without-report"
+# Kept on the report document itself, so not repeated inside each latency entry.
+_ON_REPORT = ("report_id", "public_ref", "tenant_id", "facility_id")
 # Errors whose message is written for the user (no report contents); others are saved as type only.
 _USER_FACING = {"QuickError", "GenerationError", "ExtractionError", "HTTPException"}
 _writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="latency-trace")
@@ -112,9 +121,23 @@ def _collection() -> Any:
     return client[s.mongodb_db][COLLECTION]
 
 
+def save_update(doc: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """(filter, update) that appends one request trace to its report's document in `report_trace`."""
+    rid = doc.get("report_id") or NO_REPORT_ID
+    entry = {k: v for k, v in doc.items() if k not in _ON_REPORT}
+    update: dict[str, Any] = {
+        "$push": {"latency": entry},
+        "$max": {"slowest_request_s": doc["total_s"]},
+        "$setOnInsert": {"tenant_id": doc.get("tenant_id"), "facility_id": doc.get("facility_id")},
+    }
+    if doc.get("public_ref"):
+        update["$set"] = {"public_ref": doc["public_ref"]}
+    return {"_id": rid}, update
+
+
 def _save(doc: dict[str, Any]) -> None:
     try:
-        _collection().insert_one(doc)
+        _collection().update_one(*save_update(doc), upsert=True)
     except Exception as e:  # tracing must never break the app
         log.warning("latency_trace.save_failed", extra={"error": type(e).__name__})
 

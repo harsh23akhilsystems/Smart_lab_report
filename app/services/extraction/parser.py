@@ -4,6 +4,7 @@ Deliberately tolerant: anything doubtful is shown to the user in wizard step 4, 
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -167,77 +168,109 @@ def _previous_value(rest: str) -> float | None:
     return None
 
 
+# OCR words below this confidence (0-100) mark the row "check this value".
+LOW_OCR_CONFIDENCE = 60
+
+
+def _low_confidence(confidence: float | None) -> bool:
+    return confidence is not None and confidence < LOW_OCR_CONFIDENCE
+
+
+def _microscopy_row(
+    before: str, m: re.Match[str], ahead: re.Match[str], confidence: float | None
+) -> ParsedRow | None:
+    """Microscopy given as a range ("Pus cells 2-4 /hpf"): kept as text, the upper end gives the status."""
+    name = _clean_name(before)
+    if _letters(name) < 2:
+        return None
+    return ParsedRow(
+        raw_name=name,
+        value=parse_number(ahead.group("hi")),
+        value_text=f"{m.group('num')}-{ahead.group('hi')}",
+        unit="/hpf",
+        low_confidence=_low_confidence(confidence),
+    )
+
+
+def _fill_range_and_unit(
+    row: ParsedRow, s: str, m: re.Match[str], pre: re.Match[str] | None, rest: str
+) -> str:
+    """Reference range and unit, printed after the value or (pre) before it. Returns the unparsed tail."""
+    lo, hi, rtext, rest = parse_range(rest)
+    if rtext is None and pre is not None:
+        lo, hi, rtext, between = parse_range(s[pre.start() : m.start()])
+        row.unit = _parse_unit(between)
+    row.ref_low, row.ref_high, row.ref_text = lo, hi, rtext
+    row.unit = row.unit or _parse_unit(rest)
+    if row.unit is None and rtext:
+        row.unit = _parse_unit(rest.replace(rtext, ""))  # some layouts print the unit after the range
+    return rest
+
+
+def _value_row(
+    s: str, m: re.Match[str], pre: re.Match[str] | None, *, compare: bool, confidence: float | None
+) -> ParsedRow | None:
+    """The result row for the value `m` (None when the text before it is not a test name)."""
+    name = _clean_name(s[: m.start()] if pre is None else s[: pre.start()])
+    if _letters(name) < 2:
+        return None
+    value = parse_number(m.group("num"))
+    if value is None:
+        return None
+    row = ParsedRow(raw_name=name, value=value)
+    if m.group("cmp"):
+        row.value_text = (m.group("cmp") + m.group("num")).replace(" ", "")
+        row.warnings.append("censored_value")
+    rest = s[m.end() :]
+    fm = _FLAG_AFTER.match(rest)
+    if fm:
+        row.flag = fm.group("f")
+        rest = rest[fm.end() :]
+    rest = _fill_range_and_unit(row, s, m, pre, rest)
+    if compare:
+        tail = rest.strip()
+        if row.unit and tail.startswith(row.unit):
+            tail = tail[len(row.unit) :]
+        row.prev_value = _previous_value(tail)
+    row.low_confidence = _low_confidence(confidence)
+    return row
+
+
 def parse_line(line: str, confidence: float | None = None, *, compare: bool = False) -> ParsedRow | None:
-    """compare=True: the line belongs to a table with a previous-result column (see table_header)."""
+    """One report line → a result row, or None for non-result lines.
+
+    compare=True: the line belongs to a table with a previous-result column (see table_header).
+    """
     s = line.translate(_DASHES).strip()
     if len(s) < 3 or _letters(s) < 2 or _NOISE.match(s):
         return None
 
     pre: re.Match[str] | None = None  # a range printed before the value ("Hb 13-17 g/dL 14.2")
     for m in _NUM.finditer(s):
-        before = s[: m.start()]
+        before, after = s[: m.start()], s[m.end() :]
         if before.count("(") > before.count(")"):
             continue  # number inside the test name, e.g. "Vitamin D (25-OH)"
-        after = s[m.end() :]
         if _NAME_NUMBER.match(after) and not m.group("cmp"):
             continue  # "Vitamin D 25 OH 12 ng/mL": 25 is part of the name
         ahead = _RANGE_AHEAD.match(after)
         if ahead and not m.group("cmp"):
             if _HPF.match(after[ahead.end() :]):
-                # Microscopy given as a range ("Pus cells 2-4 /hpf"): keep it as text and use the
-                # upper end for the status.
-                name = _clean_name(before)
-                if _letters(name) >= 2:
-                    hi = parse_number(ahead.group("hi"))
-                    return ParsedRow(
-                        raw_name=name,
-                        value=hi,
-                        value_text=f"{m.group('num')}-{ahead.group('hi')}",
-                        unit="/hpf",
-                        low_confidence=confidence is not None and confidence < 60,
-                    )
+                micro = _microscopy_row(before, m, ahead, confidence)
+                if micro is not None:
+                    return micro
             if pre is None and _letters(_clean_name(before)) >= 2:
                 pre = m
             continue  # low end of a range, not the result
-        name = _clean_name(before if pre is None else s[: pre.start()])
-        if _letters(name) < 2:
-            continue
-        value = parse_number(m.group("num"))
-        if value is None:
-            continue
-        rest = after
-        row = ParsedRow(raw_name=name, value=value)
-        if m.group("cmp"):
-            row.value_text = (m.group("cmp") + m.group("num")).replace(" ", "")
-            row.warnings.append("censored_value")
-        fm = _FLAG_AFTER.match(rest)
-        if fm:
-            row.flag = fm.group("f")
-            rest = rest[fm.end() :]
-        lo, hi, rtext, rest = parse_range(rest)
-        if rtext is None and pre is not None:
-            lo, hi, rtext, between = parse_range(s[pre.start() : m.start()])
-            if row.unit is None:
-                row.unit = _parse_unit(between)
-        row.ref_low, row.ref_high, row.ref_text = lo, hi, rtext
-        row.unit = row.unit or _parse_unit(rest)
-        if row.unit is None and rtext:
-            # Some layouts print the unit after the range.
-            row.unit = _parse_unit(rest.replace(rtext, ""))
-        if compare:
-            tail = rest.strip()
-            if row.unit and tail.startswith(row.unit):
-                tail = tail[len(row.unit) :]
-            row.prev_value = _previous_value(tail)
-        row.low_confidence = confidence is not None and confidence < 60
-        return row
+        row = _value_row(s, m, pre, compare=compare, confidence=confidence)
+        if row is not None:
+            return row
 
     q = _QUAL.match(s)
     if q:
         return ParsedRow(
             raw_name=_clean_name(q.group("name")),
             value_text=q.group("val").strip(),
-            low_confidence=confidence is not None and confidence < 60,
+            low_confidence=_low_confidence(confidence),
         )
     return None
 
@@ -286,25 +319,22 @@ def _dmy_text(day: str, month: str, year: str) -> date:
     return datetime.strptime(f"{day} {month[:3].title()} {year}", "%d %b %Y").date()
 
 
+# How each date pattern in _DATES becomes a date (raises ValueError for impossible dates).
+_DATE_BUILDERS: dict[str, Callable[[re.Match[str]], date]] = {
+    "dmy": lambda m: date(int(m.group(3)), int(m.group(2)), int(m.group(1))),
+    "dmy2": lambda m: date(2000 + int(m.group(3)), int(m.group(2)), int(m.group(1))),
+    "ymd": lambda m: date(int(m.group(1)), int(m.group(2)), int(m.group(3))),
+    "dMy": lambda m: _dmy_text(m.group(1), m.group(2), m.group(3)),
+    "Mdy": lambda m: _dmy_text(m.group(2), m.group(1), m.group(3)),
+}
+
+
 def _first_date(s: str) -> date | None:
     best: tuple[int, date] | None = None  # the earliest date in the text wins
     for rx, kind in _DATES:
         for m in rx.finditer(s):
             try:
-                if kind == "dmy":
-                    d = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-                elif kind == "dmy2":
-                    d = date(2000 + int(m.group(3)), int(m.group(2)), int(m.group(1)))
-                elif kind == "ymd":
-                    d = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-                elif kind == "dMy":
-                    d = datetime.strptime(
-                        f"{m.group(1)} {m.group(2)[:3].title()} {m.group(3)}", "%d %b %Y"
-                    ).date()
-                else:  # Mdy
-                    d = datetime.strptime(
-                        f"{m.group(2)} {m.group(1)[:3].title()} {m.group(3)}", "%d %b %Y"
-                    ).date()
+                d = _DATE_BUILDERS[kind](m)
             except ValueError:
                 continue
             if best is None or m.start() < best[0]:

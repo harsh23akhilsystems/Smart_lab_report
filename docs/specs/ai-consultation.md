@@ -113,6 +113,9 @@ class ConsultationOutput(BaseModel):
 
 ### Diet safety filters (postprocess)
 
+All filters are methods of one `AdviceFilter` (built once per consultation from the de-identified input:
+`food_ok`, `item_ok`, `text_ok`, `links`); `postprocess` runs one small function per output section through it.
+
 - Diet preference and allergies apply to all food text; allergies also match other names
   (peanut → groundnut/moongphali/chikki, milk → curd/paneer/ghee…, gluten → atta/maida/suji…, nuts, soy,
   fish, shellfish, sesame, mustard, egg).
@@ -171,3 +174,15 @@ QA additions: doses in `ml`, `drops`, "60K" (not "10k steps"), "Dolo 650"; gener
 
 Log: rejected params as `ai.bad_request` (model, status, code, param, the API's error message — never the prompt) and `ai.param_unsupported`; model, prompt version, latency, token counts, outcome (`ok|retry_ok|fallback`), guard trigger paths.
 **Never** log the input, the output, or the key.
+
+## 9. Token usage (`usage.py`, table `ai_usage`)
+
+Every AI request (consultation part, `extract` reader, `structure` for the step-by-step wizard) saves one
+`ai_usage` row with the provider's own token counts: `input_tokens` (all prompt tokens, cached ones
+included; for Anthropic = input + cache read + cache write), `cached_input_tokens`, `output_tokens`
+(thinking/reasoning tokens included), `requests` (first call + retries; a declined request still counts),
+model, purpose, part, outcome, latency. Cache hits (same input → saved advice) make no request and no row.
+Clients add each response to their `UsageMeter` (per thread); `call_json` returns the total as
+`CallResult.tokens`; callers `record()` it and the code that knows the report wraps the work in `track()`
+and calls `save()`. Totals also go on the latency trace (`ai_tokens_<purpose>`) and, via `make mongo-sync`,
+on each `report_trace` document (`ai_tokens`). `make ai-usage [DAYS=30]` prints totals per model and purpose.

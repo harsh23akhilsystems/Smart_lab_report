@@ -90,7 +90,8 @@ app/
   services/
     extraction/            pdf_text, ocr, parser, normalize, deidentify
     rules/                 catalog, status, trends, bmi, score, followup, engine
-    ai/                    client, schemas, input_builder, guard, fallback, prompts/consultation.py
+    ai/                    client, providers (provider table), schemas, input_builder, postprocess,
+                           guard, doctor_edit, fallback, prompts/consultation.py
     bodymap/               regions.py (fixed coordinates), render.py (SVG)
     report/                sections.py (fixed order), context.py, svg_charts.py
     pdf/                   export.py

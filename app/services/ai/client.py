@@ -9,12 +9,13 @@ import json
 import logging
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
+from app.services.ai.usage import Tokens, UsageMeter, openai_tokens, take_tokens
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class GroqChat:
         )
         self.model = s.groq_model
         self.temperature = min(s.groq_temperature, MAX_TEMPERATURE)
+        self.meter = UsageMeter()
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         kwargs: dict[str, Any] = {
@@ -54,6 +56,7 @@ class GroqChat:
             "seed": SEED,
         }
         resp = self._client.chat.completions.create(**kwargs)
+        self.meter.add(openai_tokens(resp))
         return resp.choices[0].message.content or ""
 
 
@@ -90,6 +93,7 @@ class OpenAIChat:
         if reasoning_effort:
             self._params["reasoning_effort"] = reasoning_effort  # dropped if the model rejects it
         self._key = (self.model, reasoning_effort)
+        self.meter = UsageMeter()
         for k in _UNSUPPORTED.get(self._key, ()):
             self._params.pop(k, None)
 
@@ -105,6 +109,7 @@ class OpenAIChat:
                 messages=messages,  # type: ignore[arg-type]
                 **sent,
             )
+            self.meter.add(openai_tokens(resp))
             return resp.choices[0].message.content or ""
         except BadRequestError as e:
             # The API names the rejected parameter in `param`; fall back to the message text.
@@ -142,6 +147,7 @@ class OpenAIChat:
                 messages=messages,  # type: ignore[arg-type]  # plain role/content dicts
                 **retry,
             )
+            self.meter.add(openai_tokens(resp))
             return resp.choices[0].message.content or ""
 
 
@@ -161,6 +167,7 @@ class CallResult:
     outcome: Outcome
     latency_ms: int
     error: str | None = None  # error type when outcome is "fallback" (e.g. APITimeoutError)
+    tokens: Tokens = field(default_factory=Tokens)  # all API responses of this call, retries included
 
 
 def _is_timeout(e: Exception) -> bool:
@@ -185,17 +192,26 @@ def _transport(client: ChatClient, messages: list[dict[str, str]]) -> str:
 
 
 def call_json(client: ChatClient, messages: list[dict[str, str]], model: type[T]) -> CallResult:
-    """Call → parse → validate; on invalid output one corrective retry; else outcome=fallback."""
+    """Call → parse → validate; on invalid output one corrective retry; else outcome=fallback.
+
+    `tokens` on the result = every API response this call received (see app/services/ai/usage.py).
+    """
     t0 = time.monotonic()
+    take_tokens(client)  # start from zero in this thread
+
+    def done(value: BaseModel | None, outcome: Outcome, error: str | None = None) -> CallResult:
+        ms = int((time.monotonic() - t0) * 1000)
+        return CallResult(value, outcome, ms, error, take_tokens(client))
+
     try:
         raw = _transport(client, messages)
     except Exception as e:
         log.warning("ai.unavailable", extra={"error": type(e).__name__})
-        return CallResult(None, "fallback", int((time.monotonic() - t0) * 1000), type(e).__name__)
+        return done(None, "fallback", type(e).__name__)
 
     err = ""
     try:
-        return CallResult(model.model_validate(json.loads(raw)), "ok", int((time.monotonic() - t0) * 1000))
+        return done(model.model_validate(json.loads(raw)), "ok")
     except (json.JSONDecodeError, ValidationError) as e:
         err = _short_error(e)
 
@@ -209,13 +225,10 @@ def call_json(client: ChatClient, messages: list[dict[str, str]], model: type[T]
     ]
     try:
         raw2 = _transport(client, retry_msgs)
-        value = model.model_validate(json.loads(raw2))
-        return CallResult(value, "retry_ok", int((time.monotonic() - t0) * 1000))
+        return done(model.model_validate(json.loads(raw2)), "retry_ok")
     except Exception as e:
         log.warning("ai.invalid_after_retry", extra={"error": type(e).__name__})
-        return CallResult(
-            None, "fallback", int((time.monotonic() - t0) * 1000), "invalid_output:" + type(e).__name__
-        )
+        return done(None, "fallback", "invalid_output:" + type(e).__name__)
 
 
 def _short_error(e: Exception) -> str:

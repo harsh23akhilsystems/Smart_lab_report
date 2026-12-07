@@ -39,7 +39,8 @@ DRAFT ──extract──▶ EXTRACTED ──generate──▶ GENERATED ──(
    `duration` (text), `timing_with_food` (select: empty stomach / before food / with food / after food / bedtime / n/a),
    `instructions` (text). Plus **drug–food caution** (textarea), e.g. "Take thyroid tablet empty stomach, 30–60 min before breakfast."
 5. **Advice editor:** diet principles, meal plan, eat/avoid and lifestyle tips are editable. Saving creates a new
-   active `Consultation` with `doctor_edited=True`.
+   active `Consultation` with `doctor_edited=True`. Form parsing, the medicine-guard warnings and the changed-field
+   list live in `app/services/ai/doctor_edit.py`; the route only saves and audits.
 6. **Approve & Sign:** confirmation modal → stores doctor name, registration number, `signed_at`, signature
    image (uploaded once on the doctor profile, PNG ≤ 500 KB) → status `DOCTOR_APPROVED`.
 

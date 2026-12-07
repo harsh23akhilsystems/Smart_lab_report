@@ -8,6 +8,7 @@ import logging
 
 from pydantic import BaseModel, ConfigDict
 
+from app.services.ai import usage
 from app.services.ai.client import ChatClient, call_json
 from app.services.extraction.deidentify import deidentify
 from app.services.extraction.normalize import match_code
@@ -49,6 +50,7 @@ def structure_lines(
         [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
         _Rows,
     )
+    usage.record("structure", None, res)
     if not isinstance(res.value, _Rows):
         return []
     out: list[tuple[ParsedRow, str]] = []

@@ -13,12 +13,14 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Consultation, Report
-from app.services.ai.client import ChatClient, GroqChat, OpenAIChat, call_json
+from app.services.ai import usage
+from app.services.ai.client import ChatClient, call_json
 from app.services.ai.fallback import build_fallback
 from app.services.ai.guard import guard_advice
 from app.services.ai.input_builder import build_consultation_input, input_hash
 from app.services.ai.postprocess import postprocess
 from app.services.ai.prompts.consultation import PROMPT_VERSION, build_messages
+from app.services.ai.providers import Purpose, provider
 from app.services.ai.schemas import (
     ADVICE_PARTS,
     NESTED_PART_KEYS,
@@ -103,6 +105,8 @@ def _ai_advice(client: ChatClient, inp: ConsultationInput) -> tuple[Consultation
         results = list(
             pool.map(lambda job: call_json(client, build_messages(inp, job[0], job[1]), job[0]), jobs)
         )
+    for (part, _codes), r in zip(jobs, results, strict=True):
+        usage.record("consultation", part.__name__, r)  # here, not in the workers: they lack the ledger
     outcomes = [r.outcome for r in results]
     outcome = "fallback" if "fallback" in outcomes else ("retry_ok" if "retry_ok" in outcomes else "ok")
     log.info(
@@ -155,7 +159,7 @@ def _ai_advice(client: ChatClient, inp: ConsultationInput) -> tuple[Consultation
         return None, "fallback"
 
 
-def default_client(purpose: Literal["consultation", "extract"] = "consultation") -> ChatClient | None:
+def default_client(purpose: Purpose = "consultation") -> ChatClient | None:
     """The configured AI provider, or None (→ built-in reader + static fallback advice).
 
     `extract` (reading values) is short and needs no reasoning; `consultation` writes the long advice
@@ -165,22 +169,7 @@ def default_client(purpose: Literal["consultation", "extract"] = "consultation")
     if not s.ai_enabled:
         return None
     try:
-        if s.ai_provider == "anthropic":
-            from app.services.ai.anthropic_chat import AnthropicChat
-
-            if purpose == "extract":
-                return AnthropicChat(timeout=s.anthropic_timeout_seconds, effort=s.anthropic_extract_effort)
-            return AnthropicChat(timeout=s.anthropic_consultation_timeout_seconds, effort=s.anthropic_effort)
-        if s.ai_provider == "openai":
-            if purpose == "extract":
-                return OpenAIChat(reasoning_effort=s.ai_extract_reasoning_effort or None)
-            return OpenAIChat(
-                timeout=s.ai_consultation_timeout_seconds,
-                reasoning_effort=s.ai_consultation_reasoning_effort or None,
-            )
-        if purpose == "extract":
-            return GroqChat()
-        return GroqChat(timeout=s.groq_consultation_timeout_seconds)
+        return provider(s).build(s, purpose)
     except Exception as e:
         log.warning("ai.client_init_failed", extra={"error": type(e).__name__})
         return None
@@ -249,7 +238,9 @@ def get_or_create_consultation(
         is_fallback, hits = False, ["cached"] if shared.guard_triggered else []
     else:
         note(advice_cache="miss", ai_model=model_name if client is not None else FALLBACK_MODEL)
-        output, is_fallback, hits, _ = generate_output(inp, goal, client)
+        with usage.track() as ai_calls:
+            output, is_fallback, hits, _ = generate_output(inp, goal, client)
+        usage.save(db, report.id, ai_calls)
     for c in db.scalars(
         select(Consultation).where(Consultation.report_id == report.id, Consultation.is_active.is_(True))
     ):

@@ -99,7 +99,9 @@ Evaluated in this order for a numeric value `v` with range `[lo, hi]`:
 
 ## 6. Follow-up mapping (`followup.py`)
 
-Single-analyte rules come from catalog `followUpTests`. Combination rules are coded in `followup.py`:
+Single-analyte rules come from catalog `followUpTests`. Combination rules are functions in `followup.py`, listed in
+`COMBINATION_RULES` (add a new one there; `FollowUpList.add` merges duplicates). Critical values always become a
+priority recheck (`_critical_rechecks`). The table below shows what the catalog and combination rules suggest:
 
 | Trigger | Suggest |
 |---|---|
@@ -115,7 +117,8 @@ Single-analyte rules come from catalog `followUpTests`. Combination rules are co
 | Creatinine HIGH or eGFR LOW | Repeat KFT; urine albumin-creatinine ratio |
 
 Duplicates are merged (linked codes combined) and suggestions for tests already in the package are skipped (`skipIfPresent`).
-Output order is fixed: single-analyte rules in catalog order of the triggering analyte, then combination rules. Note shown: "Consult your doctor before booking any test."
+Output order is fixed: single-analyte rules in catalog order of the triggering analyte, then combination rules, then
+critical rechecks; priority suggestions are moved first (stable). Note shown: "Consult your doctor before booking any test."
 
 - A CRITICAL value also triggers the catalog rules for its side (HIGH or LOW). Every follow-up linked to a
   CRITICAL value is marked priority with timing "As soon as your doctor advises"; if none exists, a

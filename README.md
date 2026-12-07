@@ -23,6 +23,7 @@ Built with **Python 3.12 + FastAPI**. The pages are server-side Jinja2 templates
 make install                 # uv sync + Playwright Chromium (for PDF export)
 cp .env.example .env.local   # then fill in SECRET_KEY, OPENAI_API_KEY, FILE_ENCRYPTION_KEY
 make ai-check                # confirms the OpenAI key + model work
+make ai-usage                # input/output tokens the AI key has used (all time + last 7 days)
 make migrate                 # create the SQLite database
 make seed                    # demo users (development only)
 make dev                     # http://localhost:8000

@@ -24,9 +24,11 @@ from app.models import (
 )
 from app.schemas import PROBLEMS, ResultsIn, WizardDetails
 from app.security import CSRF, DB, CurrentUser, get_report_for, require_role
+from app.services.ai import usage
 from app.services.ai.service import default_client
 from app.services.ai.structure import structure_lines
 from app.services.extraction.pipeline import ExtractionError, extract, sniff_kind
+from app.services.extraction.store import save_extracted
 from app.services.latency_trace import collect
 from app.services.quick import QuickError, build_quick_report
 from app.services.report.generate import (
@@ -319,71 +321,18 @@ async def extract_values(report_id: str, user: CurrentUser, db: DB) -> dict[str,
         except ExtractionError as e:
             messages.append(f"{f.original_name}: {e}")
             continue
-        extra = []
+        ai_rows = []
         if client is not None and res.unparsed_lines:
-            try:
-                extra = await run_in_threadpool(
-                    structure_lines, client, res.unparsed_lines, report.patient.name
-                )
-            except Exception as e:  # AI is optional here
-                log.warning("ai.structure_failed", extra={"error": type(e).__name__})
-        f.extraction_method = res.method
-        if f.sample_date is None:
-            f.sample_date = res.sample_date
-        found = {er.code for er in res.rows if er.code}
-        items = [(er.row, er.code, er.source) for er in res.rows] + [
-            (row, code, "ai_structured") for row, code in extra if code not in found
-        ]
-        for row, code, source in items:
-            order += 1
-            db.add(
-                LabResult(
-                    report_id=report.id,
-                    file_id=f.id,
-                    analyte_code=code,
-                    raw_name=row.raw_name[:160],
-                    value=row.value,
-                    value_text=row.value_text,
-                    unit=row.unit,
-                    ref_low=row.ref_low,
-                    ref_high=row.ref_high,
-                    ref_text=row.ref_text,
-                    sample_date=f.sample_date,
-                    source=ResultSource(source),
-                    confirmed=False,
-                    is_current=f.is_current,
-                    low_confidence=row.low_confidence,
-                    warnings=row.warnings,
-                    row_order=order,
-                )
-            )
-        # Previous results printed next to the current ones ("Before" column) → trend data.
-        if f.is_current:
-            for er in res.rows:
-                if er.code is None or er.row.prev_value is None:
-                    continue
-                order += 1
-                db.add(
-                    LabResult(
-                        report_id=report.id,
-                        file_id=f.id,
-                        analyte_code=er.code,
-                        raw_name=er.row.raw_name[:160],
-                        value=er.row.prev_value,
-                        unit=er.row.unit,
-                        ref_low=er.row.ref_low,
-                        ref_high=er.row.ref_high,
-                        ref_text=er.row.ref_text,
-                        sample_date=res.previous_date,
-                        source=ResultSource(er.source),
-                        confirmed=False,
-                        is_current=False,
-                        low_confidence=er.row.low_confidence,
-                        warnings=[],
-                        row_order=order,
+            with usage.track() as ai_calls:  # the worker thread shares this context
+                try:
+                    ai_rows = await run_in_threadpool(
+                        structure_lines, client, res.unparsed_lines, report.patient.name
                     )
-                )
-        if not items:
+                except Exception as e:  # AI is optional here
+                    log.warning("ai.structure_failed", extra={"error": type(e).__name__})
+            usage.save(db, report.id, ai_calls)
+        order, found = save_extracted(db, report, f, res, ai_rows, order)
+        if not found:
             messages.append(f"{f.original_name}: no test values found — you can add them manually.")
     if report.status == ReportStatus.DRAFT:
         report.status = ReportStatus.EXTRACTED

@@ -14,8 +14,8 @@ from sqlalchemy import select
 from app.models import Consultation, Prescription, Report, ReportStatus, Role, User
 from app.security import CSRF, DB
 from app.security import require_role as _rr
-from app.services.ai.guard import has_medicine
-from app.services.ai.schemas import DIET_CARD_ORDER, LIFESTYLE_ORDER, MEAL_SLOTS, ConsultationOutput
+from app.services.ai.doctor_edit import advice_from_form, changed_fields, medicine_warnings
+from app.services.ai.schemas import LIFESTYLE_ORDER, MEAL_SLOTS, ConsultationOutput
 from app.services.ai.service import active_consultation
 from app.services.audit import audit
 from app.services.report.generate import current_prescription
@@ -211,16 +211,6 @@ async def save_prescription(request: Request, report_id: str, user: Doctor, db: 
     return RedirectResponse(f"/doctor/reports/{report.id}?msg=Prescription+saved#rx", status_code=303)
 
 
-def _pairs(text: str) -> list[tuple[str, str]]:
-    out = []
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        a, _, b = line.partition("::")
-        out.append((a.strip()[:120], b.strip()[:300]))
-    return out
-
-
 @router.post("/reports/{report_id}/advice", dependencies=[CSRF])
 async def save_advice(request: Request, report_id: str, user: Doctor, db: DB) -> Response:
     report = _report(db, report_id)
@@ -228,55 +218,11 @@ async def save_advice(request: Request, report_id: str, user: Doctor, db: DB) ->
     if cons is None:
         raise HTTPException(409, "No advice to edit yet.")
     old = ConsultationOutput.model_validate(cons.output)
-    form = await request.form()
-    links_p = {p.title.lower(): p.linkedTo for p in old.diet.principles}
-    old_cards = {c.title.lower(): c for c in old.dietCards}
-    old_dishes = {d.name.lower(): d for m in old.diet.sampleDayPlan for d in m.dishes}
-    links_e = {e.item.lower(): e.linkedTo for e in old.eat}
-    links_a = {e.item.lower(): e.linkedTo for e in old.avoid}
+    form = {k: str(v or "") for k, v in (await request.form()).items()}
+    validated = advice_from_form(form, old)
+    warnings = medicine_warnings(validated)  # the guard warns on doctor text, it does not strip it
 
-    def lines(key: str) -> list[str]:
-        return [x.strip() for x in str(form.get(key) or "").splitlines() if x.strip()]
-
-    data = old.model_dump()
-    data["weightManagement"] = {
-        "summary": str(form.get("weight_summary") or "").strip()[:400],
-        "tips": lines("weight_tips"),
-    }
-    meals = []
-    for n, slot in enumerate(MEAL_SLOTS):
-        dishes = []
-        for part in str(form.get(f"meal_{n}") or "").split(";"):
-            name, _, note = (x.strip() for x in part.partition("::"))
-            if name:
-                prev = old_dishes.get(name.lower())
-                image = prev.image if prev else "plate"  # "plate" → picked from the dish name when shown
-                dishes.append({"name": name[:80], "note": note[:120], "image": image})
-        meals.append({"meal": slot, "items": [d["name"] for d in dishes], "dishes": dishes})
-    data["diet"] = {"principles": [], "sampleDayPlan": meals}  # cards replace the old principles
-    data["dietCards"] = _diet_cards_from_form(str(form.get("diet_cards") or ""), old_cards, links_p)
-    data["eat"] = [
-        {"item": a, "reason": b, "linkedTo": links_e.get(a.lower(), [])}
-        for a, b in _pairs(str(form.get("eat") or ""))
-    ]
-    data["avoid"] = [
-        {"item": a, "reason": b, "linkedTo": links_a.get(a.lower(), [])}
-        for a, b in _pairs(str(form.get("avoid") or ""))
-    ]
-    data["lifestyle"] = [{"category": c, "tip": x} for c in LIFESTYLE_ORDER for x in lines(f"life_{c}")]
-    validated = ConsultationOutput.model_validate(data)
-
-    # Guard still runs on doctor text: warn, don't strip (doctor may override).
-    warnings = []
-    for text in _all_patient_strings(validated):
-        if has_medicine(text):
-            warnings.append(text[:80])
-
-    changed = [
-        k
-        for k in ("weightManagement", "diet", "dietCards", "eat", "avoid", "lifestyle")
-        if getattr(old, k) != getattr(validated, k)
-    ]
+    changed = changed_fields(old, validated)
     if changed:
         cons.is_active = False
         db.add(
@@ -296,47 +242,6 @@ async def save_advice(request: Request, report_id: str, user: Doctor, db: DB) ->
     db.commit()
     q = urlencode([("msg", "Advice saved"), *(("warn", w) for w in warnings[:5])])
     return RedirectResponse(f"/doctor/reports/{report.id}?{q}#advice", status_code=303)
-
-
-def _diet_cards_from_form(
-    text: str, old_cards: dict[str, Any], links_p: dict[str, list[str]]
-) -> list[dict[str, Any]]:
-    """Doctor-edited cards: 'category :: title :: why :: food, food :: swap-from' per line.
-
-    Unknown categories become "include". Image and linked results are kept from the AI card with the
-    same title (doctor edits are not re-filtered: the doctor may override).
-    """
-    cards = []
-    for line in text.splitlines():
-        parts = [x.strip() for x in line.split("::")]
-        if len(parts) < 3 or not parts[1]:
-            continue
-        cat = parts[0].lower() if parts[0].lower() in DIET_CARD_ORDER else "include"
-        foods = [f.strip()[:60] for f in (parts[3] if len(parts) > 3 else "").split(",") if f.strip()][:6]
-        prev = old_cards.get(parts[1].lower())
-        cards.append(
-            {
-                "category": cat,
-                "title": parts[1][:120],
-                "why": parts[2][:300],
-                "foods": foods,
-                "swapFrom": (parts[4] if len(parts) > 4 else "")[:80] if cat == "swap" else "",
-                "image": prev.image if prev else "plate",
-                "linkedTo": prev.linkedTo if prev else links_p.get(parts[1].lower(), []),
-            }
-        )
-    return cards
-
-
-def _all_patient_strings(o: ConsultationOutput) -> list[str]:
-    s = [o.weightManagement.summary, *o.weightManagement.tips]
-    s += [p.title + " " + p.detail for p in o.diet.principles]
-    s += [i for m in o.diet.sampleDayPlan for i in m.items]
-    s += [d.name + " " + d.note for m in o.diet.sampleDayPlan for d in m.dishes]
-    s += [" ".join([c.title, c.why, c.swapFrom, *c.foods]) for c in o.dietCards]
-    s += [e.item + " " + e.reason for e in [*o.eat, *o.avoid]]
-    s += [t.tip for t in o.lifestyle]
-    return s
 
 
 @router.post("/reports/{report_id}/approve", dependencies=[CSRF])

@@ -2,9 +2,12 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AIProvider = Literal["openai", "groq", "anthropic"]
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -23,7 +26,9 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BASE_DIR / 'augastam.db'}"
 
     # AI provider — server-side only. Keys are never rendered into templates or sent to the browser.
-    ai_provider: str = "openai"  # "openai" | "groq" | "anthropic"
+    # Which AI writes the advice. Any other value stops the app at start-up with a clear error
+    # (it used to fall back to Groq silently). Providers: app/services/ai/providers.py.
+    ai_provider: AIProvider = "openai"
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-6-luna"
     openai_base_url: str | None = None  # optional (e.g. a proxy / Azure-compatible endpoint)
@@ -59,7 +64,7 @@ class Settings(BaseSettings):
     # `make mongo-sync` copies the SQL data. The app's own data always stays in DATABASE_URL.
     mongodb_url: str | None = None
     mongodb_db: str = "smart_lab_report"
-    # Who this deployment serves; written on every latency trace (and report_trace) in MongoDB.
+    # Who this deployment serves; written on every report_trace document and latency entry in MongoDB.
     tenant_id: str = "default"
     facility_id: str = "default"
 
@@ -108,12 +113,18 @@ class Settings(BaseSettings):
     def openai_enabled(self) -> bool:
         return bool(self.openai_api_key and self.openai_api_key.get_secret_value().strip())
 
+    def _provider_key_and_model(self) -> tuple[SecretStr | None, str]:
+        return {
+            "anthropic": (self.anthropic_api_key, self.anthropic_model),
+            "openai": (self.openai_api_key, self.openai_model),
+            "groq": (self.groq_api_key, self.groq_model),
+        }[self.ai_provider]
+
     @property
     def ai_enabled(self) -> bool:
         """True when the selected provider has a key."""
-        if self.ai_provider == "anthropic":
-            return self.anthropic_enabled
-        return self.openai_enabled if self.ai_provider == "openai" else self.groq_enabled
+        key, _ = self._provider_key_and_model()
+        return bool(key and key.get_secret_value().strip())
 
     @property
     def anthropic_enabled(self) -> bool:
@@ -121,9 +132,7 @@ class Settings(BaseSettings):
 
     @property
     def ai_model(self) -> str:
-        if self.ai_provider == "anthropic":
-            return self.anthropic_model
-        return self.openai_model if self.ai_provider == "openai" else self.groq_model
+        return self._provider_key_and_model()[1]
 
     def validate_for_production(self) -> None:
         """Refuse to start in production with unsafe defaults (docs/SECURITY_PRIVACY.md)."""

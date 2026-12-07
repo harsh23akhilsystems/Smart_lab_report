@@ -18,6 +18,7 @@ from typing import cast
 from anthropic.types.beta import BetaMessageParam, BetaOutputConfigParam
 
 from app.config import get_settings
+from app.services.ai.usage import UsageMeter, anthropic_tokens
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
@@ -48,6 +49,7 @@ class AnthropicChat:
         self.model = s.anthropic_model
         self.effort = effort or s.anthropic_effort
         self.max_tokens = s.anthropic_max_tokens
+        self.meter = UsageMeter()  # tokens per request → ai_usage table
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
@@ -66,6 +68,7 @@ class AnthropicChat:
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )
+        self.meter.add(anthropic_tokens(resp))  # counted even when declined: the tokens were used
         if resp.stop_reason == "refusal":
             raise AnthropicRefusal("model declined the request")
         text = "".join(b.text for b in resp.content if b.type == "text")

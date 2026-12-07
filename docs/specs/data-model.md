@@ -64,6 +64,12 @@ low_confidence, warnings (JSON list), row_order.
 id, report_id, output (JSON `ConsultationOutput`), input_hash (sha256 of de-identified input), model, prompt_version,
 is_fallback, guard_triggered, doctor_edited, is_active, created_at. At most one active row per report.
 
+### `ai_usage`
+id, report_id? (plain indexed column, not a foreign key: tokens stay counted after a report is deleted),
+purpose (`consultation|extract|structure`), part?, provider, model, outcome, requests, input_tokens,
+output_tokens, cached_input_tokens, latency_ms, created_at. Counts only, no prompts or output.
+See `docs/specs/ai-consultation.md` §9.
+
 ### `prescriptions`
 id, report_id, doctor_id → users, items (JSON list of `{medicine, dose, frequency, duration, timing_with_food, instructions}`),
 drug_food_caution?, doctor_name, registration_no, signature_path, signed_at?, created_at.
@@ -74,7 +80,7 @@ id, actor_id?, action, entity_type, entity_id, diff (JSON, PHI-minimal), created
 ## Deletion
 
 Deleting a report hard-deletes its files (storage + rows), lab results, consultations and prescriptions.
-Audit log rows stay. Deleting a patient cascades to all their reports.
+Audit log and `ai_usage` rows stay. Deleting a patient cascades to all their reports.
 
 ## Migrations
 

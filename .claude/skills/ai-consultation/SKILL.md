@@ -32,7 +32,7 @@ Spec: `docs/specs/ai-consultation.md`. Code: `app/services/ai/`. Switching or ad
 3. **Schema / parts** (`schemas.py`):
    - Keep `extra="forbid"`. Every top-level key appears in exactly one part (nested keys via `NESTED_PART_KEYS`);
      `test_advice_parts_cover_every_key_once` checks it.
-   - Balance parts by measured latency (`parts_ms` in the `ai.consultation` log / `latency_traces`), not by guess.
+   - Balance parts by measured latency (`parts_ms` in the `ai.consultation` log / `report_trace.latency` in MongoDB), not by guess.
    - Update the fallback JSON so every field has static content, and the template slots + `report-template.md`.
 4. **Input** (`input_builder.py`): only typed, de-identified fields. Never names, contacts, IDs, ORM objects,
    free text or current medicines. The PII test in `tests/unit/test_ai.py` must pass.

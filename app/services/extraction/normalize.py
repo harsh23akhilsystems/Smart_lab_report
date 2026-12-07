@@ -64,6 +64,37 @@ def _deviation(a: Analyte, r: ParsedRow) -> float:
     return 0.0
 
 
+def _check_known_row(r: ParsedRow, a: Analyte) -> bool:
+    """Prepares a row of a catalog test; False when it has no usable value."""
+    if a.qualitative and r.value_text is None and r.value is not None:
+        r.value_text = str(r.value)
+    if not a.qualitative and r.value is None:
+        return False
+    if r.value is not None:
+        conv = to_default_unit(a, r.value, r.unit)
+        if not conv.unit_known:
+            r.warnings.append("unit_unknown")
+        elif not (a.plausibleMin <= conv.value <= a.plausibleMax):
+            r.warnings.append("implausible_value")
+    return True
+
+
+def _merge_duplicate(out: list[tuple[ParsedRow, str | None]], i: int, r: ParsedRow, a: Analyte) -> None:
+    """The same test twice in one file: keep one row at position i and flag it."""
+    prev_row, code = out[i]
+    if r.value is not None and prev_row.value is not None and abs(r.value - prev_row.value) > 1e-9:
+        # Same test, different numbers: never hide the abnormal one silently.
+        keep = r if _deviation(a, r) > _deviation(a, prev_row) else prev_row
+        keep.warnings.append("conflicting_values")
+        out[i] = (keep, code)
+        return
+    has_range = r.ref_low is not None or r.ref_high is not None
+    prev_has = prev_row.ref_low is not None or prev_row.ref_high is not None
+    if has_range and not prev_has:
+        out[i] = (r, code)  # the copy with a printed range is more useful
+    prev_row.warnings.append("duplicate_in_file")
+
+
 def normalize_rows(rows: list[ParsedRow]) -> list[tuple[ParsedRow, str | None]]:
     """Returns (row, analyte_code). Drops noise; de-duplicates the same analyte within one file."""
     cat = load_catalog().by_code()
@@ -75,38 +106,15 @@ def normalize_rows(rows: list[ParsedRow]) -> list[tuple[ParsedRow, str | None]]:
             # Unrecognised rows are only kept when they clearly look like a lab result.
             if r.value is None or (r.ref_low is None and r.ref_high is None):
                 continue
-        else:
-            a = cat[code]
-            if a.qualitative and r.value_text is None and r.value is not None:
-                r.value_text = str(r.value)
-            if not a.qualitative and r.value is None:
-                continue
-            if r.value is not None:
-                conv = to_default_unit(a, r.value, r.unit)
-                if not conv.unit_known:
-                    r.warnings.append("unit_unknown")
-                elif not (a.plausibleMin <= conv.value <= a.plausibleMax):
-                    r.warnings.append("implausible_value")
-            if code in seen:
-                prev_row, _ = out[seen[code]]
-                if (
-                    r.value is not None
-                    and prev_row.value is not None
-                    and abs(r.value - prev_row.value) > 1e-9
-                ):
-                    # Same test, different numbers: never hide the abnormal one silently.
-                    keep = r if _deviation(a, r) > _deviation(a, prev_row) else prev_row
-                    keep.warnings.append("conflicting_values")
-                    out[seen[code]] = (keep, code)
-                    continue
-                has_range = r.ref_low is not None or r.ref_high is not None
-                prev_has = prev_row.ref_low is not None or prev_row.ref_high is not None
-                if has_range and not prev_has:
-                    out[seen[code]] = (r, code)
-                prev_row.warnings.append("duplicate_in_file")
-                continue
-            seen[code] = len(out)
-        if code is None:
             r.warnings.append("unrecognised")
+            out.append((r, None))
+            continue
+        a = cat[code]
+        if not _check_known_row(r, a):
+            continue
+        if code in seen:
+            _merge_duplicate(out, seen[code], r, a)
+            continue
+        seen[code] = len(out)
         out.append((r, code))
     return out

@@ -19,6 +19,7 @@ from functools import lru_cache
 
 from pydantic import BaseModel, ConfigDict
 
+from app.services.ai import usage
 from app.services.ai.client import ChatClient, call_json
 from app.services.extraction.deidentify import deidentify
 from app.services.extraction.normalize import match_code
@@ -110,6 +111,7 @@ def _read(client: ChatClient, skip: list[str], clean: str) -> "_Out | None":
         [{"role": "system", "content": _system()}, {"role": "user", "content": _user_message(skip, clean)}],
         _Out,
     )
+    usage.record("extract", None, res)
     if not isinstance(res.value, _Out):
         log.warning("ai.extract_failed", extra={"outcome": res.outcome, "latency_ms": res.latency_ms})
         note(ai_extract_ms=res.latency_ms, ai_extract_error=res.error or res.outcome)

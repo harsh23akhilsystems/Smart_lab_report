@@ -17,6 +17,8 @@ from app.limiter import limiter
 from app.logging_setup import setup_logging
 from app.routers import auth, doctor, pages, reports_api
 from app.services.rules.catalog import load_catalog
+from app.theme_preview import router as theme_preview_router
+from app.theme_preview import theme_preview_middleware
 from app.web import templates
 
 settings = get_settings()
@@ -82,6 +84,9 @@ app.include_router(auth.router)
 app.include_router(pages.router)
 app.include_router(reports_api.router)
 app.include_router(doctor.router)
+# EXPERIMENTAL colour-theme preview (dev only, opt-in per browser): see app/theme_preview.py
+app.include_router(theme_preview_router)
+app.middleware("http")(theme_preview_middleware)
 
 
 def _wants_html(request: Request) -> bool:

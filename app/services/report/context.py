@@ -5,7 +5,7 @@ Numbers come only from the rules snapshot; AI text only from the guarded Patient
 """
 
 import base64
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal
@@ -13,7 +13,7 @@ from typing import Any, Literal
 from markupsafe import Markup
 
 from app.i18n import translator
-from app.models import Consultation, Prescription, Report, ReportStatus
+from app.models import Consultation, Patient, Prescription, Report, ReportStatus
 from app.services.ai.fallback import fallback_explanation
 from app.services.ai.postprocess import DOCTOR_GUIDED_CODES
 from app.services.ai.schemas import LIFESTYLE_ORDER, ConsultationOutput, PatientAdvice
@@ -29,7 +29,7 @@ from app.services.report.visuals import (
     interpretation,
     short_name,
 )
-from app.services.rules.catalog import load_catalog
+from app.services.rules.catalog import Analyte, load_catalog
 from app.services.rules.models import OUT_OF_RANGE, EvaluatedResult, RulesResult, Status
 from app.services.rules.severity import group_key, sort_results
 
@@ -49,6 +49,7 @@ GROUP_DISPLAY_ORDER = (
     "other",
 )
 
+Translator = Callable[..., str]
 Mode = Literal["web", "print"]
 
 
@@ -312,36 +313,23 @@ def _trim_causes(causes: list[str]) -> list[str]:
     return causes[:-1] if len(causes) > 1 else list(causes)
 
 
-def build_patient_context(
-    report: Report,
-    rules: RulesResult,
-    consultation: Consultation | None,
-    prescription: Prescription | None,
-    *,
-    lang: str = "en",
-    mode: Mode = "web",
-    signature_png: bytes | None = None,
-    page_map: dict[str, int] | None = None,
-) -> dict[str, Any]:
-    t = translator(lang)
-    cat = load_catalog().by_code()
-    rules = _most_serious_first(rules)
-    cat_groups = {c: a.group for c, a in cat.items()}
-    advice = _advice(consultation, rules)
+def _oor_cards(
+    rules: RulesResult, advice: PatientAdvice, cat: dict[str, Analyte], t: Translator
+) -> list[OorCard]:
+    """One card per out-of-range result, most serious first; AI text where valid, else fallback text."""
     by_code = {r.code: r for r in rules.results}
-    names = {r.code: short_name(r.display_name, 28) for r in rules.results}
-
     expl = {pe.code: pe for pe in advice.parameterExplanations}
     cards = []
     for code in rules.out_of_range:  # already most serious first
         r = by_code[code]
         fb = fallback_explanation(code, r.status.value, r.value)
         ai = expl.get(code)
+        impact = ai.impact if ai and ai.impact else fb.impact
         cards.append(
             OorCard(
                 result=r,
                 what_it_is=(ai.whatItIs if ai and ai.whatItIs else fb.whatItIs),
-                impact=(ai.impact if ai and ai.impact else fb.impact),
+                impact=impact,
                 causes=_trim_causes(ai.commonCauses if ai and ai.commonCauses else fb.commonCauses),
                 questions=(ai.doctorQuestions if ai and ai.doctorQuestions else fb.doctorQuestions),
                 range_svg=biomarker_visual(r, cat[code]),
@@ -352,27 +340,31 @@ def build_patient_context(
                     r.status.value,
                 ),
                 interp=interpretation(r, t),
-                why=first_sentence(ai.impact if ai and ai.impact else fb.impact),
+                why=first_sentence(impact),
                 badge=group_badge(r.group),
             )
         )
+    return cards
 
+
+def _result_groups(rules: RulesResult) -> list[tuple[str, list[EvaluatedResult]]]:
+    """Result panels, most serious panel first; rows inside a panel keep the usual lab order."""
     groups = []
     for g in GROUP_DISPLAY_ORDER:
         rs = [r for r in rules.results if r.group == g]
         if rs:
             groups.append((g, rs))
-    # Most serious panel first; rows inside a panel keep the usual lab order (stable sort keeps
-    # GROUP_DISPLAY_ORDER for panels that are equally serious).
+    # Stable sort keeps GROUP_DISPLAY_ORDER for panels that are equally serious.
     groups.sort(key=lambda item: group_key(item[1]))
-    group_visuals = {g: group_visual(g, rs, cat) for g, rs in groups}
+    return groups
 
+
+def _overview(rules: RulesResult, cards: list[OorCard], t: Translator) -> Overview:
     n_abn = sum(r.status in OUT_OF_RANGE for r in rules.results)
     n_bl = sum(r.status == Status.BORDERLINE for r in rules.results)
     n_unk = sum(r.status == Status.UNKNOWN for r in rules.results)
     n_ok = len(rules.results) - n_abn - n_bl - n_unk
     n_rated = len(rules.results) - n_unk  # same total as the ring and the contents note
-    attention_groups = [c.key for c in rules.organ_systems if c.abnormal]
     if n_abn:
         top = sorted((c for c in rules.organ_systems if c.abnormal), key=lambda c: -c.abnormal)[:3]
         summary = t(
@@ -389,7 +381,7 @@ def build_patient_context(
         summary = t("overview.summary_none", total=n_rated)
     else:  # no result has a normal range: never claim they are "within the healthy range"
         summary = t("overview.summary_unrated", total=len(rules.results))
-    overview = Overview(
+    return Overview(
         total=len(rules.results),
         normal=n_ok,
         borderline=n_bl,
@@ -398,68 +390,97 @@ def build_patient_context(
         ring=svg_charts.range_ring(n_ok, n_bl, n_abn, label=t("overview.in_range")),
         summary=summary,
         findings=cards[:4],
-        attention_groups=attention_groups,
+        attention_groups=[c.key for c in rules.organ_systems if c.abnormal],
     )
 
+
+def _eat_groups(
+    advice: PatientAdvice, groups: list[tuple[str, list[EvaluatedResult]]], cat_groups: dict[str, str]
+) -> list[tuple[str, list[Any], list[Any]]]:
+    """Eat / avoid items grouped by the panel of their first linked result, general advice last."""
     eat_by: dict[str, tuple[list[Any], list[Any]]] = {}
-    for item in advice.eat:
-        key = _group_of(item.linkedTo[0], cat_groups) if item.linkedTo else "general"
-        eat_by.setdefault(key, ([], []))[0].append(item)
-    for item in advice.avoid:
-        key = _group_of(item.linkedTo[0], cat_groups) if item.linkedTo else "general"
-        eat_by.setdefault(key, ([], []))[1].append(item)
+    for column, items in ((0, advice.eat), (1, advice.avoid)):
+        for item in items:
+            key = _group_of(item.linkedTo[0], cat_groups) if item.linkedTo else "general"
+            eat_by.setdefault(key, ([], []))[column].append(item)
     # Same order as the result panels (most serious first), general advice last.
-    order = [g for g, _ in groups] + [g for g in GROUP_DISPLAY_ORDER if g not in dict(groups)] + ["general"]
-    eat_groups = [(k, *eat_by[k]) for k in sorted(eat_by, key=lambda k: order.index(k) if k in order else 99)]
+    shown = dict(groups)
+    order = [g for g, _ in groups] + [g for g in GROUP_DISPLAY_ORDER if g not in shown] + ["general"]
+    return [(k, *eat_by[k]) for k in sorted(eat_by, key=lambda k: order.index(k) if k in order else 99)]
 
-    lifestyle_groups: list[tuple[str, list[str]]] = []
-    for c in LIFESTYLE_ORDER:
-        tips = [x.tip for x in advice.lifestyle if x.category == c]
-        lifestyle_groups.append((c, tips))
 
-    nutrient_links = {
-        i: [names.get(c.upper(), c) for c in n.linkedTo] for i, n in enumerate(advice.nutrients)
+def _notice(patient: Patient, t: Translator) -> str | None:
+    if patient.is_pregnant:
+        return t("notice.pregnant")
+    if patient.age is not None and patient.age < 18:
+        return t("notice.minor")
+    return None
+
+
+def _signed_prescription(
+    report: Report, prescription: Prescription | None, signature_png: bytes | None
+) -> dict[str, Any] | None:
+    """Only a prescription the doctor signed, on an approved report (its drug–food caution feeds the diet)."""
+    if (
+        report.status != ReportStatus.DOCTOR_APPROVED
+        or prescription is None
+        or prescription.signed_at is None
+    ):
+        return None
+    return {
+        "items": prescription.items or [],
+        "caution": prescription.drug_food_caution,
+        "doctor_name": prescription.doctor_name,
+        "registration_no": prescription.registration_no,
+        "signed_at": prescription.signed_at,
+        "signature": _signature_uri(signature_png),
     }
 
-    p = report.patient
-    notice = None
-    if p.is_pregnant:
-        notice = t("notice.pregnant")
-    elif p.age is not None and p.age < 18:
-        notice = t("notice.minor")
 
-    rx = None
-    if (
-        report.status == ReportStatus.DOCTOR_APPROVED
-        and prescription is not None
-        and prescription.signed_at is not None
-    ):
-        rx = {
-            "items": prescription.items or [],
-            "caution": prescription.drug_food_caution,
-            "doctor_name": prescription.doctor_name,
-            "registration_no": prescription.registration_no,
-            "signed_at": prescription.signed_at,
-            "signature": _signature_uri(signature_png),
-        }
-
-    sample_dates = [r.sample_date for r in rules.results if r.sample_date]
-    shown = sections_for(has_height_weight=bool(p.height_cm and p.weight_kg))
-    toc = _build_toc(t, rules, groups, cards, rx, page_map or {}, shown)
-
-    bm_states = category_states(rules.results)
-    bm_compare = {
+def _body_map(rules: RulesResult) -> tuple[list[Any], dict[str, Markup], str | None]:
+    """(category states, compare charts for results with history, the category to open first)."""
+    states = category_states(rules.results)
+    compare = {
         r.code: svg_charts.compare_bars(
             [(pt.date, pt.value) for pt in r.trend.history], r.ref_low, r.ref_high, r.unit, dark=True
         )
-        for s_ in bm_states
+        for s_ in states
         for r in s_.results
         if len(r.trend.history) >= 2
     }
-    bm_active = next(
-        (s_.key for s_ in bm_states if s_.state in ("critical", "abnormal")),
-        next((s_.key for s_ in bm_states if s_.state != "not_tested"), None),
+    active = next(
+        (s_.key for s_ in states if s_.state in ("critical", "abnormal")),
+        next((s_.key for s_ in states if s_.state != "not_tested"), None),
     )
+    return states, compare, active
+
+
+def build_patient_context(
+    report: Report,
+    rules: RulesResult,
+    consultation: Consultation | None,
+    prescription: Prescription | None,
+    *,
+    lang: str = "en",
+    mode: Mode = "web",
+    signature_png: bytes | None = None,
+    page_map: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """Everything the patient report templates need (an allow-list: no doctor-only data)."""
+    t = translator(lang)
+    cat = load_catalog().by_code()
+    rules = _most_serious_first(rules)
+    advice = _advice(consultation, rules)
+    by_code = {r.code: r for r in rules.results}
+    names = {r.code: short_name(r.display_name, 28) for r in rules.results}
+    p = report.patient
+
+    cards = _oor_cards(rules, advice, cat, t)
+    groups = _result_groups(rules)
+    rx = _signed_prescription(report, prescription, signature_png)
+    sample_dates = [r.sample_date for r in rules.results if r.sample_date]
+    shown = sections_for(has_height_weight=bool(p.height_cm and p.weight_kg))
+    bm_states, bm_compare, bm_active = _body_map(rules)
 
     view = ReportView(
         report_id=report.id,
@@ -479,16 +500,18 @@ def build_patient_context(
         doctor_reviewed=bool(
             (consultation and consultation.doctor_edited) or report.status == ReportStatus.DOCTOR_APPROVED
         ),
-        notice=notice,
+        notice=_notice(p, t),
         oor_cards=cards,
         oor_rows=[by_code[c] for c in rules.out_of_range],
         groups=groups,
-        group_visuals=group_visuals,
-        overview=overview,
-        eat_groups=eat_groups,
-        lifestyle_groups=lifestyle_groups,
+        group_visuals={g: group_visual(g, rs, cat) for g, rs in groups},
+        overview=_overview(rules, cards, t),
+        eat_groups=_eat_groups(advice, groups, {c: a.group for c, a in cat.items()}),
+        lifestyle_groups=[(c, [x.tip for x in advice.lifestyle if x.category == c]) for c in LIFESTYLE_ORDER],
         lifestyle_photos={c: lifestyle_photos.photo(c, embed=mode == "print") for c in LIFESTYLE_ORDER},
-        nutrient_links=nutrient_links,
+        nutrient_links={
+            i: [names.get(c.upper(), c) for c in n.linkedTo] for i, n in enumerate(advice.nutrients)
+        },
         prescription=rx,
         sections=shown,
         body_sections=body_of(shown),
@@ -497,7 +520,7 @@ def build_patient_context(
         bm_compare=bm_compare,
         bm_active=bm_active,
         bmi_svg=svg_charts.bmi_gauge(rules.weight.bmi) if rules.weight else Markup(""),
-        toc=toc,
+        toc=_build_toc(t, rules, groups, cards, rx, page_map or {}, shown),
         names=names,
         diet=_diet_view(advice, rules, rx, names, mode=mode, diet=p.diet_preference or "veg"),
     )
