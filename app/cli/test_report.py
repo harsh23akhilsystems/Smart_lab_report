@@ -43,7 +43,7 @@ def main() -> None:
         )
         report = Report(
             public_ref=new_public_ref(db),
-            patient=patient,
+            patient_id=patient.id,
             problems=p.get("problems", []),
             activity_level=p["activity"],
             language=args.lang,
@@ -84,7 +84,7 @@ def main() -> None:
             )
         db.flush()
         db.refresh(report)
-        rules = generate_report(db, report, None, use_default_client=args.ai)
+        rules = generate_report(db, report, use_default_client=args.ai)
         db.commit()
 
         def build(page_map: dict[str, int] | None) -> dict:  # type: ignore[type-arg]

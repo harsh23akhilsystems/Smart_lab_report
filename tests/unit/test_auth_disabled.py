@@ -43,7 +43,6 @@ def test_auth_disabled_refused_in_production() -> None:
         app_env="production",
         auth_disabled=True,
         secret_key="x" * 40,  # type: ignore[arg-type]
-        file_encryption_key="k",
         app_base_url="https://example.com",
     )  # type: ignore[arg-type]
     with pytest.raises(RuntimeError, match="AUTH_DISABLED"):

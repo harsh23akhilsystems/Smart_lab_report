@@ -13,7 +13,7 @@
       <p class="font-heading text-3xl font-bold">{{ v.patient_name }}</p>
     </div>
     <dl class="grid grid-cols-2 gap-3 text-sm">
-      {% for label, val in [(t("cover.age") ~ " / " ~ t("cover.gender"), (v.age if v.age is not none else t("cover.not_provided")) ~ " · " ~ t("gender." ~ v.gender)), (t("cover.report_date"), v.report_date | date), (t("cover.sample_date"), v.sample_date | date), (t("cover.report_id"), v.public_ref)] %}
+      {% for label, val in [(t("cover.age") ~ " / " ~ t("cover.gender"), (v.age if v.age is not none else t("cover.not_provided")) ~ " · " ~ t("gender." ~ v.gender)), (t("cover.report_date"), v.report_date | date), (t("cover.sample_date"), v.sample_date | date), (t("cover.report_id"), v.public_ref), (t("cover.downloaded"), t("cover.yes") if v.downloaded else t("cover.no")), (t("cover.consultation"), t("cover.yes") if v.consulted else t("cover.no"))] %}
       <div class="rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur"><dt class="text-xs text-slate-300">{{ label }}</dt><dd class="mt-0.5 font-semibold">{{ val }}</dd></div>
       {% endfor %}
     </dl>

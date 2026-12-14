@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}LIS data · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-bold">LIS data</h1>
+    <p class="mt-1 text-sm text-slate-500">Lab results from the LIS (LIS_RESULT), read-only. Newest first.</p>
+  </div>
+  <form method="get" action="/lis" role="search" class="flex w-full gap-2 sm:w-auto">
+    <label class="sr-only" for="lis-q">Registration ID</label>
+    <input class="input sm:w-72" id="lis-q" name="q" value="{{ data.query }}" maxlength="64"
+      placeholder="Search registration ID, e.g. ASNR0000121523" autocomplete="off">
+    <button class="btn-primary shrink-0">Search</button>
+    {% if data.query %}<a class="btn-secondary shrink-0" href="/lis">Clear</a>{% endif %}
+  </form>
+</div>
+
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+  <p>
+    {% if last_sync %}Last import: {{ last_sync.started_at.strftime('%d %b %Y, %H:%M') }} UTC · {{ last_sync.status }} · {{ last_sync.imported }} new, {{ last_sync.updated or 0 }} updated{% else %}No import yet.{% endif %}
+    {% if sync_minutes %} · new LIS results are imported automatically every {{ sync_minutes }} min{% else %} · automatic import is off (ORG_SYNC_MINUTES){% endif %}
+  </p>
+  {% if can_generate %}
+  <form method="post" action="/lis/sync"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary">Sync now</button></form>
+  {% endif %}
+</div>
+{% if flash %}<p class="{{ 'notice-alert' if flash.kind == 'alert' else 'notice' }} mt-4" role="status">{{ flash.text }}</p>{% endif %}
+
+{% if data.privileged %}
+<p class="notice mt-6" role="note"><strong>Admin account in use.</strong> The LIS is read with a user that is not read-only (ORG_ALLOW_PRIVILEGED_READ=true). This app only reads, but for full protection use a user with only the <code>read</code> role.</p>
+{% endif %}
+{% if data.error %}
+<p class="notice-alert mt-6" role="alert">{{ data.error }}</p>
+{% else %}
+{% if data.query %}<p class="mt-4 text-sm text-slate-600" role="status">Registration ID starting with <strong>{{ data.query }}</strong>{% if not data.rows %}: no results{% endif %}</p>{% endif %}
+<div class="card mt-6 overflow-x-auto !p-0">
+  <table class="tbl">
+    <thead><tr><th>Registration ID</th><th>Order · Lab no</th><th>Service</th><th>Status</th><th>Entered by</th><th>Entered on</th><th>Smart Report</th></tr></thead>
+    <tbody>
+    {% for r in data.rows %}
+      <tr>
+        <td class="whitespace-nowrap font-medium"><a class="text-royal hover:underline" href="/lis?q={{ r.registration_no | urlencode }}">{{ r.registration_no or "—" }}</a></td>
+        <td class="whitespace-nowrap"><span class="block">{{ r.lab_no or "—" }}</span><span class="block text-xs text-slate-500">{{ r.order_id }}</span></td>
+        <td class="min-w-40 max-w-56">{{ r.service_name or "—" }}</td>
+        <td><span class="pill-UNKNOWN">{{ r.status_code or "—" }}</span></td>
+        <td class="whitespace-nowrap"><span class="block">{{ r.entered_by_name or "—" }}</span><span class="block text-xs text-slate-500">ID {{ r.entered_by or "—" }}</span></td>
+        <td class="whitespace-nowrap">{{ r.entered_on | date if r.entered_on else "—" }}</td>
+        <td class="whitespace-nowrap">
+          {% set st = states.get(r.order_id) %}
+          {% if st and st.ready %}
+            <a class="btn-secondary" href="/report/{{ st.report_id }}">Open Smart Report</a>
+            {% if st.upstream_changed %}<span class="mt-1 block text-xs text-slate-500">LIS changed after review</span>{% endif %}
+          {% elif can_generate and r.order_id %}
+            <form method="post" action="/lis/orders/{{ r.order_id | urlencode }}/generate">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="q" value="{{ data.query }}"><input type="hidden" name="page" value="{{ data.page }}">
+              <button class="btn-primary">Generate Smart Report</button>
+            </form>
+            <span class="mt-1 block text-xs text-slate-500">Whole order {{ r.order_id[:8] }}…</span>
+          {% elif st %}<span class="text-sm text-slate-500">Imported, not generated yet</span>
+          {% else %}<span class="text-sm text-slate-500">—</span>{% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="7" class="!pt-0">
+          {% if r.params %}
+          <details>
+            <summary class="cursor-pointer text-sm font-semibold text-royal">{{ r.params | length }} test{{ "s" if r.params | length != 1 }}</summary>
+            <table class="tbl mt-2 rounded-xl bg-white/60">
+              <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Flag</th><th>Remarks</th></tr></thead>
+              <tbody>
+              {% for p in r.params %}
+                <tr><td>{{ p.name }}</td><td class="whitespace-nowrap font-medium">{{ p.value or "—" }}</td>
+                  <td class="whitespace-nowrap">{{ p.unit }}</td><td>{{ p.ref_range }}</td><td>{{ p.flag }}</td><td class="text-slate-500">{{ p.remarks }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </details>
+          {% else %}<span class="text-sm text-slate-500">No tests</span>{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="py-8 text-center text-slate-500">No LIS results{% if data.query %} for this registration ID{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if data.page > 1 or data.has_next %}
+<nav class="mt-4 flex items-center justify-between text-sm" aria-label="Pages">
+  {% if data.page > 1 %}<a class="btn-secondary" href="/lis?q={{ data.query | urlencode }}&page={{ data.page - 1 }}">← Newer</a>{% else %}<span></span>{% endif %}
+  <span class="text-slate-500">Page {{ data.page }}</span>
+  {% if data.has_next %}<a class="btn-secondary" href="/lis?q={{ data.query | urlencode }}&page={{ data.page + 1 }}">Older →</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}

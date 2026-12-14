@@ -1,23 +1,22 @@
 # Architecture
 
 A single **FastAPI** service renders the HTML pages (Jinja2) and runs all the logic. There is no separate
-frontend app. Interactivity (wizard steps, upload progress, editable table, body-map popovers, prescription
-rows) is **plain JavaScript** in `app/static/js/` — no framework and no `eval`, so the CSP can stay
-`script-src 'self'`. The same section partials render the web report and the A4 print report, and
-Playwright prints the print HTML to PDF.
+frontend app. Interactivity (wizard steps, upload progress, editable table, body-map popovers) is **plain
+JavaScript** in `app/static/js/` — no framework and no `eval`, so the CSP can stay `script-src 'self'`.
+The same section partials render the web report and the A4 print report, and Playwright prints the print
+HTML to PDF.
 
 ## Pipeline
 
 ```mermaid
 flowchart TD
-    A[Wizard step 1-2<br/>patient + problems + consent] --> B[Step 3 upload<br/>PDF / JPG / PNG ≤15 MB]
-    B --> C[(Encrypted file store<br/>local / S3)]
+    A[Wizard step 1-2<br/>patient + problems + consent] --> B[Step 3 upload<br/>PDF / JPG / PNG ≤15 MB, read in memory]
     B --> D{PDF has text layer?}
     D -- yes --> E[pdfplumber text]
     D -- no / image --> F[pypdfium2 render → Pillow preprocess → Tesseract OCR]
     E --> G[Regex row parser]
     F --> G
-    G -- unparsed lines --> H[De-identify → Groq structuring<br/>JSON rows only]
+    G -- unparsed lines --> H[De-identify → Claude structuring<br/>JSON rows only]
     H --> I
     G --> I[Normalise to analyte catalog<br/>synonyms · units · ranges]
     I --> J[Step 4 review table<br/>user edits + confirms]
@@ -25,44 +24,51 @@ flowchart TD
     K --> L[De-identified consultation input]
     L --> M{Cached Consultation<br/>for input hash?}
     M -- yes --> O
-    M -- no --> N[Groq JSON mode → Pydantic validate<br/>→ retry once → fallback]
-    N --> N2[Medicine guard] --> O[(DB)]
+    M -- no --> N[Claude → Pydantic validate<br/>→ retry once → fallback]
+    N --> N2[Medicine guard] --> O[(smart_lab_report)]
     K --> O
-    O --> P[Fixed 18-section Jinja2 template]
+    O --> P[Fixed 17-section Jinja2 template]
     P --> Q[/report/id — web view/]
     P --> R[/report/id/print — A4/]
-    R --> S[Playwright Chromium → PDF]
-    O --> T[Doctor dashboard → prescription → Approve & Sign → AuditLog]
+    R --> S[Playwright Chromium → PDF<br/>first download sets Downloaded: Yes]
+    O --> T[Doctor review → Approve → Consultation: Yes]
     T --> P
 ```
+
+The uploaded file is **never stored**: the server reads it in memory, keeps only the values (unconfirmed
+`lab_results` rows) and discards the bytes.
+
+## Storage
+
+Everything the app keeps lives in the **`smart_lab_report` database**, one collection per kind: `users`,
+`patients`, `reports`, `lab_results`, `consultations`, `ai_usage`, `report_trace`. Documents keep their plain ids.
+`app/connections/app_db.py` gives each kind a collection object.
+See `docs/specs/data-model.md`.
 
 ## Request routes
 
 | Route | Method | Role | Purpose |
 |---|---|---|---|
-| `/` | GET | any signed-in | Wizard |
+| `/` | GET | any signed-in | Wizard / one-step report |
 | `/login`, `/logout` | GET/POST | public | Session auth |
 | `/api/reports` | POST | patient/staff | Create draft (steps 1–2, consent) |
 | `/api/catalog`, `/api/problems` | GET | signed in | Analyte list for step 4, problem chips |
 | `/api/reports/{id}` | GET/PUT | owner/staff | Resume / update wizard details |
-| `/api/reports/{id}/files` | POST | owner/staff | Upload (rate-limited) |
-| `/api/reports/{id}/files/{fid}` | DELETE | owner/staff | Remove an uploaded file |
-| `/api/reports/{id}/extract` | POST | owner/staff | Run extraction → status `EXTRACTED` |
+| `/api/reports/{id}/upload` | POST | owner/staff | Read one uploaded file in memory, save its values (rate-limited) → status `EXTRACTED` |
 | `/api/reports/{id}/results` | PUT | owner/staff | Save confirmed step-4 rows |
 | `/api/reports/{id}/generate` | POST | owner/staff | Rules + consultation → `AWAITING_DOCTOR_REVIEW` (rate-limited) |
-| `/api/reports/{id}/regenerate-advice` | POST | staff/doctor | Explicit new Groq call |
+| `/api/reports/{id}/regenerate-advice` | POST | staff/doctor | Explicit new AI call |
 | `/report/{id}` | GET | owner/staff/doctor | Web smart report |
 | `/report/{id}/print` | GET | owner/staff/doctor | Preview of the exact body HTML the PDF prints |
 | `/report/{id}/download` | GET | owner/staff/doctor | Issues a signed 5-minute link → `/files/report/{token}` |
-| `/files/report/{token}` | GET | same user as the token | Renders and streams the PDF (rate-limited) |
+| `/files/report/{token}` | GET | same user as the token | Renders and streams the PDF, sets `downloaded_at` (rate-limited) |
 | `/doctor` | GET | doctor | Review queue |
 | `/doctor/reports/{id}` | GET | doctor | Review page |
-| `/doctor/reports/{id}/prescription` | POST | doctor | Save prescription (audit-logged) |
 | `/doctor/reports/{id}/advice` | POST | doctor | Edit diet/lifestyle text (new consultation version) |
-| `/doctor/reports/{id}/approve` | POST | doctor | Approve & Sign → `DOCTOR_APPROVED` |
+| `/doctor/reports/{id}/approve` | POST | doctor | Approve → `DOCTOR_APPROVED` (cover: Consultation: Yes) |
 | `/doctor/reports/{id}/reopen` | POST | doctor | Back to `AWAITING_DOCTOR_REVIEW` |
-| `/doctor/profile` | GET/POST | doctor | Name, registration no., signature image |
-| `/api/reports/{id}/delete` | POST | owner/staff/admin | Delete report + files |
+| `/doctor/profile` | GET/POST | doctor | Name, registration no. |
+| `/api/reports/{id}/delete` | POST | owner/staff/admin | Delete report and its values |
 
 ## Key design decisions
 
@@ -73,9 +79,10 @@ flowchart TD
 | Plain JS, no framework | Small, no build step, compatible with a strict CSP (no `eval`). |
 | PDF = cover + body + back cover, merged with pypdf | Full-bleed covers without header/footer; a separate overlay PDF stamps the header and "Page X of Y" on body pages; hidden `[[Snn]]` markers give the table-of-contents page numbers (two-pass render). |
 | Tailwind v4 standalone CLI (`pytailwindcss`) | Tailwind without a Node toolchain. |
-| Pydantic for the AI contract | Plays the role Zod plays in the original brief: strict schema with readable errors fed back on retry. |
+| Pydantic for the AI contract | Strict schema with readable errors fed back on retry. |
 | Rules output snapshotted on `Report.rules_snapshot` | Re-rendering can never drift even if the catalog changes later. Regenerate explicitly. |
-| Consultation cached by sha256 of the de-identified input | Same input → same advice. No Groq call on re-render. |
+| Consultation cached by sha256 of the de-identified input | Same input → same advice. No AI call on re-render. |
+| Uploads are not stored | Only the values are needed; nothing of the file is kept. |
 
 ## Folder structure
 
@@ -83,25 +90,26 @@ flowchart TD
 app/
   main.py                  app factory, middleware (sessions, rate limit), router includes
   config.py                pydantic-settings (secrets as SecretStr)
-  db.py                    engine, SessionLocal, Base
-  models/                  SQLAlchemy models
+  db.py                    MongoDB session (unit of work) + model ↔ document mapping + indexes
+  connections/app_db.py    the database, one collection per kind
+  models/                  data models (one kind each)
   schemas/                 Pydantic request/response models
-  routers/                 pages, auth, upload, extract, generate, pdf, doctor
+  routers/                 pages, auth, reports_api, doctor, admin
   services/
-    extraction/            pdf_text, ocr, parser, normalize, deidentify
+    extraction/            pdf_text, ocr, parser, normalize, deidentify, store (results only)
     rules/                 catalog, status, trends, bmi, score, followup, engine
     ai/                    client, providers (provider table), schemas, input_builder, postprocess,
-                           guard, doctor_edit, fallback, prompts/consultation.py
-    bodymap/               regions.py (fixed coordinates), render.py (SVG)
-    report/                sections.py (fixed order), context.py, svg_charts.py
+                           guard, doctor_edit, fallback, usage, prompts/consultation.py
+    bodymap/               categories, hologram, styles, anatomy, illustrated, mesh3d
+    report/                sections.py (fixed order), context.py, svg_charts.py, generate.py
     pdf/                   export.py
-    storage/               local.py, s3.py (Fernet-encrypted)
+    quick.py               one-step report
+    demo.py                demo patient (DEMO_MODE)
   data/analytes.json       analyte catalog
   i18n/                    en.json, hi.json
   templates/               base.html, wizard/, report/{web,print}.html, report/sections/NN_*.html, doctor/
   static/                  css/input.css → css/app.css (built), js/ (wizard, report, doctor, common)
 content/fallbacks/         static consultation text per analyte / section
-alembic/                   migrations
 tests/unit · tests/e2e · tests/fixtures
 docs/                      PRD, ARCHITECTURE, specs/, DESIGN_SYSTEM, SECURITY_PRIVACY
 .claude/                   skills/, commands/

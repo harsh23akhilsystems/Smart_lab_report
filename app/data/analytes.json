@@ -774,6 +774,52 @@
       "staticImpactLow": "A low value is usually not a concern on its own."
     },
     {
+      "code": "CRP",
+      "displayName": "C-Reactive Protein (CRP)",
+      "synonyms": [
+        "crp",
+        "c-reactive protein",
+        "c reactive protein",
+        "c-reactive protein (crp)",
+        "crp quantitative",
+        "serum crp",
+        "crp, serum"
+      ],
+      "group": "inflammation",
+      "bodyRegion": "blood",
+      "defaultUnit": "mg/L",
+      "unitAliases": [],
+      "unitConversions": [
+        {
+          "from": "mg/dL",
+          "factor": 10,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": null,
+          "high": 5.0
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 500,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [],
+      "staticDescription": "A protein the liver makes when there is inflammation or infection in the body.",
+      "staticImpactHigh": "A high level may be linked to an infection or inflammation; it often rises for a short time after a recent illness or injury.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
       "code": "HBA1C",
       "displayName": "HbA1c (Glycated Haemoglobin)",
       "synonyms": [
@@ -3833,6 +3879,83 @@
       "followUpTests": [],
       "staticDescription": "An early marker of protein leaking from the kidneys.",
       "staticImpactHigh": "A high value may be linked to early kidney stress, often from high sugar or blood pressure.",
+      "staticImpactLow": "A low value is usually not a concern on its own."
+    },
+    {
+      "code": "PRL",
+      "displayName": "Prolactin",
+      "synonyms": [
+        "prolactin",
+        "serum prolactin",
+        "prolactin, serum",
+        "prl",
+        "s. prolactin"
+      ],
+      "group": "other",
+      "bodyRegion": "brain_nerves",
+      "defaultUnit": "ng/mL",
+      "unitAliases": [
+        "µg/l",
+        "ug/l"
+      ],
+      "unitConversions": [
+        {
+          "from": "µIU/mL",
+          "factor": 0.04717,
+          "offset": 0.0
+        },
+        {
+          "from": "mIU/L",
+          "factor": 0.04717,
+          "offset": 0.0
+        }
+      ],
+      "referenceRanges": [
+        {
+          "gender": "male",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.04,
+          "high": 15.2
+        },
+        {
+          "gender": "female",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.79,
+          "high": 23.3
+        },
+        {
+          "gender": "any",
+          "ageMin": 0,
+          "ageMax": 200,
+          "low": 4.04,
+          "high": 23.3
+        }
+      ],
+      "borderlineLow": null,
+      "borderlineHigh": null,
+      "criticalLow": null,
+      "criticalHigh": null,
+      "plausibleMin": 0,
+      "plausibleMax": 10000,
+      "direction": "high_bad",
+      "qualitative": false,
+      "importance": null,
+      "followUpTests": [
+        {
+          "when": [
+            "HIGH",
+            "CRITICAL"
+          ],
+          "test": "Repeat prolactin test, taken in the morning after rest",
+          "timing": "as advised by your doctor",
+          "reason": "Stress, sleep and the time of day can raise prolactin for a short while.",
+          "skipIfPresent": []
+        }
+      ],
+      "staticDescription": "A hormone made by the pituitary gland at the base of the brain; it helps the body make breast milk.",
+      "staticImpactHigh": "A high level may be linked to stress, poor sleep, thyroid or pituitary problems; pregnancy and breastfeeding also raise it.",
       "staticImpactLow": "A low value is usually not a concern on its own."
     }
   ]

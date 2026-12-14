@@ -2,7 +2,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from sqlalchemy import select
 
 from app.config import get_settings
 from app.limiter import limiter
@@ -54,7 +53,7 @@ def login(
     password: Annotated[str, Form()],
     next: Annotated[str | None, Form()] = None,
 ) -> Response:
-    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    user = db.first(User, email=email.strip().lower())
     if user is None or not verify_password(password, user.password_hash):
         return templates.TemplateResponse(
             request,
@@ -92,7 +91,7 @@ def register(
         error = "Password must be at least 8 characters."
     elif "@" not in email:
         error = "Enter a valid email address."
-    elif db.scalar(select(User).where(User.email == email)):
+    elif db.exists(User, email=email):
         error = "An account with this email already exists."
     if error:
         return templates.TemplateResponse(

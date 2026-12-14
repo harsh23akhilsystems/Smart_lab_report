@@ -1,19 +1,19 @@
 """End-to-end API flow with FastAPI TestClient (no browser): roles, CSRF, wizard, report, doctor."""
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Consultation, Report, Role, User
+from app.models import Consultation, Report, Role, User
 from app.security import hash_password
+from app.services.report.generate import render_context
 from app.services.report.sections import SECTIONS
-from app.services.storage import get_storage
 
 REPORTS = Path(__file__).parents[1] / "fixtures" / "reports"
 PW = "test-password-123"
@@ -43,7 +43,7 @@ DETAILS: dict[str, Any] = {
 
 def _user(email: str, role: Role, **kw: Any) -> None:
     with SessionLocal() as db:
-        if db.scalar(select(User).where(User.email == email)) is None:
+        if db.first(User, email=email) is None:
             db.add(
                 User(
                     email=email,
@@ -72,8 +72,7 @@ def users() -> None:
     _user("p1@test.local", Role.PATIENT)
     _user("p2@test.local", Role.PATIENT)
     _user("staff@test.local", Role.STAFF)
-    sig = get_storage().put(b"\x89PNG\r\n\x1a\nfake")
-    _user("doc@test.local", Role.DOCTOR, registration_no="REG-1", signature_path=sig)
+    _user("doc@test.local", Role.DOCTOR, registration_no="REG-1")
 
 
 @pytest.fixture(scope="module")
@@ -83,7 +82,7 @@ def generated(users: None) -> dict[str, Any]:
     rid = c.post("/api/reports", json=DETAILS, headers=h).json()["id"]
     with (REPORTS / "sample-lab.pdf").open("rb") as f:
         r = c.post(
-            f"/api/reports/{rid}/files",
+            f"/api/reports/{rid}/upload",
             files={"file": ("lab.pdf", f, "application/pdf")},
             data={"is_current": "true"},
             headers=h,
@@ -91,19 +90,17 @@ def generated(users: None) -> dict[str, Any]:
     assert r.status_code == 201, r.text
     with (REPORTS / "sample-lab-previous.pdf").open("rb") as f:
         r = c.post(
-            f"/api/reports/{rid}/files",
+            f"/api/reports/{rid}/upload",
             files={"file": ("prev.pdf", f, "application/pdf")},
             data={"is_current": "false", "sample_date": "2026-05-18"},
             headers=h,
         )
     assert r.status_code == 201, r.text
-    ex = c.post(f"/api/reports/{rid}/extract", headers=h).json()
-    rows = ex["rows"]
+    rows = r.json()["rows"]  # the rows of both files so far
     assert len([r for r in rows if r["is_current"]]) >= 17
     assert len([r for r in rows if not r["is_current"]]) == 5
     editable = {
         "id",
-        "file_id",
         "analyte_code",
         "raw_name",
         "value",
@@ -137,7 +134,7 @@ def test_consent_required(users: None) -> None:
 def test_upload_rejects_non_report_files(generated: dict[str, Any]) -> None:
     c, h = generated["client"], {"X-CSRF-Token": generated["tok"]}
     r = c.post(
-        f"/api/reports/{generated['id']}/files",
+        f"/api/reports/{generated['id']}/upload",
         files={"file": ("x.pdf", b"MZ-not-a-pdf", "application/pdf")},
         headers=h,
     )
@@ -163,11 +160,7 @@ def test_flags_from_uploaded_pdf_match_fixture(generated: dict[str, Any]) -> Non
 
 def test_patient_report_hides_doctor_only_data(generated: dict[str, Any]) -> None:
     with SessionLocal() as db:
-        cons = db.scalars(
-            select(Consultation).where(
-                Consultation.report_id == generated["id"], Consultation.is_active.is_(True)
-            )
-        ).one()
+        (cons,) = db.find(Consultation, report_id=generated["id"], is_active=True)
         out = dict(cons.output)
         out["doctorOnlyConsiderations"] = [{"point": "SECRET-DOCTOR-NOTE", "linkedTo": ["TSH"]}]
         cons.output = out
@@ -176,6 +169,7 @@ def test_patient_report_hides_doctor_only_data(generated: dict[str, Any]) -> Non
     assert "SECRET-DOCTOR-NOTE" not in html
     assert "SECRET-MED-LIST" not in html
     assert "Your doctor will add medicine advice here" not in html  # prescription section removed
+    assert "Downloaded" in html and "Consultation" in html  # cover lines (Downloaded: no until a PDF is made)
     assert "gsk_" not in html
 
 
@@ -183,11 +177,11 @@ def test_same_input_same_report(generated: dict[str, Any]) -> None:
     c, h = generated["client"], {"X-CSRF-Token": generated["tok"]}
     with SessionLocal() as db:
         before = db.get(Report, generated["id"]).rules_snapshot  # type: ignore[union-attr]
-        n_cons = len(list(db.scalars(select(Consultation).where(Consultation.report_id == generated["id"]))))
+        n_cons = len(db.find(Consultation, report_id=generated["id"]))
     assert c.post(f"/api/reports/{generated['id']}/generate", headers=h).status_code == 200
     with SessionLocal() as db:
         assert db.get(Report, generated["id"]).rules_snapshot == before  # type: ignore[union-attr]
-        n_after = len(list(db.scalars(select(Consultation).where(Consultation.report_id == generated["id"]))))
+        n_after = len(db.find(Consultation, report_id=generated["id"]))
     assert n_after == n_cons  # cached advice reused, no new AI call
 
 
@@ -195,6 +189,24 @@ def test_other_patient_cannot_see_report(generated: dict[str, Any]) -> None:
     c, _ = _client("p2@test.local")
     assert c.get(f"/report/{generated['id']}", headers={"accept": "application/json"}).status_code == 404
     assert c.get(f"/api/reports/{generated['id']}").status_code == 404
+
+
+def test_body_map_style_switch(generated: dict[str, Any]) -> None:
+    c, rid = generated["client"], generated["id"]
+    page = c.get(f"/report/{rid}").text
+    assert 'id="bm-styles"' in page and page.count("data-bm-style=") == 3
+    assert f'data-report-id="{rid}"' in page
+    holo = c.get(f"/report/{rid}/body-map?style=hologram")
+    assert holo.status_code == 200 and holo.headers["cache-control"] == "private, no-store"
+    assert holo.text in page  # the switch's "hologram" is exactly the figure on the page
+    ill = c.get(f"/report/{rid}/body-map?style=illustration").text
+    assert "BodyParts3D" in ill and 'data-cat="' in ill
+    for removed in ("anatomical", "realistic", "statusmap", "regions"):
+        assert c.get(f"/report/{rid}/body-map?style={removed}").status_code == 404
+    assert c.get(f"/report/{rid}/body-map?style=nope").status_code == 404
+    other, _ = _client("p2@test.local")
+    assert other.get(f"/report/{rid}/body-map?style=hologram").status_code == 404
+    assert 'id="bm-styles"' not in c.get(f"/report/{rid}/print").text  # the PDF keeps the hologram only
 
 
 def test_patient_cannot_use_doctor_pages(generated: dict[str, Any]) -> None:
@@ -208,28 +220,15 @@ def test_patient_cannot_use_doctor_pages(generated: dict[str, Any]) -> None:
     assert r.status_code == 403
 
 
-def test_doctor_prescribes_and_approves(generated: dict[str, Any]) -> None:
+def test_doctor_approves(generated: dict[str, Any]) -> None:
     d, tok = _client("doc@test.local")
     page = d.get(f"/doctor/reports/{generated['id']}").text
     assert "AI-generated, for clinician review only" in page
     assert "SECRET-DOCTOR-NOTE" in page and "SECRET-MED-LIST" in page
-    r = d.post(
-        f"/doctor/reports/{generated['id']}/prescription",
-        data={
-            "csrf_token": tok,
-            "medicine": ["Thyroid tablet X"],
-            "dose": ["50 mcg"],
-            "frequency": ["OD (once daily)"],
-            "duration": ["3 months"],
-            "timing_with_food": ["Empty stomach"],
-            "instructions": ["Same time daily"],
-            "drug_food_caution": "Take 30–60 min before breakfast",
-        },
-        follow_redirects=False,
-    )
-    assert r.status_code == 303
-    # Not visible to the patient before approval
-    assert "Thyroid tablet X" not in generated["client"].get(f"/report/{generated['id']}").text
+    assert "Prescription" not in page  # prescriptions are removed
+    # Not visible to the patient before approval: "Consultation: no"
+    before = generated["client"].get(f"/report/{generated['id']}").text
+    assert "Consultation" in before
     r = d.post(
         f"/doctor/reports/{generated['id']}/approve",
         data={"csrf_token": tok},
@@ -237,13 +236,17 @@ def test_doctor_prescribes_and_approves(generated: dict[str, Any]) -> None:
     )
     assert r.status_code == 303
     html = generated["client"].get(f"/report/{generated['id']}").text
-    # The prescription section is no longer part of the patient report: medicines never show there.
-    assert "Thyroid tablet X" not in html and "REG-1" not in html
+    assert "REG-1" not in html  # the registration number is not printed on the patient report
     with SessionLocal() as db:
-        actions = [
-            a.action for a in db.scalars(select(AuditLog).where(AuditLog.entity_id.in_([generated["id"]])))
-        ]
-        assert "report.approve" in actions and "prescription.create" in actions
+        rep = db.get(Report, generated["id"])
+        assert rep is not None and rep.approved_at is not None
+        assert rep.status.value == "DOCTOR_APPROVED"
+        # Cover lines: "Consultation" follows approval, "Downloaded" follows the first PDF download.
+        assert render_context(db, rep, lang="en", mode="web")["v"].consulted is True
+        assert render_context(db, rep, lang="en", mode="web")["v"].downloaded is False
+        rep.downloaded_at = datetime.now(UTC)  # what the first PDF download records
+        db.commit()
+        assert render_context(db, rep, lang="en", mode="print")["v"].downloaded is True
 
 
 def test_pdf_download_requires_signed_link(generated: dict[str, Any]) -> None:
@@ -259,21 +262,17 @@ def test_security_headers(users: None) -> None:
     assert r.headers["x-frame-options"] == "DENY"
 
 
-def test_delete_report_removes_files(users: None) -> None:
+def test_delete_report_removes_results(users: None) -> None:
     c, tok = _client("p1@test.local")
     h = {"X-CSRF-Token": tok}
     rid = c.post("/api/reports", json=DETAILS, headers=h).json()["id"]
     with (REPORTS / "sample-lab.pdf").open("rb") as f:
-        c.post(
-            f"/api/reports/{rid}/files",
-            files={"file": ("lab.pdf", f, "application/pdf")},
-            headers=h,
+        up = c.post(
+            f"/api/reports/{rid}/upload", files={"file": ("lab.pdf", f, "application/pdf")}, headers=h
         )
-    with SessionLocal() as db:
-        key = db.get(Report, rid).files[0].storage_key  # type: ignore[union-attr]
+    assert up.status_code == 201 and up.json()["rows"]
     r = c.post(f"/api/reports/{rid}/delete", data={"csrf_token": tok}, follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as db:
         assert db.get(Report, rid) is None
-    with pytest.raises(FileNotFoundError):
-        get_storage().get(key)
+        assert db.find(Consultation, report_id=rid) == []

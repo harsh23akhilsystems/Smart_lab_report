@@ -109,7 +109,6 @@ class WizardDetails(_In):
 
 class ResultRowIn(_In):
     id: str | None = None
-    file_id: str | None = None
     analyte_code: str | None = Field(default=None, max_length=32)
     raw_name: str = Field(min_length=1, max_length=160)
     # No NaN / Infinity: they break status, charts and the JSON snapshot.
@@ -120,7 +119,7 @@ class ResultRowIn(_In):
     ref_high: float | None = Field(default=None, allow_inf_nan=False)
     sample_date: date | None = None
     is_current: bool = True
-    source: Literal["pdf_text", "ocr", "ai_structured", "manual"] = "manual"
+    source: Literal["pdf_text", "ocr", "ai_structured", "manual", "org_import"] = "manual"
 
     @field_validator("value_text", "unit", "analyte_code", mode="before")
     @classmethod

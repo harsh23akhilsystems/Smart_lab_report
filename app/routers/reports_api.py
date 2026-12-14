@@ -1,6 +1,5 @@
 """Wizard APIs: create report, upload, extract, confirm values, generate, regenerate, delete."""
 
-import hashlib
 import logging
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
@@ -8,22 +7,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from sqlalchemy import select
 
 from app.config import get_settings
 from app.limiter import limiter
-from app.models import (
-    LabResult,
-    Patient,
-    Report,
-    ReportStatus,
-    ResultSource,
-    Role,
-    UploadedFile,
-    User,
-)
+from app.models import LabResult, Patient, Report, ReportStatus, ResultSource, Role, User
 from app.schemas import PROBLEMS, ResultsIn, WizardDetails
-from app.security import CSRF, DB, CurrentUser, get_report_for, require_role
+from app.security import CSRF, DB, CurrentUser, get_report_for, require_role, visible_reports
 from app.services.ai import usage
 from app.services.ai.service import default_client
 from app.services.ai.structure import structure_lines
@@ -38,20 +27,17 @@ from app.services.report.generate import (
     new_public_ref,
 )
 from app.services.rules.catalog import load_catalog
-from app.services.storage import get_storage
 from app.services.timing import stage
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 Creator = Annotated[User, Depends(require_role(Role.PATIENT, Role.STAFF, Role.ADMIN))]
-MIME = {"pdf": "application/pdf", "jpeg": "image/jpeg", "png": "image/png"}
 
 
 def _row_json(r: LabResult) -> dict[str, Any]:
     return {
         "id": r.id,
-        "file_id": r.file_id,
         "analyte_code": r.analyte_code,
         "raw_name": r.raw_name,
         "value": r.value,
@@ -68,15 +54,8 @@ def _row_json(r: LabResult) -> dict[str, Any]:
     }
 
 
-def _file_json(f: UploadedFile) -> dict[str, Any]:
-    return {
-        "id": f.id,
-        "name": f.original_name,
-        "size": f.size_bytes,
-        "is_current": f.is_current,
-        "sample_date": f.sample_date.isoformat() if f.sample_date else None,
-        "extraction_method": f.extraction_method,
-    }
+def _rows_json(report: Report) -> list[dict[str, Any]]:
+    return [_row_json(r) for r in sorted(report.results, key=lambda r: (not r.is_current, r.row_order))]
 
 
 def _details_json(report: Report) -> dict[str, Any]:
@@ -221,9 +200,9 @@ def create_report(d: WizardDetails, user: Creator, db: DB) -> dict[str, str]:
         weight_kg=d.weight_kg,
         diet_preference=d.diet_preference,
     )
-    report = Report(public_ref=new_public_ref(db), patient=patient, status=ReportStatus.DRAFT)
-    _apply_details(report, d)
+    report = Report(public_ref=new_public_ref(db), patient_id=patient.id, status=ReportStatus.DRAFT)
     db.add_all([patient, report])
+    _apply_details(report, d)
     db.commit()
     return {"id": report.id, "public_ref": report.public_ref}
 
@@ -235,8 +214,7 @@ def get_report(report_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
         "id": report.id,
         "status": report.status.value,
         "details": _details_json(report),
-        "files": [_file_json(f) for f in report.files],
-        "rows": [_row_json(r) for r in sorted(report.results, key=lambda r: (not r.is_current, r.row_order))],
+        "rows": _rows_json(report),
     }
 
 
@@ -248,7 +226,7 @@ def update_report(report_id: str, d: WizardDetails, user: CurrentUser, db: DB) -
     return {"id": report.id}
 
 
-@router.post("/reports/{report_id}/files", dependencies=[CSRF])
+@router.post("/reports/{report_id}/upload", dependencies=[CSRF])
 @limiter.limit(lambda: get_settings().rate_limit_upload)
 async def upload_file(
     request: Request,
@@ -259,97 +237,56 @@ async def upload_file(
     is_current: Annotated[bool, Form()] = True,
     sample_date: Annotated[date | None, Form()] = None,
 ) -> JSONResponse:
+    """Reads one uploaded file in memory and keeps only the values it contains (unconfirmed rows).
+    The file itself is never stored."""
     report = get_report_for(db, report_id, user, edit=True)
     if report.patient.consent_at is None:
         raise HTTPException(400, "Consent is required before uploading.")
+    name = (file.filename or "report")[:200]
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, f"Files must be {get_settings().max_upload_mb} MB or smaller.")
-    kind = sniff_kind(data)
-    if kind is None:
+    if sniff_kind(data) is None:
         raise HTTPException(415, "Please upload a PDF, JPG or PNG file.")
-    digest = hashlib.sha256(data).hexdigest()
-    dup = next((f for f in report.files if f.sha256 == digest), None)
-    if dup is not None:
-        return JSONResponse(_file_json(dup))
-    key = await run_in_threadpool(get_storage().put, data)
-    uf = UploadedFile(
-        report_id=report.id,
-        original_name=(file.filename or f"report.{kind}")[:200],
-        mime_type=MIME[kind],
-        size_bytes=len(data),
-        storage_key=key,
-        sha256=digest,
-        sample_date=sample_date,
-        is_current=is_current,
-    )
-    db.add(uf)
-    db.commit()
-    return JSONResponse(_file_json(uf), status_code=201)
-
-
-@router.delete("/reports/{report_id}/files/{file_id}", dependencies=[CSRF])
-def delete_file(report_id: str, file_id: str, user: CurrentUser, db: DB) -> dict[str, bool]:
-    report = get_report_for(db, report_id, user, edit=True)
-    f = next((f for f in report.files if f.id == file_id), None)
-    if f is None:
-        raise HTTPException(404, "File not found.")
-    for r in list(report.results):
-        if r.file_id == f.id:
-            db.delete(r)
-    get_storage().delete(f.storage_key)
-    db.delete(f)
-    db.commit()
-    return {"ok": True}
-
-
-@router.post("/reports/{report_id}/extract", dependencies=[CSRF])
-async def extract_values(report_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
-    report = get_report_for(db, report_id, user, edit=True)
-    if not report.files:
-        raise HTTPException(400, "Please upload at least one report first.")
-    messages: list[str] = []
+    try:
+        res = await run_in_threadpool(extract, data)
+    except ExtractionError as e:
+        raise HTTPException(400, f"{name}: {e}") from e
+    ai_rows: list[tuple[Any, str]] = []
     client = default_client("extract")
+    if client is not None and res.unparsed_lines:
+        with usage.track(report.id) as ai_calls:  # the worker thread shares this context
+            try:
+                ai_rows = await run_in_threadpool(
+                    structure_lines, client, res.unparsed_lines, report.patient.name
+                )
+            except Exception as e:  # AI is optional here
+                log.warning("ai.structure_failed", extra={"error": type(e).__name__})
+        usage.save(db, report.id, ai_calls)
     order = max((r.row_order for r in report.results), default=0)
-    for f in report.files:
-        if f.extraction_method is not None:
-            continue  # already extracted; user edits are preserved
-        try:
-            data = await run_in_threadpool(get_storage().get, f.storage_key)
-            res = await run_in_threadpool(extract, data)
-        except ExtractionError as e:
-            messages.append(f"{f.original_name}: {e}")
-            continue
-        ai_rows = []
-        if client is not None and res.unparsed_lines:
-            with usage.track() as ai_calls:  # the worker thread shares this context
-                try:
-                    ai_rows = await run_in_threadpool(
-                        structure_lines, client, res.unparsed_lines, report.patient.name
-                    )
-                except Exception as e:  # AI is optional here
-                    log.warning("ai.structure_failed", extra={"error": type(e).__name__})
-            usage.save(db, report.id, ai_calls)
-        order, found = save_extracted(db, report, f, res, ai_rows, order)
-        if not found:
-            messages.append(f"{f.original_name}: no test values found — you can add them manually.")
+    order, found = save_extracted(
+        db, report, res, ai_rows, order, is_current=is_current, sample_date=sample_date
+    )
     if report.status == ReportStatus.DRAFT:
         report.status = ReportStatus.EXTRACTED
     db.commit()
     db.refresh(report)
-    return {
-        "rows": [_row_json(r) for r in sorted(report.results, key=lambda r: (not r.is_current, r.row_order))],
-        "files": [_file_json(f) for f in report.files],
-        "messages": messages,
-    }
+    return JSONResponse(
+        {
+            "name": name,
+            "found": found,
+            "messages": [] if found else [f"{name}: no test values found — you can add them manually."],
+            "rows": _rows_json(report),
+        },
+        status_code=201,
+    )
 
 
 @router.put("/reports/{report_id}/results", dependencies=[CSRF])
 def save_results(report_id: str, body: ResultsIn, user: CurrentUser, db: DB) -> dict[str, Any]:
     report = get_report_for(db, report_id, user, edit=True)
     codes = load_catalog().by_code()
-    file_ids = {f.id for f in report.files}
     for r in list(report.results):
         db.delete(r)
     db.flush()
@@ -358,7 +295,6 @@ def save_results(report_id: str, body: ResultsIn, user: CurrentUser, db: DB) -> 
         db.add(
             LabResult(
                 report_id=report.id,
-                file_id=row.file_id if row.file_id in file_ids else None,
                 analyte_code=code,
                 raw_name=row.raw_name,
                 value=row.value,
@@ -384,7 +320,7 @@ def generate(request: Request, report_id: str, user: CurrentUser, db: DB) -> dic
     try:
         with collect("generate") as trace:
             trace.set_report(report)
-            generate_report(db, report, user)
+            generate_report(db, report)
     except GenerationError as e:
         raise HTTPException(400, str(e)) from e
     db.commit()
@@ -403,7 +339,7 @@ def regenerate_advice(
     try:
         with collect("regenerate_advice") as trace:
             trace.set_report(report)
-            generate_report(db, report, user, force_ai=True)
+            generate_report(db, report, force_ai=True)
     except GenerationError as e:
         raise HTTPException(400, str(e)) from e
     db.commit()
@@ -424,16 +360,13 @@ def delete(report_id: str, user: CurrentUser, db: DB) -> Response:
     )
     if not allowed:
         raise HTTPException(404, "Report not found.")
-    delete_report(db, report, user)
+    delete_report(db, report)
     db.commit()
     return RedirectResponse("/reports?deleted=1", status_code=303)
 
 
 @router.get("/reports")
 def list_reports(user: CurrentUser, db: DB) -> list[dict[str, Any]]:
-    q = select(Report).order_by(Report.created_at.desc()).limit(200)
-    if user.role == Role.PATIENT:
-        q = q.join(Patient).where(Patient.owner_user_id == user.id)
     return [
         {
             "id": r.id,
@@ -441,5 +374,5 @@ def list_reports(user: CurrentUser, db: DB) -> list[dict[str, Any]]:
             "status": r.status.value,
             "created_at": r.created_at.isoformat(),
         }
-        for r in db.scalars(q)
+        for r in visible_reports(db, user)
     ]

@@ -73,10 +73,10 @@ Line regex, tolerant of spacing and of `H`/`L`/`*` flags:
   `conflicting_values` warning (stored on the result).
 - Quick upload refuses a file with two different patient names. Control and bidi characters are removed.
 
-### Optional Groq structuring
+### Optional AI structuring
 
 Used only for lines the regex could not parse that still contain a number:
-1. Pass the text through `deidentify.py` (below). **No raw text reaches Groq without it.**
+1. Pass the text through `deidentify.py` (below). **No raw text reaches the AI without it.**
 2. Ask for JSON `{"rows":[{"name","value","unit","range"}]}` only. Temperature 0. Validated by Pydantic.
 3. Each row must match a catalog analyte (step 5). Unmatched AI rows are dropped, never shown as results.
 4. Rows get `source=ai_structured` and a badge in step 4.

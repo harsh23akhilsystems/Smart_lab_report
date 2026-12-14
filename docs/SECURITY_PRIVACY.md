@@ -7,9 +7,8 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
 
 | Data | Where | Protection |
 |---|---|---|
-| Uploaded report files | `uploads/` (dev) / S3 (prod) | Fernet (AES-128-CBC + HMAC) encryption at rest, random object keys, no public ACL |
-| Doctor signature images | same store | encrypted |
-| Patient details, results, advice | DB | Postgres with disk encryption in prod, TLS connection; SQLite is dev only |
+| Uploaded report files | Not stored. Read in memory, then discarded | Nothing is kept on disk or in MongoDB |
+| Patient details, results, advice | MongoDB | Encrypted storage engine / disk encryption, TLS and authentication (`MONGODB_URL` with user + `tls=true`) in prod |
 | Generated PDFs | not stored by default | Rendered on demand and streamed; optional short-lived cache |
 | Secrets | `.env.local` / secret manager | Never committed, never logged, `SecretStr` in code |
 
@@ -18,12 +17,12 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
 1. **Transport:** HTTPS only in production (HSTS). Secure, `httponly`, `samesite=lax` cookies.
 2. **Access control:** `require_role()` on every route plus an object-level ownership check. Report IDs are unguessable UUIDs, but they are never treated as authorisation.
 3. **Downloads:** `/report/{id}/download` (after an access check) issues a signed 5-minute link `/files/report/{token}`
-   (`itsdangerous`), which also must be opened by the same signed-in user. There is no static path to `uploads/`;
-   uploaded files are never served back to the browser.
+   (`itsdangerous`), which also must be opened by the same signed-in user. There is no static path to report files;
+   uploaded files are never kept, so none can be served back.
 4. **PDF rendering:** the print HTML is rendered in-process and passed to Playwright with `set_content` (CSS
    inlined), so the renderer never calls back into the app and needs no extra credentials.
 5. **Consent:** wizard step 1 requires an explicit checkbox before upload. `Patient.consent_at` is stored, and uploads are refused without it.
-6. **Minimisation for AI:** only de-identified clinical data goes to Groq (see `specs/ai-consultation.md` §2). Raw text sent for structuring goes through `deidentify.py` first. The AI provider (OpenAI by default) is a third-party processor, which the consent text discloses.
+6. **Minimisation for AI:** only de-identified clinical data goes to the AI provider (Anthropic) (see `specs/ai-consultation.md` §2). Raw text sent for structuring goes through `deidentify.py` first. The AI provider (Anthropic) is a third-party processor, which the consent text discloses.
 7. **Rate limiting:** `slowapi` per client IP: upload 10/min, generate and regenerate 5/min, login/register 5/min, PDF export 6/min.
 8. **Upload hardening:** magic-byte checks, a 15 MB limit, rejection of encrypted or malformed PDFs, image decompression-bomb guard (`Image.MAX_IMAGE_PIXELS`), and processing in a worker with timeouts.
 9. **Templates:** Jinja autoescape everywhere. AI and doctor text is never `|safe`. CSP header:
@@ -32,22 +31,30 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
    Page data for scripts is passed via `<script type="application/json">` with Jinja `tojson`.
 10. **CSRF:** token on all state-changing form posts.
 11. **Logging:** structured logs with request ID, user ID, route, status and latency. **Never** log report contents, extracted text, AI prompts or outputs, file names, patient names or secrets. Error tracebacks are scrubbed of local variables.
-12. **Audit:** append-only `AuditLog` for prescription, approval, advice-edit, value-change and deletion events.
-13. **Dependencies:** pinned in `uv.lock`, with `uv pip audit`/`pip-audit` in CI.
+12. **API inspector (development only):** with `AI_INSPECTOR` (default: follows `AUTH_DISABLED`), the report page
+    has a right-side drawer showing each AI call's real HTTP exchange, live while it runs: method, endpoint, request
+    headers, the request body (the de-identified input only), status code, response time, `request-id`, and the raw
+    response or error (validation errors included). Credential headers (`authorization`, `x-api-key`, cookies,
+    tokens) are masked before they are stored; no part of the key is kept. It adds no API call (the same request is
+    read through the SDK's raw response). Kept in process memory only (last 30 reports, 2 hours), never logged or
+    stored. With real sign-in only staff, doctors and admins see it (a response can hold doctor-only notes).
+    Production refuses to start with it on.
+13. **Audit:** no audit log is kept (removed at the owner's request, 2026-12-08). Approval and advice changes are visible in the report's own fields.
+14. **Dependencies:** pinned in `uv.lock`, with `uv pip audit`/`pip-audit` in CI.
 
 ## Retention & deletion
 
-- Patients (and admins) can delete a report. This removes the files from storage, the DB rows and any cached PDFs immediately.
-- Default retention: files 1 year after last access (configurable), then purged by a scheduled job. Audit logs are kept 7 years without PHI.
-- AI provider (OpenAI / Groq): requests contain no direct identifiers. Check the provider's data-retention terms before production use.
+- Patients (and admins) can delete a report. This removes its values, advice and the report row immediately, and any cached PDFs.
+- Uploaded files are never kept, so there is no file retention period.
+- AI provider (Anthropic): requests contain no direct identifiers. Check the provider's data-retention terms before production use.
 
 ## Secrets checklist
 
 - [ ] `.env.local` is in `.gitignore` (done)
-- [ ] `SECRET_KEY` and `FILE_ENCRYPTION_KEY` are required when `APP_ENV=production` (the app refuses to start without them)
-- [ ] `GROQ_API_KEY` never appears in templates, responses or logs (a test greps rendered pages for `gsk_`)
+- [ ] `SECRET_KEY` is required when `APP_ENV=production` (the app refuses to start without it)
+- [ ] `ANTHROPIC_API_KEY` never appears in templates, responses or logs (a test greps rendered pages for `sk-ant-`)
 - [ ] Rotate keys on staff departure. A Fernet `MultiFernet` supports key rotation.
 
 ## Incident response
 
-Suspected exposure: revoke sessions (rotate `SECRET_KEY`), rotate the Groq key, review the audit logs, and notify the affected patients per DPDP requirements.
+Suspected exposure: revoke sessions (rotate `SECRET_KEY`), rotate the Anthropic key, review the database records, and notify the affected patients per DPDP requirements.

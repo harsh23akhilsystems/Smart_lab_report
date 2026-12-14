@@ -17,7 +17,8 @@
     censored_value: "Below/above limit",
   };
 
-  const state = { reportId: null, step: 1, queue: [], files: [], rows: [], catalog: [] };
+  // queue: files picked but not read yet. uploaded: files already read in this visit (names only; the file itself is never kept).
+const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], catalog: [] };
 
   function h(tag, attrs = {}, ...children) {
     const el = document.createElement(tag);
@@ -155,21 +156,20 @@
     for (const file of list) {
       if (!OK_TYPES.includes(file.type)) { showError(`${file.name}: please choose a PDF, JPG or PNG file.`); continue; }
       if (file.size > MAX_MB * 1048576) { showError(`${file.name}: files must be ${MAX_MB} MB or smaller.`); continue; }
-      state.queue.push({ file, is_current: state.queue.length === 0 && state.files.length === 0, sample_date: "", progress: 0, error: null });
+      state.queue.push({ file, is_current: state.queue.length === 0 && state.uploaded.length === 0, sample_date: "", progress: 0, error: null });
     }
-    if (state.queue.length && !state.queue.some((q) => q.is_current) && !state.files.some((f) => f.is_current)) state.queue[0].is_current = true;
+    if (state.queue.length && !state.queue.some((q) => q.is_current) && !state.uploaded.some((f) => f.is_current)) state.queue[0].is_current = true;
     renderFiles();
   }
 
   function renderFiles() {
     const ul = $("#file-list");
     ul.replaceChildren();
-    for (const f of state.files) {
+    for (const f of state.uploaded) {
       ul.append(h("li", { class: "flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200" },
-        h("span", { class: "pill-NORMAL", text: "✓ Uploaded" }),
+        h("span", { class: "pill-NORMAL", text: "✓ Read" }),
         h("span", { class: "flex-1 font-medium text-navy", text: f.name }),
-        h("span", { class: "text-xs text-slate-500", text: `${fmtSize(f.size)} · ${f.is_current ? "Current report" : "Previous report"}${f.sample_date ? " · " + f.sample_date : ""}${f.extraction_method ? " · read" : ""}` }),
-        h("button", { type: "button", class: "text-sm text-red-700 hover:underline", text: "Remove", onclick: () => removeUploaded(f.id) })));
+        h("span", { class: "text-xs text-slate-500", text: `${f.is_current ? "Current report" : "Previous report"}${f.sample_date ? " · " + f.sample_date : ""} · ${f.found} value(s) found` })));
     }
     state.queue.forEach((q, i) => {
       const li = h("li", { class: "rounded-xl bg-white p-3 ring-1 ring-slate-200" });
@@ -187,9 +187,10 @@
       if (q.error) li.append(h("p", { class: "mt-1 text-sm text-red-700", text: q.error }));
       ul.append(li);
     });
-    if (!state.files.length && !state.queue.length) ul.append(h("li", { class: "text-sm text-slate-500", text: "No files chosen yet." }));
+    if (!state.uploaded.length && !state.queue.length) ul.append(h("li", { class: "text-sm text-slate-500", text: "No files chosen yet." }));
   }
 
+  // Sends one file; the server reads it in memory and answers with the values it found (the file is not kept).
   function uploadOne(q) {
     return new Promise((resolve, reject) => {
       const fd = new FormData();
@@ -197,7 +198,7 @@
       fd.append("is_current", q.is_current ? "true" : "false");
       if (q.sample_date) fd.append("sample_date", q.sample_date);
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `/api/reports/${state.reportId}/files`);
+      xhr.open("POST", `/api/reports/${state.reportId}/upload`);
       xhr.setRequestHeader("X-CSRF-Token", csrf);
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) { q.progress = Math.round((e.loaded / e.total) * 100); renderFiles(); } };
       xhr.onload = () => {
@@ -211,40 +212,30 @@
     });
   }
 
-  async function removeUploaded(id) {
-    try {
-      await api("DELETE", `/api/reports/${state.reportId}/files/${id}`);
-      state.files = state.files.filter((f) => f.id !== id);
-      state.rows = state.rows.filter((r) => r.file_id !== id);
-      renderFiles();
-    } catch (e) { showError(e); }
-  }
-
   async function uploadAndExtract() {
-    if (!state.queue.length && !state.files.length) { showError("Please choose at least one lab report."); return false; }
-    if (![...state.queue, ...state.files].some((f) => f.is_current)) { showError("Mark one file as the current report."); return false; }
+    if (!state.queue.length) {
+      if (state.rows.length) return true;
+      showError("Please choose at least one lab report."); return false;
+    }
+    if (![...state.queue, ...state.uploaded].some((f) => f.is_current)) { showError("Mark one file as the current report."); return false; }
     const missingDate = state.queue.find((q) => !q.is_current && !q.sample_date);
     if (missingDate) { showError(`${missingDate.file.name}: add the sample date for previous reports so trends are in the right order.`); return false; }
-    for (const q of [...state.queue]) {
-      busy(true, `Uploading ${q.file.name}…`);
-      try {
-        const f = await uploadOne(q);
-        state.files.push(f);
-        state.queue.splice(state.queue.indexOf(q), 1);
-      } catch (e) { q.error = e.detail; renderFiles(); busy(false); showError(e); return false; }
-      renderFiles();
-    }
-    busy(true, "Reading values from your report… (scanned pages can take up to a minute)");
+    const box = $("#extract-messages");
     try {
-      const res = await api("POST", `/api/reports/${state.reportId}/extract`);
-      state.rows = res.rows;
-      state.files = res.files;
-      const box = $("#extract-messages");
-      box.replaceChildren(...(res.messages || []).map((m) => h("p", { class: "notice", text: m })));
-      renderFiles();
+      for (const q of [...state.queue]) {
+        busy(true, `Reading ${q.file.name}… (scanned pages can take up to a minute)`);
+        try {
+          const res = await uploadOne(q);
+          state.rows = res.rows;
+          state.uploaded.push({ name: res.name, found: res.found, is_current: q.is_current, sample_date: q.sample_date || null });
+          state.queue.splice(state.queue.indexOf(q), 1);
+          box.append(...(res.messages || []).map((m) => h("p", { class: "notice", text: m })));
+        } catch (e) { q.error = e.detail; renderFiles(); showError(e); return false; }
+        renderFiles();
+      }
       renderRows();
       return true;
-    } catch (e) { showError(e); return false; } finally { busy(false); }
+    } finally { busy(false); }
   }
 
   // ───────── Step 4: review table ─────────
@@ -304,7 +295,7 @@
     busy(true, "Saving your values…");
     try {
       const rows = state.rows.filter((r) => r.value !== null || r.value_text).map((r) => ({
-        id: r.id || null, file_id: r.file_id || null, analyte_code: r.analyte_code || null, raw_name: r.raw_name || "Unnamed test",
+        id: r.id || null, analyte_code: r.analyte_code || null, raw_name: r.raw_name || "Unnamed test",
         value: r.value, value_text: r.value === null ? r.value_text : null, unit: r.unit || null, ref_low: r.ref_low, ref_high: r.ref_high,
         sample_date: r.sample_date || null, is_current: !!r.is_current, source: r.source || "manual",
       }));
@@ -350,7 +341,7 @@
     dz.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
     $("#file-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
     $("#add-row").addEventListener("click", () => {
-      const current = state.files.find((f) => f.is_current);
+      const current = state.uploaded.find((f) => f.is_current);
       state.rows.push({ raw_name: "", analyte_code: null, value: null, value_text: null, unit: null, ref_low: null, ref_high: null,
         sample_date: current ? current.sample_date : null, is_current: true, source: "manual", warnings: [] });
       renderRows();
@@ -361,10 +352,10 @@
     if (resume) {
       try {
         const r = await api("GET", `/api/reports/${resume}`);
-        state.reportId = r.id; state.files = r.files; state.rows = r.rows;
+        state.reportId = r.id; state.uploaded = []; state.rows = r.rows;
         fillDetails(r.details);
         renderFiles(); renderRows();
-        showStep(r.rows.length ? 4 : r.files.length ? 3 : 1);
+        showStep(r.rows.length ? 4 : 3);
         return;
       } catch (e) { showError(e); }
     }

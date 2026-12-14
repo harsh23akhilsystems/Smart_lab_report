@@ -3,17 +3,14 @@
 Later the patient details will come from the clinic database instead of DEMO_PATIENT.
 """
 
-import hashlib
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy.orm import Session
-
-from app.models import LabResult, Patient, Report, ResultSource, UploadedFile, User
+from app.db import Session
+from app.models import LabResult, Patient, Report, ResultSource, User
 from app.services.extraction.pipeline import extract
 from app.services.report.generate import generate_report, new_public_ref
-from app.services.storage import get_storage
 
 DEMO_DIR = Path(__file__).resolve().parents[1] / "data" / "demo"
 
@@ -67,7 +64,7 @@ def create_sample_report(db: Session, user: User) -> Report:
     )
     report = Report(
         public_ref=new_public_ref(db),
-        patient=patient,
+        patient_id=patient.id,
         problems=d["problems"],
         activity_level=d["activity"],
         language=d["language"],
@@ -80,19 +77,7 @@ def create_sample_report(db: Session, user: User) -> Report:
     for name, is_current, sample_date in DEMO_FILES:
         data = (DEMO_DIR / name).read_bytes()
         res = extract(data)
-        f = UploadedFile(
-            report_id=report.id,
-            original_name=f"sample-{name}",
-            mime_type="application/pdf",
-            size_bytes=len(data),
-            storage_key=get_storage().put(data),
-            sha256=hashlib.sha256(data).hexdigest(),
-            sample_date=sample_date or res.sample_date,
-            is_current=is_current,
-            extraction_method=res.method,
-        )
-        db.add(f)
-        db.flush()
+        sample = sample_date or res.sample_date
         for er in res.rows:
             if er.code is None:
                 continue
@@ -101,7 +86,6 @@ def create_sample_report(db: Session, user: User) -> Report:
             db.add(
                 LabResult(
                     report_id=report.id,
-                    file_id=f.id,
                     analyte_code=er.code,
                     raw_name=r.raw_name,
                     value=r.value,
@@ -110,7 +94,7 @@ def create_sample_report(db: Session, user: User) -> Report:
                     ref_low=r.ref_low,
                     ref_high=r.ref_high,
                     ref_text=r.ref_text,
-                    sample_date=f.sample_date,
+                    sample_date=sample,
                     source=ResultSource.PDF_TEXT,
                     confirmed=True,
                     is_current=is_current,
@@ -119,5 +103,5 @@ def create_sample_report(db: Session, user: User) -> Report:
             )
     db.flush()
     db.refresh(report)
-    generate_report(db, report, user)
+    generate_report(db, report)
     return report

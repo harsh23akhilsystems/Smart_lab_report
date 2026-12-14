@@ -364,6 +364,31 @@ A(
     plaus=(0, 150),
 )
 
+A(
+    "CRP",
+    "C-Reactive Protein (CRP)",
+    "inflammation",
+    "blood",
+    "mg/L",
+    [r(None, 5.0)],  # Roche CRPL3 kit insert; standard CRP, not hs-CRP (HSCRP, heart risk)
+    "A protein the liver makes when there is inflammation or infection in the body.",
+    "A high level may be linked to an infection or inflammation; it often rises for a short time after a "
+    "recent illness or injury.",
+    NOT_CONCERN_LOW,
+    syn=[
+        "crp",
+        "c-reactive protein",
+        "c reactive protein",
+        "c-reactive protein (crp)",
+        "crp quantitative",
+        "serum crp",
+        "crp, serum",
+    ],
+    conversions=[conv("mg/dL", 10)],
+    direction="high_bad",
+    plaus=(0, 500),
+)
+
 # ─────────────────────────── Diabetes ──────────────────────────
 A(
     "HBA1C",
@@ -1508,6 +1533,33 @@ A(
     conversions=[conv("mg/mmol", 8.84)],
     direction="high_bad",
     plaus=(0, 10000),
+)
+
+# ──────────────────────────── Other ────────────────────────────
+A(
+    "PRL",
+    "Prolactin",
+    "other",
+    "brain_nerves",
+    "ng/mL",
+    mf((4.04, 15.2), (4.79, 23.3)),  # Roche Elecsys Prolactin II kit insert (women: not pregnant)
+    "A hormone made by the pituitary gland at the base of the brain; it helps the body make breast milk.",
+    "A high level may be linked to stress, poor sleep, thyroid or pituitary problems; pregnancy and "
+    "breastfeeding also raise it.",
+    NOT_CONCERN_LOW,
+    syn=["prolactin", "serum prolactin", "prolactin, serum", "prl", "s. prolactin"],
+    aliases=["µg/l", "ug/l"],
+    conversions=[conv("µIU/mL", round(1 / 21.2, 5)), conv("mIU/L", round(1 / 21.2, 5))],
+    direction="high_bad",
+    plaus=(0, 10000),
+    follow=[
+        fu(
+            ["HIGH", "CRITICAL"],
+            "Repeat prolactin test, taken in the morning after rest",
+            "as advised by your doctor",
+            "Stress, sleep and the time of day can raise prolactin for a short while.",
+        )
+    ],
 )
 
 

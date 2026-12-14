@@ -5,7 +5,7 @@ argument-hint: [--ai] (default uses fallback text; --ai calls the configured AI 
 
 Generate a Smart Report from `tests/fixtures/sample-report.json` and produce its PDF.
 
-1. Make sure the DB is migrated (`make migrate`) and CSS is built (`make css`).
+1. Make sure MongoDB is running and CSS is built (`make css`).
 2. Start the server in the background if it isn't running: `uv run uvicorn app.main:app --port 8000`, then wait for `GET /healthz`.
 3. Run `uv run python -m app.cli.test_report --fixture tests/fixtures/sample-report.json $ARGUMENTS`.
    This seeds a test patient and report from the fixture, confirms the results, runs the rules engine and the

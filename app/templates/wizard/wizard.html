@@ -46,7 +46,7 @@
       </div>
       <div class="sm:col-span-2 rounded-xl bg-canvas p-4">
         <label class="flex items-start gap-3 text-sm"><input type="checkbox" id="consent" name="consent" class="mt-0.5 h-4 w-4" required>
-        <span>I consent to Augastam storing my lab report securely (encrypted) to prepare this Smart Report. De-identified clinical values (no name or contact details) are sent to an AI service to draft diet and lifestyle guidance, which a doctor reviews. I can delete my report at any time. *</span></label>
+        <span>I consent to Augastam reading my lab report to prepare this Smart Report. The file itself is not stored; only the test values read from it are kept. De-identified clinical values (no name or contact details) are sent to an AI service to draft diet and lifestyle guidance, which a doctor reviews. I can delete my report at any time. *</span></label>
       </div>
     </form>
   </section>
@@ -100,4 +100,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/common.js" defer></script><script src="/static/js/wizard.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/common.js') }}" defer></script><script src="{{ static_url('js/wizard.js') }}" defer></script>{% endblock %}

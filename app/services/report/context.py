@@ -4,7 +4,6 @@ Doctor-only data (doctorOnlyConsiderations, current medicines) is never read her
 Numbers come only from the rules snapshot; AI text only from the guarded PatientAdvice.
 """
 
-import base64
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -13,10 +12,11 @@ from typing import Any, Literal
 from markupsafe import Markup
 
 from app.i18n import translator
-from app.models import Consultation, Patient, Prescription, Report, ReportStatus
+from app.models import Consultation, Patient, Report, ReportStatus
 from app.services.ai.fallback import fallback_explanation
 from app.services.ai.postprocess import DOCTOR_GUIDED_CODES
 from app.services.ai.schemas import LIFESTYLE_ORDER, ConsultationOutput, PatientAdvice
+from app.services.bodymap import styles as body_styles
 from app.services.bodymap.categories import CategoryState, category_states
 from app.services.bodymap.hologram import render_hologram
 from app.services.report import diet_photos, food_art, icons, lifestyle_photos, svg_charts
@@ -107,7 +107,6 @@ class ReportView:
     lifestyle_groups: list[tuple[str, list[str]]]
     lifestyle_photos: dict[str, dict[str, str | int] | None]  # section 13 card photo per category
     nutrient_links: dict[int, list[str]]
-    prescription: dict[str, Any] | None
     body_map_svg: Markup
     bm_states: list[CategoryState]
     bm_compare: dict[str, Markup]
@@ -119,12 +118,13 @@ class ReportView:
     guidance_sections: frozenset[str] = GUIDANCE_SECTIONS
     names: dict[str, str] = field(default_factory=dict)
     diet: dict[str, Any] = field(default_factory=dict)  # section 10 (see _diet_view)
+    downloaded: bool = False  # cover: the PDF was downloaded at least once
+    consulted: bool = False  # cover: a doctor reviewed and approved the report
 
 
 def _diet_view(
     advice: PatientAdvice,
     rules: RulesResult,
-    rx: dict[str, Any] | None,
     names: Mapping[str, str],
     *,
     mode: str = "web",
@@ -198,8 +198,6 @@ def _diet_view(
         "cards": cards,
         "meals": meals,
         "doctor_guided": bool(abnormal & DOCTOR_GUIDED_CODES),
-        "doctor_caution": (rx or {}).get("caution") or None,
-        "doctor_name": (rx or {}).get("doctor_name") or None,
     }
 
 
@@ -213,18 +211,11 @@ def _group_of(code: str, cat_groups: Mapping[str, str]) -> str:
     return cat_groups.get(code.upper(), "general")
 
 
-def _signature_uri(sig: bytes | None) -> str | None:
-    if not sig:
-        return None
-    return "data:image/png;base64," + base64.b64encode(sig).decode()
-
-
 def _build_toc(
     t: Any,
     rules: RulesResult,
     groups: list[tuple[str, list[EvaluatedResult]]],
     cards: list[OorCard],
-    rx: dict[str, Any] | None,
     pages: dict[str, int],
     sections: tuple[Any, ...] = SECTIONS,
 ) -> list[dict[str, Any]]:
@@ -417,26 +408,6 @@ def _notice(patient: Patient, t: Translator) -> str | None:
     return None
 
 
-def _signed_prescription(
-    report: Report, prescription: Prescription | None, signature_png: bytes | None
-) -> dict[str, Any] | None:
-    """Only a prescription the doctor signed, on an approved report (its drug–food caution feeds the diet)."""
-    if (
-        report.status != ReportStatus.DOCTOR_APPROVED
-        or prescription is None
-        or prescription.signed_at is None
-    ):
-        return None
-    return {
-        "items": prescription.items or [],
-        "caution": prescription.drug_food_caution,
-        "doctor_name": prescription.doctor_name,
-        "registration_no": prescription.registration_no,
-        "signed_at": prescription.signed_at,
-        "signature": _signature_uri(signature_png),
-    }
-
-
 def _body_map(rules: RulesResult) -> tuple[list[Any], dict[str, Markup], str | None]:
     """(category states, compare charts for results with history, the category to open first)."""
     states = category_states(rules.results)
@@ -459,25 +430,25 @@ def build_patient_context(
     report: Report,
     rules: RulesResult,
     consultation: Consultation | None,
-    prescription: Prescription | None,
     *,
+    patient: Patient | None = None,
     lang: str = "en",
     mode: Mode = "web",
-    signature_png: bytes | None = None,
     page_map: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    """Everything the patient report templates need (an allow-list: no doctor-only data)."""
+    """Everything the patient report templates need (an allow-list: no doctor-only data).
+
+    `patient`: give it when `report` is a copy not attached to a session; else `report.patient`."""
     t = translator(lang)
     cat = load_catalog().by_code()
     rules = _most_serious_first(rules)
     advice = _advice(consultation, rules)
     by_code = {r.code: r for r in rules.results}
     names = {r.code: short_name(r.display_name, 28) for r in rules.results}
-    p = report.patient
+    p = patient if patient is not None else report.patient
 
     cards = _oor_cards(rules, advice, cat, t)
     groups = _result_groups(rules)
-    rx = _signed_prescription(report, prescription, signature_png)
     sample_dates = [r.sample_date for r in rules.results if r.sample_date]
     shown = sections_for(has_height_weight=bool(p.height_cm and p.weight_kg))
     bm_states, bm_compare, bm_active = _body_map(rules)
@@ -512,17 +483,23 @@ def build_patient_context(
         nutrient_links={
             i: [names.get(c.upper(), c) for c in n.linkedTo] for i, n in enumerate(advice.nutrients)
         },
-        prescription=rx,
         sections=shown,
         body_sections=body_of(shown),
-        body_map_svg=render_hologram(bm_states, p.gender, interactive=(mode == "web")),
+        # Web: interactive hologram. PDF: the medical illustration.
+        body_map_svg=(
+            render_hologram(bm_states, p.gender, interactive=True)
+            if mode == "web"
+            else body_styles.render("illustration", bm_states, p.gender, interactive=False)
+        ),
         bm_states=bm_states,
         bm_compare=bm_compare,
         bm_active=bm_active,
         bmi_svg=svg_charts.bmi_gauge(rules.weight.bmi) if rules.weight else Markup(""),
-        toc=_build_toc(t, rules, groups, cards, rx, page_map or {}, shown),
+        toc=_build_toc(t, rules, groups, cards, page_map or {}, shown),
         names=names,
-        diet=_diet_view(advice, rules, rx, names, mode=mode, diet=p.diet_preference or "veg"),
+        diet=_diet_view(advice, rules, names, mode=mode, diet=p.diet_preference or "veg"),
+        downloaded=report.downloaded_at is not None,
+        consulted=report.status == ReportStatus.DOCTOR_APPROVED,
     )
     return {
         "v": view,

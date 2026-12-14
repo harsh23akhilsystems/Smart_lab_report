@@ -7,10 +7,9 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pwdlib import PasswordHash
-from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import get_db
+from app.db import Session, get_db
 from app.models import Patient, Report, Role, User
 
 _pwd = PasswordHash.recommended()
@@ -93,6 +92,14 @@ def get_report_for(db: Session, report_id: str, user: User, *, edit: bool = Fals
         # 404 rather than 403 so report IDs can't be probed.
         raise HTTPException(status_code=404, detail="Report not found.")
     return report
+
+
+def visible_reports(db: Session, user: User, limit: int = 200) -> list[Report]:
+    """Newest first: every report for staff/doctor/admin, a patient's own reports for a patient."""
+    if user.role != Role.PATIENT:
+        return db.find(Report, order="-created_at", limit=limit)
+    own = [p.id for p in db.find(Patient, owner_user_id=user.id)]
+    return db.find(Report, order="-created_at", limit=limit, patient_id__in=own)
 
 
 def patient_owned_by(user: User, patient: Patient) -> bool:

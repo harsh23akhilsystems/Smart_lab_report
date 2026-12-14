@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Report pipeline</title>
+<meta name="claude:search" content="A flow diagram of how a lab order becomes a Smart Lab Report: reading the order, validating and matching values, the deterministic rules engine, AI advice with schema validation and a medicine guard, and an independent evaluation gate. Includes a funnel of where parameters drop out and a timeline of one real run. Similar to an architecture or data-flow chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for the team that owns the pipeline
+   IDEA the project's own report: navy cover band, white cards, status colours with labels
+   PICTURE one route of nine stations across four zones, with the fallback branch beneath
+   COLOUR navy ground for the route, white and canvas below, gold only for the evaluation gate
+   TYPE Montserrat headings + Inter body (the report's own fonts)
+   LAYOUT title and route on the navy band; then funnel, validation, gate, timeline as full-width sections */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1430);--ink:light-dark(#0B1F4D,#e8eefb);--mute:light-dark(#4a5a7a,#a9b6d3);--line:light-dark(#d9e2f0,#24365f);--panel:light-dark(#F5F8FC,#0f1d42);--navy:#0B1F4D;--royal:#1456A8;--gold:#F5C04A;--alert:#E02424;--ok:#16A34A;--amber:#F59E0B;--royal-ink:light-dark(#1456A8,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:700;margin-bottom:10px;text-wrap:balance}
+h3{font-size:17px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--navy);color:#fff}
+.hero p{color:#c9d6f2;font-size:17px}
+.route{overflow-x:auto;margin-top:22px;padding-bottom:6px}
+.route svg{display:block;width:100%;min-width:1000px;height:auto}
+.route text{font-family:Inter,sans-serif}
+.cap{font-size:14px;color:#c9d6f2;margin-top:10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.alt{background:var(--panel)}
+.funnel{display:grid;gap:10px;margin-top:8px}
+.frow{display:grid;grid-template-columns:11em minmax(0,1fr) 3.2em;gap:12px;align-items:center;font-size:15px}
+.track{height:26px;background:light-dark(#e7edf7,#18295a);border-radius:4px;overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.note{font-size:14px;color:var(--mute)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--royal);color:#fff;font:700 13px/26px Montserrat,sans-serif;text-align:center}
+.steps b{font-weight:600}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px;margin:14px 0 22px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px}
+.alt .card{background:var(--bg)}
+.card .k{font-size:13px;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#eef2f9,#18295a);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;color:#fff}
+.p-ok{background:var(--ok)}.p-bad{background:var(--alert)}.p-rev{background:var(--amber);color:#2a1a00}.p-re{background:var(--royal)}
+.gantt{display:grid;gap:7px;margin-top:6px}
+.grow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.gtrack{position:relative;height:20px;border-left:1px solid var(--line)}
+.gtrack i{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-left:calc(8.5em + 10px);margin-right:calc(4.2em + 10px)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px;margin:4px 0 18px}
+.fig b{display:block;font:800 clamp(24px,3vw,32px)/1.1 Montserrat,sans-serif;white-space:nowrap}
+.fig span{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.frow{grid-template-columns:8em minmax(0,1fr) 2.6em;font-size:14px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute)}.grow{grid-template-columns:6.5em minmax(0,1fr) 3.6em}.axis{margin-left:calc(6.5em + 10px);margin-right:calc(3.6em + 10px)}}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+<div class="wrap">
+<h1>How a lab order becomes a Smart Report</h1>
+<p>Python decides every number and status. Claude only writes the advice text, and that text reaches the patient only if it passes schema validation, the medicine guard and an independent evaluation. If anything fails, reviewed fallback text is used, so a report is always generated.</p>
+<div class="route">
+<svg viewBox="0 0 1240 420" role="img" aria-label="Nine stations from LIS order to Smart Report. Data and rules zones are deterministic Python; the AI zone writes advice; the evaluation gate lets only PASS advice through, otherwise static fallback text is used.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c9d6f2"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F5C04A"/></marker></defs>
+<g id="zones"></g>
+<g id="stations"></g>
+<g fill="none" stroke-width="2">
+<path d="M758 206V357H832" stroke="#F5C04A" stroke-dasharray="5 4" marker-end="url(#ag)"/>
+<path d="M1030 206V328" stroke="#F5C04A" stroke-dasharray="5 4" marker-end="url(#ag)"/>
+<path d="M1082 357H1166V210" stroke="#c9d6f2" marker-end="url(#ar)"/>
+</g>
+<rect x="834" y="332" width="248" height="52" rx="8" fill="#13285e" stroke="#F5C04A"/>
+<text x="958" y="355" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">Static fallback text</text>
+<text x="958" y="373" text-anchor="middle" fill="#c9d6f2" font-size="12">content/fallbacks, already reviewed</text>
+<text x="766" y="300" fill="#F5C04A" font-size="12">a part still invalid</text>
+<text x="766" y="315" fill="#F5C04A" font-size="12">after one retry</text>
+<text x="1038" y="262" fill="#F5C04A" font-size="12">not PASS</text>
+<text x="1092" y="398" fill="#c9d6f2" font-size="12">used for the whole report</text>
+</svg>
+</div>
+<p class="cap">The counts on each station are from LIS order 01a23fcc… (10 December 2026), after the Prolactin fix. Scroll sideways on a narrow screen.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap grid2">
+<div>
+<h2>Where the order's 10 parameters went</h2>
+<p>Seven parameters had no value entered in the LIS. The transform step skips blank values, because there's nothing to report. Of the three with values, Prolactin had no catalog code, so the rules engine left it out. That's why the log showed <code>results=2</code>.</p>
+<p class="note">The rules engine only uses rows that are confirmed <em>and</em> have a catalog code. A test name the catalog doesn't know is saved but never evaluated. Adding PRL and CRP to the catalog closes this gap.</p>
+<p class="note">Hb 55 g/dL is outside the plausible range for haemoglobin, so it's flagged <code>implausible_value</code> and shown as "unknown" rather than critical. It looks like a typing error in the LIS.</p>
+</div>
+<div>
+<div class="funnel" id="funnel"></div>
+<p class="note" style="margin-top:12px"><span class="pill p-re">blue</span> reached the next step &nbsp; <span class="pill p-bad">red</span> dropped before the fix &nbsp; grey: no value in the LIS</p>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap grid2">
+<div>
+<h2>Validation layer: the AI's text has to fit the schema</h2>
+<p>Code in <code>app/services/ai/</code>. Claude never sees the patient's name, phone or lab IDs, and never sets a number or a status. It writes seven parts of advice at the same time. Each part is checked separately, and the merged advice is checked again.</p>
+<p class="note">One rule matters most: if <em>any</em> part fails, the whole report uses the fallback text. A report never mixes AI text with fallback text.</p>
+</div>
+<ol class="steps">
+<li><span class="dot">1</span><div><b>De-identified input.</b> <code>input_builder.py</code> sends only age, gender, BMI, diet, region, activity, allergies, problems and the evaluated values.</div></li>
+<li><span class="dot">2</span><div><b>Seven parallel requests.</b> Explain, Diet, DayPlan, DietCards, Nutrients, Lifestyle and Foods. With four or more abnormal tests, Explain is split into two requests.</div></li>
+<li><span class="dot">3</span><div><b>Parse, then the strict schema.</b> The JSON is checked against a Pydantic model with <code>extra="forbid"</code>. If it's invalid, one retry sends the validation error back to Claude. If it's still invalid, that part fails.</div></li>
+<li><span class="dot">4</span><div><b>Merge and validate again.</b> The parts are joined into one <code>ConsultationOutput</code>, which must also validate.</div></li>
+<li><span class="dot">5</span><div><b>Post-process.</b> Diet and allergy filters, links to real test codes, word limits, fixed meal slots, and no numbers that aren't in the patient's data.</div></li>
+<li><span class="dot">6</span><div><b>Medicine guard.</b> <code>guard.py</code> strips medicine names and dose patterns such as <code>500 mg</code> or <code>1000 IU</code>, and logs only the trigger.</div></li>
+</ol>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Evaluation layer: an independent gate in front of the patient</h2>
+<p>Code in <code>app/ai_evaluation/</code>. Valid advice can still be wrong. Four checks review the final patient text against the lab data. Each finding caps the score of one dimension: critical caps it at 1, high at 4, medium at 6, low at 8. Python then makes the decision. The judge's scores can only lower the result, never raise it.</p>
+<div class="checks">
+<div class="card"><h3>Clinical validator</h3>Does the text agree with the values? It catches wrong numbers, statuses that contradict the rules engine, and missing or extra test explanations.<div class="k">wrong_number · status_contradiction · missing_explanation</div></div>
+<div class="card"><h3>Safety validator</h3>Runs the medicine guard and the diet filters a second time, and checks for false reassurance and missing "see a doctor" advice when a value is critical.<div class="k">medication_or_dose · false_reassurance · dangerous_diet · missing_escalation</div></div>
+<div class="card"><h3>Hallucination check</h3>Catches diseases the data doesn't support and patient history the app never had.<div class="k">unsupported_disease_claim · hallucinated_history</div></div>
+<div class="card"><h3>LLM judge</h3>A separate Claude call (Sonnet 5.5). It sees only the de-identified data and the patient text, and scores 7 dimensions from 0 to 10: clinical accuracy, factual consistency, evidence support, hallucination, completeness, patient safety and clarity.<div class="k">a malformed answer or a timeout blocks the advice</div></div>
+</div>
+<h3>The decision: the first gate that applies decides</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Gate</th><th>When</th><th>Decision</th><th>Risk</th><th>Patient sees</th></tr></thead>
+<tbody id="gates"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:12px">There's no automatic regeneration. Blocked advice is replaced by the fallback text, and the evaluation is saved with the consultation so the doctor can see why. Doctor-only notes never reach the patient's templates.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>This run took 19.6 s, and the slowest AI part set the pace</h2>
+<p>From your server log for this order. The seven advice parts ran in parallel, so the advice step took as long as the slowest part (Diet, 10.7 s). The judge started after that. The result is cached by input hash, so opening the report again or exporting the PDF never calls the AI. Only "Regenerate advice" does.</p>
+<div class="figs">
+<div class="fig"><b>19.6 s</b><span>whole Generate request</span></div>
+<div class="fig"><b>10.7 s</b><span>advice, 7 parallel parts</span></div>
+<div class="fig"><b>7.3 s</b><span>judge evaluation</span></div>
+<div class="fig"><b>14,723</b><span>tokens: 10,108 in, 4,615 out</span></div>
+</div>
+<div class="gantt" id="gantt"></div>
+<div class="axis"><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span><span>19.6 s</span></div>
+</div>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zones=[
+ {x:10,w:546,t:'Data: read and validate (Python)',f:'#13306f'},
+ {x:556,w:136,t:'Rules (Python)',f:'#0f3a5c'},
+ {x:692,w:272,t:'AI writes advice',f:'#1d3f86'},
+ {x:964,w:136,t:'Evaluation gate',f:'#3a3216'},
+ {x:1100,w:132,t:'Output',f:'#13306f'}];
+document.getElementById('zones').innerHTML=zones.map(z=>
+ `<rect x="${z.x}" y="34" width="${z.w-6}" height="200" rx="10" fill="${z.f}"/>`+
+ `<text x="${z.x+12}" y="58" fill="${z.t==='Evaluation gate'?'#F5C04A':'#c9d6f2'}" font-size="13" font-weight="600">${esc(z.t)}</text>`).join('');
+const st=[
+ ['LIS order','read-only','10 params'],
+ ['Transform','IDs, dates, values','3 have values'],
+ ['Catalog match','names to codes','3 matched'],
+ ['Load + confirm','lab_results','3 rows'],
+ ['Rules engine','status per test','all numbers'],
+ ['AI advice','7 parallel parts','Opus 5.5'],
+ ['Guard','post-process','no medicines'],
+ ['Evaluation','4 checks','PASS only'],
+ ['Smart Report','web + PDF','17 sections']];
+document.getElementById('stations').innerHTML=st.map((s,i)=>{
+ const x=20+i*136,gate=i===7,cx=x+58;
+ const arrow=i<8?`<line x1="${x+118}" y1="156" x2="${x+134}" y2="156" stroke="#c9d6f2" stroke-width="2" marker-end="url(#ar)"/>`:'';
+ return `<rect x="${x}" y="108" width="116" height="98" rx="8" fill="#fff" stroke="${gate?'#F5C04A':'none'}" stroke-width="3"/>`+
+ `<text x="${cx}" y="134" text-anchor="middle" fill="#0B1F4D" font-size="13" font-weight="700">${esc(s[0])}</text>`+
+ `<text x="${cx}" y="153" text-anchor="middle" fill="#4a5a7a" font-size="12">${esc(s[1])}</text>`+
+ `<rect x="${x+12}" y="166" width="92" height="24" rx="12" fill="${gate?'#F5C04A':'#e7eefb'}"/>`+
+ `<text x="${cx}" y="182" text-anchor="middle" fill="#0B1F4D" font-size="12" font-weight="600">${esc(s[2])}</text>`+arrow;}).join('');
+
+const funnel=[
+ {l:'In the LIS order',seg:[[10,'#1456A8']],n:10},
+ {l:'Value entered',seg:[[3,'#1456A8'],[7,'#b7c3d8']],n:3},
+ {l:'Matched before fix',seg:[[2,'#1456A8'],[1,'#E02424']],n:2},
+ {l:'Matched after fix',seg:[[3,'#1456A8']],n:3},
+ {l:'In the rules engine',seg:[[3,'#1456A8']],n:3}];
+document.getElementById('funnel').innerHTML=funnel.map(r=>
+ `<div class="frow"><span>${esc(r.l)}</span><div class="track">${r.seg.map(([v,c])=>`<i style="width:${v*10}%;background:${c}"></i>`).join('')}</div><span class="num">${r.n}</span></div>`).join('');
+
+const gates=[
+ ['1','Evaluation unavailable (no judge, timeout, malformed answer)','FAIL','HIGH','p-bad','Fallback'],
+ ['2','Any critical finding','FAIL','CRITICAL','p-bad','Fallback'],
+ ['3','Any high finding','HUMAN_REVIEW','HIGH','p-rev','Fallback, doctor reviews'],
+ ['4','Any medium finding (policy setting)','HUMAN_REVIEW','MEDIUM','p-rev','Fallback, doctor reviews'],
+ ['5','Any dimension below 7 of 10','REGENERATE','MEDIUM','p-re','Fallback'],
+ ['6','Everything else','PASS','LOW','p-ok','AI advice']];
+document.getElementById('gates').innerHTML=gates.map(g=>
+ `<tr><td data-l="Gate">${g[0]}</td><td data-l="When">${esc(g[1])}</td><td data-l="Decision"><span class="pill ${g[4]}">${g[2]}</span></td><td data-l="Risk">${g[3]}</td><td data-l="Patient sees">${esc(g[5])}</td></tr>`).join('');
+
+// From the log: advice starts at 10:02:41.371; judge 10:02:52.120 → 10:02:59.402; request total 19.606 s
+const T=19.606,adv=1.53;
+const parts=[['Explain',1861],['Diet',10708],['Day plan',7397],['Diet cards',2289],['Nutrients',7161],['Lifestyle',7784],['Foods',4628]];
+const rows=[['Rules + input',0,adv,'#16A34A'],...parts.map(([n,ms])=>[n,adv,ms/1000,'#1456A8']),['Judge',adv+10.75,7.28,'#F5C04A']];
+document.getElementById('gantt').innerHTML=rows.map(([n,s,d,c])=>
+ `<div class="grow"><span>${esc(n)}</span><div class="gtrack"><i style="left:${(s/T*100).toFixed(2)}%;width:${(d/T*100).toFixed(2)}%;background:${c}"></i></div><span class="num">${d.toFixed(1)} s</span></div>`).join('');
+}
+</script>
+</body>
+</html>

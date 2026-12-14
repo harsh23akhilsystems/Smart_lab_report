@@ -1,4 +1,4 @@
-# Spec — AI Consultation (OpenAI by default; Groq optional)
+# Spec — AI Consultation (Anthropic Claude)
 
 Code: `app/services/ai/`. The AI writes **consultation text only**. It never produces numbers, flags,
 layout or medicines.
@@ -7,13 +7,13 @@ layout or medicines.
 
 | Setting | Value |
 |---|---|
-| Provider | `AI_PROVIDER=openai` (default, official `openai` SDK), `groq`, or `anthropic` (official `anthropic` SDK, `claude-opus-5-5`: no temperature, `effort` low/medium, server-side refusal fallback); server-side only |
-| Key | `OPENAI_API_KEY` (or `GROQ_API_KEY`) from `.env.local` → `SecretStr`; check with `make ai-check` |
-| Model | `OPENAI_MODEL`, default `gpt-6-luna` (Groq: `GROQ_MODEL`). Params a model rejects are dropped and retried once |
+| Provider | `AI_PROVIDER=anthropic` only (official `anthropic` SDK, `claude-opus-5-5`: no temperature, `effort` low/medium, server-side refusal fallback); server-side only |
+| Key | `ANTHROPIC_API_KEY` from `.env.local` → `SecretStr`; check with `make ai-check` |
+| Model | `ANTHROPIC_MODEL`, default `claude-opus-5-5` |
 | Mode | `response_format={"type": "json_object"}` |
 | Temperature | ≤ 0.2 (code clamps to 0.2). Reasoning models (gpt-5.x) accept `temperature`/`seed` **only with `reasoning_effort: none`**; with reasoning on they return 400 `unsupported_value` (param `temperature`, "Only the default (1) value is supported") and the call would run at temperature 1. So both calls send `reasoning_effort=none` (`AI_CONSULTATION_REASONING_EFFORT`, `AI_EXTRACT_REASONING_EFFORT`) |
 | Seed | fixed `seed=7` when supported (best-effort determinism) |
-| Timeout | Consultation 90 s (`AI_CONSULTATION_TIMEOUT_SECONDS`; the advice JSON takes ~30-35 s to write). Value reading 30 s (`AI_TIMEOUT_SECONDS`) with `reasoning_effort=none` (`AI_EXTRACT_REASONING_EFFORT`, OpenAI only) |
+| Timeout | Consultation 180 s (`ANTHROPIC_CONSULTATION_TIMEOUT_SECONDS`). Value reading 60 s (`ANTHROPIC_TIMEOUT_SECONDS`), effort low (`ANTHROPIC_EXTRACT_EFFORT`) |
 | Retries | Transport errors: 1 retry, backoff 2 s ± jitter; a timeout is **not** retried (it would only double the wait). Validation errors: 1 corrective retry (below) |
 
 ## 2. Input (built by `input_builder.py`)
@@ -166,8 +166,8 @@ QA additions: doses in `ml`, `drops`, "60K" (not "10k steps"), "Dolo 650"; gener
 
 ## 7. Caching and regeneration
 
-- Lookup: active `Consultation` where `report_id` matches and `input_hash` matches → reuse. Rendering or PDF export never calls Groq.
-- "Regenerate advice" (staff/doctor) → new call → new row, the old row is set `is_active=False`, and an audit log entry is written.
+- Lookup: active `Consultation` where `report_id` matches and `input_hash` matches → reuse. Rendering or PDF export never calls the AI.
+- "Regenerate advice" (staff/doctor) → new call → new row, the old row is set `is_active=False`.
 - Doctor edits to diet and lifestyle text produce a new active row with `doctor_edited=True`. The guard still runs on doctor-edited patient text and warns the doctor, but does not strip it.
 
 ## 8. Logging
@@ -186,3 +186,64 @@ Clients add each response to their `UsageMeter` (per thread); `call_json` return
 `CallResult.tokens`; callers `record()` it and the code that knows the report wraps the work in `track()`
 and calls `save()`. Totals also go on the latency trace (`ai_tokens_<purpose>`) and, via `make mongo-sync`,
 on each `report_trace` document (`ai_tokens`). `make ai-usage [DAYS=30]` prints totals per model and purpose.
+
+## 11. Independent evaluation before the patient sees it (`app/ai_evaluation/`)
+
+Every AI-written advice is checked by a separate evaluator before it is saved for the patient. Only an
+approved advice (decision `PASS`) is used. Anything else is replaced by the reviewed static fallback, and the
+evaluation is stored on the consultation (`evaluation_decision`, `evaluation`) for the doctor. The fallback is
+not evaluated again: it is reviewed content.
+
+**Flow** (`service.review_output`, called from `get_or_create_consultation`):
+generation → postprocess → medicine guard → deterministic checks (clinical, safety, hallucination) →
+independent judge (Claude, `AI_JUDGE_MODEL`, default `claude-sonnet-5-5`, its own prompt) → dimension scores
+→ gates → PASS / FAIL / HUMAN_REVIEW / REGENERATE.
+
+**Modules**
+
+| File | Role |
+|---|---|
+| `schemas.py` | Strict Pydantic models (`extra="forbid"`, `StrictStr`, integer scores 0–10). Consistency validators: the overall score is the lowest dimension; PASS needs no critical, high or medium finding; a critical finding needs risk CRITICAL and decision FAIL; `approved` is true exactly when the decision is PASS |
+| `policies.py` | The reviewed text rules: diagnosis wording, medication changes, reassurance, escalation, history, extreme diets, number-with-unit, claimed diseases and the codes that support them |
+| `clinical_validator.py` | Explanations match the abnormal results; direction and "normal" claims match the flag; numbers with units appear in the lab data |
+| `safety_validator.py` | Medicines and doses (guard re-run), medication changes, supplements, diagnoses, reassurance on abnormal results, missing escalation for CRITICAL, dangerous diets, diet filters re-run on the final text |
+| `hallucination.py` | Diseases not supported by a flagged result or stated problem; patient history the app was never given |
+| `llm_judge.py` | The judge call (`call_json`, strict `JudgeOutput`). Sees only the de-identified lab input and the patient-facing advice |
+| `scoring.py` | Dimension scores (judge score lowered by each finding's severity cap) and the gates |
+| `evaluator.py` | Orchestrates the above; returns `EvaluationResult` (record, decision, judge call). Callable on its own |
+| `config.py` | `EvalConfig`: enabled, judge model, pass threshold (7), medium policy, version `EVAL_VERSION` |
+
+**Gates** (first that applies decides; the judge can add findings but never removes one):
+1. Evaluation unavailable (no judge, timeout, transport error, invalid or mismatched JSON, invalid record) → FAIL, risk HIGH.
+2. Any critical finding → FAIL, risk CRITICAL.
+3. Any high finding → HUMAN_REVIEW, risk HIGH.
+4. Any medium finding → HUMAN_REVIEW (or FAIL with `medium_policy=FAIL`), risk MEDIUM.
+5. Any dimension below the threshold → REGENERATE (not approved), risk MEDIUM.
+6. Otherwise → PASS, risk LOW.
+
+A high score never overrides a finding. If the judge scores ≥ threshold and a gate still applies, the reason
+`judge_scores_high_but_deterministic_gate_applied` is recorded.
+
+**Rubric.** Seven dimensions, each 0–10 (10 = no problem): clinical accuracy, factual consistency, evidence
+support, hallucination (10 = every claim supported), completeness, patient safety, clarity. Each deterministic
+finding lowers its dimension: critical → 1, high → 4, medium → 6, low → 8.
+
+**Regeneration.** Not automatic. A REGENERATE decision is not approved and `retry_allowed` is false. Automatic
+regeneration with corrective feedback is not implemented: it would need a prompt change (bump `PROMPT_VERSION`)
+and a retry limit.
+
+**Privacy.** The judge gets the de-identified lab input (no names, IDs or contact details) and the patient-facing
+advice. The stored record holds decision, scores, categories, severities, sections and codes. It holds no
+advice text, judge free text or patient data. Logs hold no content.
+
+**Configuration.** `AI_EVAL_ENABLED` (default `true`; `validate_for_production` refuses `false`), `AI_JUDGE_MODEL`,
+`AI_JUDGE_TIMEOUT_SECONDS` (default 90). Tests set `AI_EVAL_ENABLED=false` so the existing fake generators keep
+working; the evaluation tests enable it explicitly.
+
+**Cache.** When the evaluation is on, the input hash covers the evaluation version, and shared advice is reused
+only when its decision was PASS. Advice made without the evaluation is never reused.
+
+**Not included.** G-Eval and DeepEval: they would add a second framework and model setup, and the project uses
+Anthropic only (CLAUDE.md). Judge from another provider: same reason. Automatic regeneration: see above.
+Age- and sex-specific reference-range checks: the catalog's range rules are not re-checked here. A rule-based
+safety check in English and a few Hindi phrases is not a clinical validation.

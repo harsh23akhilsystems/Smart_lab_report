@@ -1,6 +1,9 @@
 """Jinja2 environment shared by all HTML routes."""
 
+import hashlib
 from datetime import date, datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from fastapi import Request
@@ -8,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import BASE_DIR, get_settings
 from app.security import csrf_token
+from app.services.bodymap.styles import STYLES as BODY_STYLES
 
 
 def _ctx(request: Request) -> dict[str, Any]:
@@ -64,3 +68,22 @@ env.filters["num"] = fmt_num
 env.filters["range"] = fmt_range
 env.filters["date"] = fmt_date
 env.globals["fmt_range"] = fmt_range
+env.globals["BODY_STYLES"] = BODY_STYLES
+
+
+def static_url(path: str) -> str:
+    """/static/<path>?v=<content hash>: the browser reloads a JS/CSS file as soon as it changes."""
+    f = BASE_DIR / "app" / "static" / path
+    try:
+        stat = f.stat()
+    except OSError:
+        return f"/static/{path}"
+    return f"/static/{path}?v={_asset_hash(str(f), stat.st_mtime_ns, stat.st_size)}"
+
+
+@lru_cache(maxsize=64)
+def _asset_hash(f: str, mtime_ns: int, size: int) -> str:
+    return hashlib.sha256(Path(f).read_bytes()).hexdigest()[:10]
+
+
+env.globals["static_url"] = static_url  # web report body map switch

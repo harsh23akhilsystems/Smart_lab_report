@@ -16,7 +16,9 @@ from app.services.rules.models import RulesInput
 def test_every_catalog_test_belongs_to_exactly_one_category() -> None:
     codes = [c for cat in CATEGORIES for c in cat.codes]
     assert len(codes) == len(set(codes)), "a test is in two categories"
-    assert set(load_catalog().by_code()) == set(codes)
+    # Tests in the "other" group (e.g. prolactin) are listed under "Other Tests", not on the body map.
+    on_body = {a.code for a in load_catalog().analytes if a.group != "other"}
+    assert on_body == set(codes)
     assert all(cat.organ in ORGANS for cat in CATEGORIES)
     required = {
         "thyroid",
@@ -83,7 +85,6 @@ def test_toc_adapts_to_report(sample_input: RulesInput) -> None:
         rules,
         [("lipid", [r for r in rules.results if r.group == "lipid"])],
         [],
-        None,
         {"overview": 4, "g:lipid": 12},
     )
     by = {e["key"]: e for e in toc}

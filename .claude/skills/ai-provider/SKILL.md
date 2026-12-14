@@ -1,6 +1,6 @@
 ---
 name: ai-provider
-description: Use when switching the AI provider or model (AI_PROVIDER = anthropic / openai / groq, ANTHROPIC_MODEL, OPENAI_MODEL, GROQ_MODEL), adding a new provider, changing AI keys, timeouts or effort/reasoning settings, or when `make ai-check` fails. Keeps keys server-side and every provider behind the same ChatClient interface.
+description: Use when switching the AI provider or model (AI_PROVIDER = anthropic, ANTHROPIC_MODEL), adding a new provider, changing AI keys, timeouts or effort/reasoning settings, or when `make ai-check` fails. Keeps keys server-side and every provider behind the same ChatClient interface.
 ---
 
 # Switch or add an AI provider
@@ -11,8 +11,6 @@ Every provider implements `ChatClient.complete(messages) -> str` and returns JSO
 | Provider | `AI_PROVIDER` | Client | Key / model settings |
 |---|---|---|---|
 | Anthropic Claude | `anthropic` | `app/services/ai/anthropic_chat.py` (`AnthropicChat`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT`, `ANTHROPIC_EXTRACT_EFFORT` |
-| OpenAI | `openai` | `OpenAIChat` in `client.py` | `OPENAI_API_KEY`, `OPENAI_MODEL` |
-| Groq | `groq` | `GroqChat` in `client.py` | `GROQ_API_KEY`, `GROQ_MODEL` |
 
 Selection: the `PROVIDERS` table in `app/services/ai/providers.py` (one `Provider` row per provider: its key
 variable and how to build its client for `extract` vs `consultation`). `default_client()` (service.py) and

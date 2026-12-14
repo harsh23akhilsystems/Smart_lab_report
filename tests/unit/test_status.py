@@ -42,6 +42,13 @@ def st(code: str, v: float, gender: str = "female", age: int = 40) -> Status:
         ("EGFR", 10, Status.CRITICAL),
         ("MCHC", 29.9, Status.LOW),
         ("K", 6.5, Status.CRITICAL),
+        ("PRL", 12, Status.NORMAL),  # female 4.79–23.3 ng/mL
+        ("PRL", 22.5, Status.BORDERLINE),
+        ("PRL", 87, Status.HIGH),
+        ("PRL", 2.0, Status.NORMAL),  # high_bad: low values not flagged
+        ("CRP", 2.0, Status.NORMAL),  # < 5 mg/L
+        ("CRP", 4.8, Status.BORDERLINE),
+        ("CRP", 24, Status.HIGH),
     ],
 )
 def test_numeric_status(code: str, value: float, expected: Status) -> None:
@@ -51,6 +58,11 @@ def test_numeric_status(code: str, value: float, expected: Status) -> None:
 def test_gender_specific_range() -> None:
     assert st("HB", 12.5, "female") == Status.NORMAL
     assert st("HB", 12.5, "male") == Status.LOW
+
+
+def test_prolactin_gender_specific_range() -> None:
+    assert st("PRL", 20, "female") == Status.NORMAL
+    assert st("PRL", 20, "male") == Status.HIGH  # male 4.04–15.2 ng/mL
 
 
 def test_other_gender_uses_widest_range() -> None:

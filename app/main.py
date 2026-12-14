@@ -13,9 +13,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import BASE_DIR, get_settings
+from app.db import SessionLocal, ensure_indexes
 from app.limiter import limiter
 from app.logging_setup import setup_logging
-from app.routers import auth, doctor, pages, reports_api
+from app.routers import admin, auth, doctor, lis, pages, reports_api
 from app.services.rules.catalog import load_catalog
 from app.theme_preview import router as theme_preview_router
 from app.theme_preview import theme_preview_middleware
@@ -36,14 +37,17 @@ CSP = (
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings.validate_for_production()
     load_catalog()  # fail fast: an invalid analyte catalog must stop startup
-    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    ensure_indexes()  # MongoDB unique keys + query indexes (idempotent)
     if settings.auth_disabled:
-        from app.db import SessionLocal
         from app.services.local_users import ensure_local_users
 
         with SessionLocal() as db:
             ensure_local_users(db)
+    from app.etl import scheduler  # automatic LIS sync when ORG_SYNC_MINUTES > 0
+
+    scheduler.start()
     yield
+    scheduler.stop()
 
 
 app = FastAPI(
@@ -74,7 +78,7 @@ async def security_headers(request: Request, call_next: Callable[[Request], Awai
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     if not (settings.is_dev or settings.is_test):
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    if request.url.path.startswith(("/report", "/api", "/doctor", "/files")):
+    if request.url.path.startswith(("/report", "/api", "/doctor", "/files", "/lis")):
         resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
@@ -84,6 +88,8 @@ app.include_router(auth.router)
 app.include_router(pages.router)
 app.include_router(reports_api.router)
 app.include_router(doctor.router)
+app.include_router(admin.router)
+app.include_router(lis.router)
 # EXPERIMENTAL colour-theme preview (dev only, opt-in per browser): see app/theme_preview.py
 app.include_router(theme_preview_router)
 app.middleware("http")(theme_preview_middleware)

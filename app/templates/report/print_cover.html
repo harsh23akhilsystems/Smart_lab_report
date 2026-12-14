@@ -24,6 +24,8 @@
         <div><dt class="text-slate-300">{{ t("cover.age") }} / {{ t("cover.gender") }}</dt><dd class="text-base font-semibold">{{ v.age if v.age is not none else t("cover.not_provided") }} · {{ t("gender." ~ v.gender) }}</dd></div>
         <div><dt class="text-slate-300">{{ t("cover.report_date") }}</dt><dd class="text-base font-semibold">{{ v.report_date | date }}</dd></div>
         <div><dt class="text-slate-300">{{ t("cover.report_id") }}</dt><dd class="text-base font-semibold">{{ v.public_ref }}</dd></div>
+        <div><dt class="text-slate-300">{{ t("cover.downloaded") }}</dt><dd class="text-base font-semibold">{{ t("cover.yes") if v.downloaded else t("cover.no") }}</dd></div>
+        <div><dt class="text-slate-300">{{ t("cover.consultation") }}</dt><dd class="text-base font-semibold">{{ t("cover.yes") if v.consulted else t("cover.no") }}</dd></div>
       </dl>
     </div>
   </div>

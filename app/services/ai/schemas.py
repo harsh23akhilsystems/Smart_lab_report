@@ -1,4 +1,4 @@
-"""Strict contract for Groq consultation output. See docs/specs/ai-consultation.md §4.
+"""Strict contract for the AI consultation output. See docs/specs/ai-consultation.md §4.
 
 `extra="forbid"` everywhere: unknown keys fail validation and trigger the corrective retry.
 """

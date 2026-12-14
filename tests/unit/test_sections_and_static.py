@@ -57,15 +57,3 @@ def test_static_patient_text_has_no_medicines() -> None:
         ]
     )
     assert hits == [], hits
-
-
-def test_hindi_has_pending_prescription_text() -> None:
-    import json
-
-    hi = json.loads((Path(__file__).parents[2] / "app" / "i18n" / "hi.json").read_text())
-    en = json.loads((Path(__file__).parents[2] / "app" / "i18n" / "en.json").read_text())
-    assert en["rx.pending"] == (
-        "Your doctor will add medicine advice here after reviewing your report. "
-        "Please do not start, stop or change any medicine on your own."
-    )
-    assert hi["rx.pending"]

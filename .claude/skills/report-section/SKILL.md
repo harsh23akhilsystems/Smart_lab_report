@@ -12,7 +12,7 @@ Spec: `docs/specs/report-template.md`. Design: `docs/DESIGN_SYSTEM.md`. Rules: `
 - There are **exactly 17 sections, in a fixed order**. You may change what is inside a section. Adding,
   removing or reordering sections is a product decision: get explicit approval, then update `SECTIONS`,
   the spec table, `i18n/*.json` and `tests/unit/test_sections_and_static.py` in the same change.
-- **Numbers come only from `rules_snapshot`** (or the prescription for section 14). Never display a number taken from AI text.
+- **Numbers come only from `rules_snapshot`**. Never display a number taken from AI text.
 - **AI text** goes only in the slots the spec lists for the section, with Jinja autoescape. **Never `|safe`.**
 - Sections never disappear. When there's no data, use `{% include "partials/empty_state.html" %}`.
 - The web view and print use the **same partial**. Use the `print` context flag only for interaction (popovers, buttons) and pagination, never for content.
@@ -32,7 +32,7 @@ Spec: `docs/specs/report-template.md`. Design: `docs/DESIGN_SYSTEM.md`. Rules: `
 ## Checklist
 
 - [ ] Section count and order unchanged (`tests/unit/test_sections_and_static.py` passes)
-- [ ] Every number traces back to `rules_snapshot` / prescription
+- [ ] Every number traces back to `rules_snapshot`
 - [ ] AI text only in documented slots, no `|safe`, per-slot fallback present
 - [ ] Empty state renders (test with a report that has no abnormal values)
 - [ ] Status shown with colour + icon + text

@@ -10,6 +10,7 @@ Animations (float, scan, twinkle, ring) are CSS classes that are switched off in
 """
 
 import math
+from collections.abc import Callable
 from functools import lru_cache
 
 from markupsafe import Markup, escape
@@ -218,25 +219,32 @@ def _status_text(s: CategoryState) -> str:
     return "Normal"
 
 
-def render_hologram(states: list[CategoryState], gender: str, interactive: bool) -> Markup:
-    g = gender if gender in ("male", "female") else "other"
-    body = body_path(g)
-
-    # Organ colour = worst state of the categories that point to it.
+def organ_states(states: list[CategoryState]) -> dict[str, str]:
+    """Organ colour = worst state of the categories that point to it."""
     organ_state: dict[str, str] = {}
     for s in states:
         cur = organ_state.get(s.category.organ, "not_tested")
         if _RANK[s.state] > _RANK[cur]:
             organ_state[s.category.organ] = s.state
+    return organ_state
 
-    p: list[str] = [
+
+def _open(g: str) -> list[str]:
+    """Stage: the <svg>, its accessible name, shared filters/gradients and the background."""
+    return [
         f'<svg viewBox="0 0 {W:.0f} {H:.0f}" class="hb-svg block w-full" role="img" aria-labelledby="hb-title hb-desc">',
         '<title id="hb-title">Body map of your test categories</title>',
         '<desc id="hb-desc">Each test category is linked to the body system it relates to. Green: normal; red: outside '
         "range; amber: borderline; grey: not in this report. A blood test does not image organs.</desc>",
         _defs(g),
         f'<rect width="{W:.0f}" height="{H:.0f}" rx="28" fill="url(#hb-bg)"/>',
-        _network(),
+    ]
+
+
+def _hologram_figure(
+    g: str, body: str, organ_state: dict[str, str], states: list[CategoryState]
+) -> list[str]:
+    p = [
         f'<g transform="translate({BX:.0f} {BY:.0f})">',
         # platform
         '<ellipse cx="200" cy="684" rx="150" ry="26" fill="url(#hb-disc)"/>',
@@ -280,15 +288,23 @@ def render_hologram(states: list[CategoryState], gender: str, interactive: bool)
             f'filter="url(#hb-glow-lg)">{ORGANS[s.category.organ]}</g>'
         )
     p.append("</g></g>")  # float, body transform
+    return p
 
-    # side columns
+
+Anchor = Callable[[CategoryState], tuple[float, float]]
+
+
+def _columns(states: list[CategoryState], anchor: Anchor, interactive: bool) -> list[str]:
+    """Category icons in two columns, each linked by a curve to its body system (`anchor`, body px)."""
+    p: list[str] = []
     for side in ("left", "right"):
         col_states = [s for s in states if s.category.side == side]
         ys = _column_positions(len(col_states))
         cx = 110.0 if side == "left" else W - 110.0
         for s, cy in zip(col_states, ys, strict=True):
             col = STATE_COLOR[s.state]
-            ax, ay = s.category.anchor[0] + BX, s.category.anchor[1] + BY
+            lx, ly = anchor(s)
+            ax, ay = lx + BX, ly + BY
             ex = cx + 36 if side == "left" else cx - 36
             dx = 150 if side == "left" else -150
             tested = s.state != "not_tested"
@@ -323,5 +339,48 @@ def render_hologram(states: list[CategoryState], gender: str, interactive: bool)
                 f"{escape(_status_text(s))}</text>",
                 "</g>",
             ]
+    return p
+
+
+def render_hologram(states: list[CategoryState], gender: str, interactive: bool) -> Markup:
+    """The approved body map (web default and the PDF)."""
+    g = gender if gender in ("male", "female") else "other"
+    p = _open(g)
+    p.append(_network())
+    p += _hologram_figure(g, body_path(g), organ_states(states), states)
+    p += _columns(states, lambda s: s.category.anchor, interactive)
     p.append("</svg>")
     return Markup("".join(p))  # noqa: S704 — static geometry + escaped labels
+
+
+def render_with_figure(
+    states: list[CategoryState],
+    gender: str,
+    interactive: bool,
+    figure: str,
+    anchors: dict[str, tuple[float, float]],
+    credit: str = "",
+) -> Markup:
+    """The same stage, icons and links around another body figure (`figure`: markup in body px 400 × 700;
+    `anchors`: organ → body px where its links end, for organs placed differently than in the hologram)."""
+    g = gender if gender in ("male", "female") else "other"
+
+    def anchor(s: CategoryState) -> tuple[float, float]:
+        return anchors.get(s.category.organ, s.category.anchor)
+
+    p = _open(g)
+    p.append(f'<g transform="translate({BX:.0f} {BY:.0f})">{figure}')
+    for s in states:  # highlight: a glowing ring where the active category's link ends
+        x, y = anchor(s)
+        p.append(
+            f'<g class="hb-hl" data-hl="{s.key}"><circle cx="{x:.0f}" cy="{y:.0f}" r="19" fill="#FFFFFF" '
+            'fill-opacity=".18" stroke="#FFFFFF" stroke-width="3" filter="url(#hb-glow-lg)"/></g>'
+        )
+    p.append("</g>")
+    p += _columns(states, anchor, interactive)
+    if credit:
+        p.append(
+            f'<text x="{W / 2:.0f}" y="{H - 10:.0f}" text-anchor="middle" font-size="10" fill="#94A3B8">{escape(credit)}</text>'
+        )
+    p.append("</svg>")
+    return Markup("".join(p))  # noqa: S704 — generated geometry + escaped labels

@@ -4,16 +4,14 @@ version = "0.1.0"
 description = "Augastam Lab Report — your lab report, explained."
 requires-python = ">=3.12"
 dependencies = [
-    "alembic>=1.20.1",
     "anthropic>=2.17.0",
     "boto3>=1.44.16",
     "cryptography>=50.0.2",
     "fastapi>=0.165.0",
-    "groq>=1.7.0",
     "httpx>=0.29.0",
     "itsdangerous>=2.2.0",
     "jinja2>=3.1.6",
-    "openai>=3.62.2",
+    "lxml>=6.2.1",
     "pdfplumber>=0.11.11",
     "pillow>=13.0.0",
     "playwright>=1.65.2",
@@ -26,8 +24,8 @@ dependencies = [
     "pytesseract>=0.3.13",
     "python-multipart>=0.0.34",
     "slowapi>=0.1.10",
-    "sqlalchemy>=2",
     "uvicorn[standard]>=0.55.0",
+    "vedo>=2026.6.3",
 ]
 
 [tool.uv]
@@ -45,8 +43,6 @@ ignore = ["S101", "UP047", "SIM108"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501"]
 "scripts/build_catalog.py" = ["E501"]
-"alembic/versions/**" = ["E501"]
-"alembic/env.py" = ["E402"]
 "app/services/report/svg_charts.py" = ["E501"]
 "app/services/report/icons.py" = ["E501"]
 "app/services/bodymap/hologram.py" = ["E501"]
@@ -61,7 +57,7 @@ plugins = ["pydantic.mypy"]
 packages = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["boto3", "pypdfium2", "pytesseract"]
+module = ["boto3", "pypdfium2", "pytesseract", "vedo.*", "vedo", "lxml", "lxml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -79,4 +75,6 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-playwright>=0.10.0",
     "ruff>=0.17.6",
+    "shapely>=2.2.0",
+    "trimesh>=5.2.2",
 ]

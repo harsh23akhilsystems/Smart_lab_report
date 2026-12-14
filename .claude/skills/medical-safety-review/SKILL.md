@@ -34,7 +34,6 @@ Run this before merging anything a patient will read: `app/i18n/*.json`, `conten
 - [ ] No doses, strengths or frequencies (mg, mcg, IU, units, "twice a day" for a product)
 - [ ] No advice to start, stop or change any medicine. Medicine questions point to the doctor
 - [ ] Supplements are mentioned only as "discuss with your doctor whether you need a supplement"
-- [ ] Section 14 placeholder text unchanged (exact wording in `docs/specs/doctor-review.md`)
 
 ## Checklist: food and lifestyle
 

@@ -21,13 +21,12 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from sqlalchemy.orm import Session
-
 from app.config import get_settings
+from app.db import Session
 from app.services.timing import note
 
 log = logging.getLogger(__name__)
-UsagePurpose = Literal["consultation", "extract", "structure"]
+UsagePurpose = Literal["consultation", "extract", "structure", "judge"]
 
 
 @dataclass(frozen=True)
@@ -70,19 +69,6 @@ def anthropic_tokens(resp: Any) -> Tokens:
     )
 
 
-def openai_tokens(resp: Any) -> Tokens:
-    """OpenAI and Groq (chat completions): `prompt_tokens` already includes cached tokens."""
-    u = getattr(resp, "usage", None)
-    details = getattr(u, "prompt_tokens_details", None)
-    return Tokens(
-        input=_int(getattr(u, "prompt_tokens", 0)),
-        output=_int(getattr(u, "completion_tokens", 0)),
-        cached_input=_int(getattr(details, "cached_tokens", 0)),
-        requests=1,
-        model=str(getattr(resp, "model", "") or ""),
-    )
-
-
 class UsageMeter:
     """Running token total per thread, for one client."""
 
@@ -111,18 +97,26 @@ class UsageRecord:
     outcome: str
     latency_ms: int
     tokens: Tokens = field(default_factory=Tokens)
+    exchanges: list[Any] = field(default_factory=list)  # dev-only AI inspector (memory only)
+    inspected: Any = None  # inspector.InspectedCall, when the inspector is on
 
 
 _ledger: ContextVar[list[UsageRecord] | None] = ContextVar("ai_usage_ledger", default=None)
 
 
 @contextmanager
-def track() -> Iterator[list[UsageRecord]]:
-    """Collect the AI calls made inside this block (this thread, or a thread that copied its context)."""
+def track(report_id: str | None = None) -> Iterator[list[UsageRecord]]:
+    """Collect the AI calls made inside this block (this thread, or a thread that copied its context).
+
+    With `report_id`, the dev-only AI inspector also shows these calls live on that report's page.
+    """
+    from app.services.ai import inspector
+
     records: list[UsageRecord] = []
     token = _ledger.set(records)
     try:
-        yield records
+        with inspector.watching(report_id):
+            yield records
     finally:
         _ledger.reset(token)
 
@@ -131,7 +125,13 @@ def record(purpose: UsagePurpose, part: str | None, result: Any) -> None:
     """Add one call_json result to the active ledger (no ledger → nothing is kept, e.g. in tests)."""
     records = _ledger.get()
     if records is not None and result.tokens.requests:
-        records.append(UsageRecord(purpose, part, result.outcome, result.latency_ms, result.tokens))
+        records.append(
+            UsageRecord(
+                purpose, part, result.outcome, result.latency_ms, result.tokens,
+                list(getattr(result, "exchanges", None) or []),
+                getattr(result, "inspected", None),
+            )
+        )  # fmt: skip
 
 
 def save(db: Session, report_id: str | None, records: list[UsageRecord]) -> None:
@@ -139,6 +139,18 @@ def save(db: Session, report_id: str | None, records: list[UsageRecord]) -> None
     if not records:
         return
     from app.models import AIUsage
+    from app.services.ai import inspector
+
+    calls = []
+    for r in records:
+        call = r.inspected
+        if call is None and r.exchanges:
+            call = inspector.InspectedCall(r.purpose, r.part, r.outcome, r.latency_ms, r.exchanges)
+        if call is not None:
+            call.purpose, call.part = r.purpose, r.part  # the ledger knows the purpose for certain
+            calls.append(call)
+    if report_id:
+        inspector.save(report_id, calls)  # calls already shown live are not added twice
 
     s = get_settings()
     for r in records:

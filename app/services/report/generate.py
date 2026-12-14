@@ -7,24 +7,13 @@ import secrets
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
-
-from app.models import (
-    Consultation,
-    LabResult,
-    Prescription,
-    Report,
-    ReportStatus,
-    User,
-)
+from app.db import Session
+from app.models import Consultation, LabResult, Report, ReportStatus
 from app.services.ai.client import ChatClient
 from app.services.ai.service import active_consultation, get_or_create_consultation
-from app.services.audit import audit
 from app.services.report.context import build_patient_context
 from app.services.rules.engine import run_rules
 from app.services.rules.models import PatientInput, ResultInput, RulesInput, RulesResult
-from app.services.storage import get_storage
 from app.services.timing import stage
 
 
@@ -36,7 +25,7 @@ def new_public_ref(db: Session) -> str:
     year = datetime.now(UTC).year
     for _ in range(20):
         ref = f"AGL-{year}-{secrets.randbelow(900000) + 100000}"
-        if not db.scalar(select(func.count()).select_from(Report).where(Report.public_ref == ref)):
+        if not db.exists(Report, public_ref=ref):
             return ref
     raise RuntimeError("could not allocate report reference")
 
@@ -73,7 +62,6 @@ def rules_input_for(report: Report) -> RulesInput:
 def generate_report(
     db: Session,
     report: Report,
-    actor: User | None,
     *,
     force_ai: bool = False,
     client: ChatClient | None = None,
@@ -99,41 +87,14 @@ def generate_report(
     # New advice (e.g. the patient changed diet or allergies) has not been reviewed by the doctor.
     advice_changed = before is not None and cons is not None and cons.id != before.id
 
-    if values_changed:
-        audit(
-            db,
-            actor,
-            "report.values_changed",
-            "report",
-            report.id,
-            {"out_of_range": rules.out_of_range},
-        )
     if was_approved and not values_changed and not advice_changed and not force_ai:
         report.status = ReportStatus.DOCTOR_APPROVED  # nothing changed → keep approval
     else:
         if was_approved:
-            audit(
-                db,
-                actor,
-                "report.reopen",
-                "report",
-                report.id,
-                {"from": "DOCTOR_APPROVED", "to": "AWAITING_DOCTOR_REVIEW"},
-            )
-            report.approved_at = None
+            report.approved_at = None  # reopened: the report shows "Consultation: no" again
         report.status = ReportStatus.AWAITING_DOCTOR_REVIEW
-    if force_ai:
-        audit(db, actor, "consultation.regenerate", "report", report.id, None)
     db.flush()
     return rules
-
-
-def current_prescription(db: Session, report_id: str) -> Prescription | None:
-    return db.scalars(
-        select(Prescription)
-        .where(Prescription.report_id == report_id)
-        .order_by(Prescription.created_at.desc())
-    ).first()
 
 
 def render_context(
@@ -144,39 +105,31 @@ def render_context(
     mode: Literal["web", "print"],
     page_map: dict[str, int] | None = None,
 ) -> dict[str, Any]:
+    """The report's template context, built from the report itself: its stored results (`rules_snapshot`),
+    its patient and its active advice. The patient template is an allow-list (no doctor-only data)."""
     if report.rules_snapshot is None:
         raise GenerationError("This report has not been generated yet.")
     rules = RulesResult.model_validate(report.rules_snapshot)
-    cons: Consultation | None = active_consultation(db, report.id)
-    rx = current_prescription(db, report.id)
-    sig = None
-    if rx is not None and rx.signed_at is not None and rx.signature_path:
-        try:
-            sig = get_storage().get(rx.signature_path)
-        except Exception:
-            sig = None
+    try:
+        patient = report.patient
+    except LookupError as e:
+        raise GenerationError("This report has no patient details.") from e
+    cons = active_consultation(db, report.id)
     return build_patient_context(
         report,
         rules,
         cons,
-        rx,
+        patient=patient,
         lang=lang,
         mode=mode,
-        signature_png=sig,
         page_map=page_map,
     )
 
 
-def delete_report(db: Session, report: Report, actor: User) -> None:
-    storage = get_storage()
-    for f in report.files:
-        storage.delete(f.storage_key)
-    for model in (LabResult, Consultation, Prescription):
-        for row in db.scalars(select(model).where(model.report_id == report.id)):
-            db.delete(row)
-    for f in list(report.files):
-        db.delete(f)
-    audit(db, actor, "report.delete", "report", report.id, None)
+def delete_report(db: Session, report: Report) -> None:
+    children: list[LabResult | Consultation] = [*report.results, *report.consultations]
+    for row in children:
+        db.delete(row)
     patient = report.patient
     db.delete(report)
     db.flush()

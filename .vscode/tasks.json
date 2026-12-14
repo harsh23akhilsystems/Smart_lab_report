@@ -1,5 +1,5 @@
 {
-  // Ctrl+Shift+B → "Run Augastam": builds CSS, migrates the database, starts the server,
+  // Ctrl+Shift+B → "Run Augastam": builds CSS, starts the server (MongoDB indexes on start),
   // then opens http://localhost:8000 in your browser. Stop it with Ctrl+C in the task terminal.
   "version": "2.0.0",
   "tasks": [

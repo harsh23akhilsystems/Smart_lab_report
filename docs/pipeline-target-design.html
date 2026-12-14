@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Report target pipeline</title>
+<meta name="claude:search" content="A proposed design for a lab-report pipeline in which every stage reports issues instead of silently dropping data. Shows a gated flow with a data-quality gate, two human checkpoints, version stamps, a mapping queue and offline evaluation, plus a code layout and a phased rollout. Similar to an architecture decision record or a design doc.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design proposal the team will build from, conclusion first
+   IDEA the project's own report: navy cover band, white cards, status colours paired with labels
+   PICTURE the target route: stages on one line, issue routing to two human checkpoints beneath
+   COLOUR navy band, white and canvas below; gold marks the new parts, red/amber/green only for issue severity
+   TYPE Montserrat headings + Inter body (the report's own fonts)
+   LAYOUT finding and route on the navy band; principles, gate checks, contract, layout, rollout as full-width sections */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1430);--ink:light-dark(#0B1F4D,#e8eefb);--mute:light-dark(#4a5a7a,#a9b6d3);--line:light-dark(#d9e2f0,#24365f);--panel:light-dark(#F5F8FC,#0f1d42);--navy:#0B1F4D;--royal:#1456A8;--gold:#F5C04A;--alert:#E02424;--ok:#16A34A;--amber:#F59E0B}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:700;margin-bottom:10px;text-wrap:balance}
+h3{font-size:17px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:72ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--navy);color:#fff}
+.hero p{color:#c9d6f2;font-size:17px}
+.route{overflow-x:auto;margin-top:22px;padding-bottom:6px}
+.route svg{display:block;width:100%;min-width:1000px;height:auto}
+.route text{font-family:Inter,sans-serif}
+.cap{font-size:14px;color:#c9d6f2;margin-top:10px}
+.alt{background:var(--panel)}
+.note{font-size:14px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px;margin-top:14px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px}
+.card p{font-size:15px;margin:0}
+.new{display:inline-block;font-size:12px;font-weight:600;background:var(--gold);color:#2a1a00;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#eef2f9,#18295a);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:light-dark(#0B1F4D,#07102a);color:#e8eefb;border-radius:8px;padding:16px;font:13px/1.55 ui-monospace,Menlo,monospace;margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;color:#fff}
+.p-block{background:var(--alert)}.p-review{background:var(--amber);color:#2a1a00}.p-info{background:var(--royal)}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px;margin-top:14px}
+.phase{border-top:4px solid var(--royal);background:var(--bg);border-radius:0 0 8px 8px;padding:14px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.phase.first{border-top-color:var(--gold)}
+.phase ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.phase li{margin:3px 0}
+.phase .when{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+<div class="wrap">
+<h1>Target design: no value is dropped without someone seeing it</h1>
+<p>The current pipeline already has the right order: data, then Python rules, then AI text, then an evaluation gate. The gaps are in how stages fail. Prolactin disappeared, 7 blank tests weren't mentioned anywhere, and Hb 55 went straight to Generate. The proposal: every stage returns the same result contract with explicit <em>issues</em>, and those issues decide the route. Nothing is ever dropped silently.</p>
+<div class="route">
+<svg viewBox="0 0 1240 400" role="img" aria-label="Target flow: ingest, a new data-quality gate, staff data review when needed, rules, AI advice with validation, evaluation gate, doctor review when needed, release. Gold marks the new parts.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c9d6f2"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F5C04A"/></marker></defs>
+<g id="st"></g>
+<g fill="none" stroke-width="2">
+<path d="M318 176V262H364" stroke="#F5C04A" stroke-dasharray="5 4" marker-end="url(#ag)"/>
+<path d="M540 262H586V176" stroke="#c9d6f2" marker-end="url(#ar)"/>
+<path d="M998 176V262H1032" stroke="#F5C04A" stroke-dasharray="5 4" marker-end="url(#ag)"/>
+<path d="M1198 262H1220V176" stroke="#c9d6f2" marker-end="url(#ar)"/>
+</g>
+<rect x="366" y="236" width="174" height="54" rx="8" fill="#3a3216" stroke="#F5C04A"/>
+<text x="453" y="259" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Staff data review</text>
+<text x="453" y="277" text-anchor="middle" fill="#F5C04A" font-size="12">upload wizard screen</text>
+<rect x="1034" y="236" width="164" height="54" rx="8" fill="#13306f" stroke="#c9d6f2"/>
+<text x="1116" y="259" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Doctor review</text>
+<text x="1116" y="277" text-anchor="middle" fill="#c9d6f2" font-size="12">existing queue</text>
+<text x="326" y="212" fill="#F5C04A" font-size="12">REVIEW issue</text>
+<text x="1006" y="212" fill="#F5C04A" font-size="12">HUMAN_REVIEW</text>
+<text x="226" y="318" fill="#c9d6f2" font-size="12">BLOCK issue: cannot generate; the reason is shown on the LIS page</text>
+<line x1="318" y1="176" x2="222" y2="314" stroke="#E02424" stroke-width="2" stroke-dasharray="3 4"/>
+<rect x="20" y="340" width="1200" height="44" rx="8" fill="#13306f"/>
+<text x="36" y="367" fill="#c9d6f2" font-size="13">Across all stages:  one PipelineRun per report  ·  issues with stable codes  ·  version stamps  ·  mapping queue  ·  stage timings (no patient data)</text>
+</svg>
+</div>
+<p class="cap">Gold marks the new parts; everything else exists today. Dashed lines are the issue-driven routes. Scroll sideways on a narrow screen.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Five rules the structure follows</h2>
+<div class="cards" id="principles"></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>The data-quality gate is the main new part</h2>
+<p>It runs after the transform and catalog match, and before anything is confirmed. Each check is a small pure function that returns issues. The checks come from what this order actually showed. <span class="pill p-block">Block</span> stops Generate, <span class="pill p-review">Review</span> sends the order to the staff review screen, and <span class="pill p-info">Info</span> is recorded and shown but doesn't stop anything.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Check</th><th>Issue code</th><th>Severity</th><th>In this order</th></tr></thead>
+<tbody id="checks"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:12px">Today the LIS Generate button confirms every value automatically. In the target design it does that only when the gate returns no Review or Block issues. Otherwise it opens the same review screen the upload wizard already has, where staff choose the matching test for unrecognised rows.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap grid2">
+<div>
+<h2>One contract between every stage</h2>
+<p>Each stage takes the previous stage's data and returns a <code>StageResult</code>. A runner calls the stages in order and records a <code>PipelineRun</code> with the issues, timings and version stamps of every stage. That gives three things that are missing today:</p>
+<p><b>Visibility.</b> The LIS page, the review screen and the doctor queue all read the same list of issues.</p>
+<p><b>Re-runs.</b> If a report's catalog or engine version is older than the current one, it's marked stale, and a re-match job can bring it up to date. That job would have fixed report 745418e7.</p>
+<p><b>Safety by default.</b> The runner refuses to call the AI while any Block or unresolved Review issue is open. The rule lives in one place instead of in each route.</p>
+</div>
+<pre id="contract"></pre>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap grid2">
+<div>
+<h2>Code layout: move and wrap, don't rewrite</h2>
+<p>The rules engine, the AI code and the evaluation code stay where they are and are wrapped as stages. The new code is the contract, the quality checks, the runner and the mapping queue. Routes call <code>runner.run(...)</code> instead of chaining the services themselves.</p>
+<p class="note">Design lock: nothing here changes the patient report. Listing pending tests in the report itself would be a design change for the owner to approve. Until then they appear only on staff screens.</p>
+</div>
+<pre id="tree"></pre>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Supporting parts that keep it correct over time</h2>
+<div class="cards" id="support"></div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<h2>Rollout: the first phase fixes this class of bug</h2>
+<p>Each phase can ship on its own and passes <code>make check</code> before the next one starts.</p>
+<div class="phases" id="phases"></div>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stations=[
+ ['Ingest','LIS · upload',0],['Transform','+ catalog match',0],['Quality gate','issues decide',1],['Confirm','values frozen',0],
+ ['Rules engine','numbers, statuses',0],['AI advice','schema + retry',0],['Guard','medicines, diet',0],['Evaluation','4 checks + judge',0],['Release','report + PDF',0]];
+document.getElementById('st').innerHTML=stations.map((s,i)=>{
+ const x=20+i*136,cx=x+58,g=s[2];
+ const a=i<8?`<line x1="${x+118}" y1="128" x2="${x+134}" y2="128" stroke="#c9d6f2" stroke-width="2" marker-end="url(#ar)"/>`:'';
+ return `<rect x="${x}" y="80" width="116" height="96" rx="8" fill="#fff" stroke="${g?'#F5C04A':'none'}" stroke-width="3"/>`+
+ `<text x="${cx}" y="120" text-anchor="middle" fill="#0B1F4D" font-size="13" font-weight="700">${esc(s[0])}</text>`+
+ `<text x="${cx}" y="140" text-anchor="middle" fill="#4a5a7a" font-size="12">${esc(s[1])}</text>`+a;}).join('')+
+ `<text x="20" y="56" fill="#c9d6f2" font-size="13" font-weight="600">Python decides the data and every number</text>`+
+ `<text x="700" y="56" fill="#c9d6f2" font-size="13" font-weight="600">AI writes text only, and is gated</text>`+
+ `<line x1="694" y1="40" x2="694" y2="190" stroke="#c9d6f2" stroke-opacity=".4"/>`;
+
+const principles=[
+ ['Nothing is silent','A stage never drops a row or a value without an issue that says so: a blank value, an unknown name or an implausible number. Every issue has a code and a severity.'],
+ ['Issues decide the route','Severity, not the screen the user came from, decides what happens next: continue, staff review, or block. Upload and LIS follow the same path.'],
+ ['Numbers are frozen before AI','Values are confirmed and the rules snapshot is saved before any AI call. The AI and the evaluation read that snapshot and never change it.'],
+ ['Every report knows its versions','The catalog, rules engine, prompt, evaluation and model versions are stored on the report. A newer version marks the report stale instead of leaving it silently out of date.'],
+ ['Measured before shipping','A fixed set of de-identified cases runs on every prompt, model or catalog change. A drop in match rate or in evaluation results fails CI.']];
+document.getElementById('principles').innerHTML=principles.map(p=>`<div class="card"><h3>${esc(p[0])}</h3><p>${esc(p[1])}</p></div>`).join('');
+
+const checks=[
+ ['Identity','missing_patient_id, conflicting_patient_id','block','none'],
+ ['Completeness','test_pending','info','7 of 10 have no value yet'],
+ ['All tests pending','no_results','block','none'],
+ ['Catalog coverage','unmatched_test','review','Prolactin (before the fix)'],
+ ['Plausibility','implausible_value','review','Hb 55 g/dL (plausible 2 to 25)'],
+ ['Units','unit_unknown','review','none'],
+ ['Printed range','range_unparseable','info','Ferritin: "asjdhjkh"'],
+ ['Duplicates','conflicting_values','review','none'],
+ ['LIS flag vs our status','flag_disagrees','info','Hb flagged CH in the LIS'],
+ ['Upstream change','changed_upstream','review','none']];
+const sev={block:'p-block',review:'p-review',info:'p-info'};
+document.getElementById('checks').innerHTML=checks.map(c=>
+ `<tr><td data-l="Check">${esc(c[0])}</td><td data-l="Issue code"><code>${esc(c[1])}</code></td><td data-l="Severity"><span class="pill ${sev[c[2]]}">${c[2][0].toUpperCase()+c[2].slice(1)}</span></td><td data-l="In this order">${esc(c[3])}</td></tr>`).join('');
+
+document.getElementById('contract').textContent=`# app/pipeline/contracts.py
+Severity = Literal["block", "review", "info"]
+
+class Issue(BaseModel):
+    code: str            # stable, e.g. "unmatched_test"
+    severity: Severity
+    stage: str           # "quality", "rules", "evaluation", ...
+    ref: str | None      # row id or test code, never a value
+    resolved_by: str | None = None
+
+class StageResult(BaseModel, Generic[T]):
+    data: T
+    issues: list[Issue] = []
+    ms: int = 0
+
+class Versions(BaseModel):
+    catalog: str; engine: str; prompt: str
+    evaluation: str; model: str
+
+class PipelineRun(BaseModel):
+    report_id: str
+    source: Literal["lis", "upload"]
+    stages: dict[str, StageResult]
+    versions: Versions
+    status: Literal["ready", "needs_review",
+                    "blocked", "released"]`;
+
+document.getElementById('tree').textContent=`app/pipeline/
+  contracts.py     Issue, StageResult, Versions, PipelineRun
+  runner.py        runs stages in order; refuses AI while
+                   block/review issues are open
+  ingest/
+    lis.py         wraps app/etl (transform + load)
+    upload.py      wraps services/quick + extraction
+  quality/
+    checks.py      one pure function per check -> [Issue]
+    gate.py        severity -> continue | review | block
+  stages.py        thin wrappers:
+                     rules      -> services/rules/engine
+                     advice     -> services/ai/service
+                     evaluation -> ai_evaluation/evaluator
+  mapping_queue.py unmatched names, counted (no values)
+  rematch.py       re-match stored rows after a catalog change
+tests/
+  unit/test_quality_checks.py
+  eval/golden/*.json   de-identified cases + expectations`;
+
+const support=[
+ ['Mapping queue','Every unmatched test name from any source is counted by name only, never with a value. Admins see the most frequent ones and add a synonym or a new test with /new-analyte. Then the re-match job updates the stored rows.',1],
+ ['Re-match job','Re-runs catalog matching on stored rows that have no code, marks the reports affected as stale, and offers "Rebuild report". It never changes a report a doctor has approved without asking.',1],
+ ['Offline evaluation set','About 50 de-identified cases with the expected statuses, test codes, and phrases that must or must not appear. CI runs it when PROMPT_VERSION, the model or the catalog changes, and fails on a regression.',1],
+ ['Quality dashboard','Built from report_trace, with no patient data: match rate, pending-test rate, review rate, fallback rate, evaluation decisions, and p95 time per stage.',1],
+ ['Judge pre-filter','The three Python checks already run before the judge. If any of them finds a critical issue, skip the judge call: the result is FAIL either way, and it saves about 7 s and the judge tokens.',0],
+ ['Controlled regenerate (optional)','For REGENERATE only, allow one new attempt within a fixed token budget. Off by default; the current rule (no automatic retry, use the fallback) stays the safe default.',0]];
+document.getElementById('support').innerHTML=support.map(s=>`<div class="card"><h3>${esc(s[0])}${s[2]?'<span class="new">new</span>':''}</h3><p>${esc(s[1])}</p></div>`).join('');
+
+const phases=[
+ ['Phase 1: stop silent drops','small, highest value',['Issue and StageResult contract','Quality gate with the 10 checks','LIS Generate goes through review when issues are open','Pending and unmatched tests listed on the LIS page'],1],
+ ['Phase 2: keep reports current','small',['Versions stamped on every report','Stale flag and "Rebuild report"','Re-match job','Mapping queue screen for admins'],0],
+ ['Phase 3: measure it','medium',['Golden evaluation set in tests/eval','CI job for prompt, model and catalog changes','Quality dashboard from report_trace'],0],
+ ['Phase 4: speed and polish','optional',['Judge pre-filter','Controlled regenerate behind a setting','Runner used by every route'],0]];
+document.getElementById('phases').innerHTML=phases.map(p=>`<div class="phase${p[3]?' first':''}"><h3>${esc(p[0])}</h3><div class="when">${esc(p[1])}</div><ul>${p[2].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+}
+</script>
+</body>
+</html>

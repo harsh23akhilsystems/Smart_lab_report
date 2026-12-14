@@ -1,22 +1,26 @@
 # Spec — Data Model
 
-SQLAlchemy 2 (typed `Mapped[...]`) in `app/models/__init__.py`, migrated with Alembic (`render_as_batch=True` for SQLite).
-SQLite in development, PostgreSQL in production. IDs are 32-char hex UUIDs. Timestamps are UTC.
+MongoDB is the only database (`MONGODB_URL` / `MONGODB_DB`). Models are keyword-only dataclasses in
+`app/models/__init__.py`, one kind each (`@model("reports")`) in the database `smart_lab_report`, one collection per kind
+(`app/connections/app_db.py`). `app/db.py` maps them to documents (`_id` = the model's `id`, a 32-char hex UUID;
+enums stored as their value; `date` as ISO text; timestamps UTC) and provides the session: changes stay in memory
+until `commit()`, reads see the session's own unsaved changes, one Python object per document per session, links
+(`report.patient`, `report.results`, …) read through the session in insertion order (`_seq`).
+Indexes and unique keys (`users.email`, `reports.public_ref`) are created on start-up (`ensure_indexes`).
+
+Uploaded files are **not stored**: they are read in memory and only the values are saved (`lab_results`).
+There are no file, chunk, prescription, audit or ETL kinds (removed 2026-12-08; their data was deleted after a
+backup).
 
 ```mermaid
 erDiagram
     User ||--o{ Patient : owns
     Patient ||--o{ Report : has
-    Report ||--o{ UploadedFile : has
     Report ||--o{ LabResult : has
-    UploadedFile ||--o{ LabResult : "extracted from"
     Report ||--o{ Consultation : has
-    Report ||--o{ Prescription : has
-    User ||--o{ Prescription : signs
-    User ||--o{ AuditLog : performs
 ```
 
-## Tables
+## Kinds
 
 ### `users`
 | Column | Type | Notes |
@@ -27,7 +31,6 @@ erDiagram
 | name | str | |
 | role | enum `patient/staff/doctor/admin` | |
 | registration_no | str? | doctors |
-| signature_path | str? | encrypted storage key, doctors |
 | created_at | datetime | |
 
 ### `patients`
@@ -48,15 +51,13 @@ diet_preference (`veg/nonveg/eggetarian/vegan`), region?, allergies (JSON list),
 | activity_level | str | sedentary/light/moderate/active |
 | language | str | `en` / `hi` |
 | rules_snapshot | JSON? | `RulesResult`, frozen at generation |
-| generated_at / approved_at | datetime? | first generation; doctor approval |
+| generated_at | datetime? | first generation |
+| approved_at | datetime? | doctor approval → cover line **Consultation: Yes** (cleared on reopen) |
+| downloaded_at | datetime? | first PDF download → cover line **Downloaded: Yes** |
 | created_at / updated_at | datetime | |
 
-### `uploaded_files`
-id, report_id, original_name, mime_type, size_bytes, storage_key (encrypted blob), sha256, sample_date?,
-is_current (False = previous report used for trends), extraction_method (`pdf_text/ocr`), created_at.
-
 ### `lab_results`
-id, report_id, file_id?, analyte_code? (null = unmatched), raw_name, value?, value_text?, unit?, ref_low?, ref_high?,
+id, report_id, analyte_code? (null = unmatched), raw_name, value?, value_text?, unit?, ref_low?, ref_high?,
 ref_text?, sample_date?, source (`pdf_text/ocr/ai_structured/manual`), confirmed, is_current (False = previous report),
 low_confidence, warnings (JSON list), row_order.
 
@@ -65,24 +66,23 @@ id, report_id, output (JSON `ConsultationOutput`), input_hash (sha256 of de-iden
 is_fallback, guard_triggered, doctor_edited, is_active, created_at. At most one active row per report.
 
 ### `ai_usage`
-id, report_id? (plain indexed column, not a foreign key: tokens stay counted after a report is deleted),
+id, report_id? (kept after the report is deleted, so tokens stay counted),
 purpose (`consultation|extract|structure`), part?, provider, model, outcome, requests, input_tokens,
 output_tokens, cached_input_tokens, latency_ms, created_at. Counts only, no prompts or output.
 See `docs/specs/ai-consultation.md` §9.
 
-### `prescriptions`
-id, report_id, doctor_id → users, items (JSON list of `{medicine, dose, frequency, duration, timing_with_food, instructions}`),
-drug_food_caution?, doctor_name, registration_no, signature_path, signed_at?, created_at.
-
-### `audit_logs`
-id, actor_id?, action, entity_type, entity_id, diff (JSON, PHI-minimal), created_at. Append-only.
+### `report_trace` (derived view)
+One readable document per report (`_id` = report id), rebuilt by `make mongo-sync` (`scripts/mongo_sync.py`) from the
+kinds above, plus latency entries written live by the app. Never holds password hashes. See the mongodb-tracing skill.
 
 ## Deletion
 
-Deleting a report hard-deletes its files (storage + rows), lab results, consultations and prescriptions.
-Audit log and `ai_usage` rows stay. Deleting a patient cascades to all their reports.
+Deleting a report hard-deletes its lab results and consultations. `ai_usage` rows stay. Deleting a patient cascades
+to all their reports.
 
-## Migrations
+## Schema changes
 
-- After model changes: `uv run alembic revision --autogenerate -m "<msg>"`, review the script, `make migrate`.
+- No migrations: add the field with a default to the model; documents saved before simply get that default
+  when loaded. Renaming or removing a field needs a one-off script that updates the documents.
+- A new query pattern used often → add an index in `app/db.py` `ensure_indexes()`.
 - Update this doc in the same change.

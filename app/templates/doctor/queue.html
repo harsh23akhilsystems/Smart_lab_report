@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="text-2xl font-bold">Doctor review queue</h1>
 {% if request.query_params.get("msg") %}<p class="notice mt-4" role="status">{{ request.query_params.get("msg") }}</p>{% endif %}
-{% if not profile_ok %}<p class="notice-alert mt-4">Add your registration number and signature in <a class="font-semibold underline" href="/doctor/profile">your profile</a> before approving reports.</p>{% endif %}
+{% if not profile_ok %}<p class="notice-alert mt-4">Add your registration number in <a class="font-semibold underline" href="/doctor/profile">your profile</a> before approving reports.</p>{% endif %}
 <div class="card mt-6 overflow-x-auto !p-0">
   <table class="tbl">
     <thead><tr><th>Report</th><th>Patient</th><th>Out of range</th><th>Score</th><th>Problems</th><th>Waiting since</th><th></th></tr></thead>

@@ -10,7 +10,7 @@ that never reached a report (for example an upload with no readable values) go t
         ...                      # every `stage(...)` inside is recorded with its duration
         trace.set_report(report)
 
-Active only when MONGODB_URL is set (.env.local). The document holds stage names, durations, counts and
+Active unless LATENCY_TRACE=false (tests turn it off). The document holds stage names, durations, counts and
 AI timing/caching facts (model, part latencies, cache hits): never report contents, names, prompts or
 AI output. Each latency entry carries tenant_id, facility_id (from settings), kind, status
 (success / fallback / error), model, latency_ms and error (type, plus the message only for errors
@@ -24,7 +24,6 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from functools import lru_cache
 from typing import Any
 
 from app.config import get_settings
@@ -110,15 +109,10 @@ class LatencyTrace:
         }
 
 
-@lru_cache(maxsize=1)
 def _collection() -> Any:
-    from pymongo import MongoClient
+    from app.connections.app_db import kind_database
 
-    s = get_settings()
-    client: MongoClient[dict[str, Any]] = MongoClient(
-        s.mongodb_url, serverSelectionTimeoutMS=2000, connectTimeoutMS=2000, tz_aware=True
-    )
-    return client[s.mongodb_db][COLLECTION]
+    return kind_database()[COLLECTION]
 
 
 def save_update(doc: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -143,7 +137,7 @@ def _save(doc: dict[str, Any]) -> None:
 
 
 def enabled() -> bool:
-    return bool(get_settings().mongodb_url)
+    return get_settings().latency_trace
 
 
 @contextmanager

@@ -77,6 +77,12 @@ def test_noise_lines_skipped(line: str) -> None:
         ("Free T4, Serum", "FT4"),
         ("HbAic", "HBA1C"),
         ("Glucose", None),
+        ("Prolactin", "PRL"),
+        ("Serum Prolactin", "PRL"),
+        ("C-Reactive Protein (CRP)", "CRP"),  # standard CRP, not the heart-risk hs-CRP
+        ("CRP, Serum", "CRP"),
+        ("hs-CRP", "HSCRP"),
+        ("High Sensitivity CRP", "HSCRP"),
     ],
 )
 def test_match_code(raw: str, code: str | None) -> None:
@@ -154,3 +160,31 @@ def test_patient_info_from_header(text: str, expected: tuple) -> None:  # type: 
 
     i = extract_patient_info(text)
     assert (i.name, i.age, i.gender) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Platelet Count 2,45,000 /cumm 150000 - 410000",
+        "Platelets 245000 /cumm",
+        "Platelet count 245000 cells/µL",
+        "Platelets 1.5 lakh /cumm 150000-410000",
+    ],
+)
+def test_deidentify_keeps_six_digit_lab_counts(line: str) -> None:
+    """Regression: 6-digit platelet counts and ranges were masked as postcodes, so the AI reader's correct
+    values were then dropped as "not in the report"."""
+    assert deidentify(line, None) == line
+
+
+@pytest.mark.parametrize(
+    ("line", "pin"),
+    [
+        ("Pin: 560034", "560034"),
+        ("TSH 13.4 mg 560034", "560034"),  # a lab line, but not a count or a range
+        ("Flat 12, Shanti Nagar, Pune 411001 Hb 12 g/dL", "411001"),  # an address with a lab value
+        ("Address: 12 MG Road 110001", "110001"),
+    ],
+)
+def test_deidentify_still_masks_postcodes(line: str, pin: str) -> None:
+    assert pin not in deidentify(line, None)

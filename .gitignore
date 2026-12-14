@@ -14,8 +14,6 @@ __pycache__/
 # Local data (PHI) — never commit
 *.db
 *.db-journal
-uploads/*
-!uploads/.gitkeep
 generated_pdfs/
 
 # Build output

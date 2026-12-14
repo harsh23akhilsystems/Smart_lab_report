@@ -12,7 +12,7 @@ from app.services.timing import note, stage
 
 def test_collects_stages_and_ai_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     saved: list[dict[str, Any]] = []
-    monkeypatch.setattr(get_settings(), "mongodb_url", "mongodb://example.invalid/")
+    monkeypatch.setattr(get_settings(), "latency_trace", True)
     monkeypatch.setattr(latency_trace._writer, "submit", lambda fn, doc: saved.append(doc))
     with latency_trace.collect("quick_report") as trace:
         with stage("quick.parse", lines=3):
@@ -30,10 +30,10 @@ def test_collects_stages_and_ai_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert doc["ai"] == {"advice_cache": "miss", "ai_advice_ms": 1234} and doc["ok"] is True
 
 
-def test_nothing_saved_without_mongodb(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_nothing_saved_when_tracing_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     saved: list[Any] = []
     monkeypatch.setattr(latency_trace._writer, "submit", lambda fn, doc: saved.append(doc))
-    assert not get_settings().mongodb_url  # tests never write traces
+    assert not get_settings().latency_trace  # tests never write traces
     with latency_trace.collect("generate"), stage("report.rules"):
         pass
     assert saved == []
@@ -41,7 +41,7 @@ def test_nothing_saved_without_mongodb(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_failed_request_is_marked(monkeypatch: pytest.MonkeyPatch) -> None:
     saved: list[dict[str, Any]] = []
-    monkeypatch.setattr(get_settings(), "mongodb_url", "mongodb://example.invalid/")
+    monkeypatch.setattr(get_settings(), "latency_trace", True)
     monkeypatch.setattr(latency_trace._writer, "submit", lambda fn, doc: saved.append(doc))
     with pytest.raises(ValueError), latency_trace.collect("generate"), stage("report.rules"):
         raise ValueError("boom")
@@ -58,7 +58,7 @@ def test_trace_has_tenant_status_model_latency_error(monkeypatch: pytest.MonkeyP
 
     s = get_settings()
     saved: list[dict[str, Any]] = []
-    monkeypatch.setattr(s, "mongodb_url", "mongodb://example.invalid/")
+    monkeypatch.setattr(s, "latency_trace", True)
     monkeypatch.setattr(s, "tenant_id", "lab-group-1")
     monkeypatch.setattr(s, "facility_id", "branch-7")
     monkeypatch.setattr(latency_trace._writer, "submit", lambda fn, doc: saved.append(doc))

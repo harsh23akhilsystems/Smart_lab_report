@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Parameters · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+  <h1 class="text-2xl font-bold">Parameters</h1>
+  <p class="mt-2 text-sm text-slate-600">Every setting the app reads from <code>.env</code> and <code>.env.local</code>, with a short summary. Keys, passwords and connection strings are hidden. To change a value, edit the env file and restart the app.</p>
+  {% for title, intro, rows in groups %}
+  <section class="card mt-6 overflow-x-auto !p-0" aria-labelledby="g-{{ loop.index }}">
+    <div class="px-5 pt-5">
+      <h2 id="g-{{ loop.index }}" class="text-lg font-semibold">{{ title }}</h2>
+      <p class="text-sm text-slate-600">{{ intro }}</p>
+    </div>
+    <table class="tbl mt-3">
+      <thead><tr><th>Parameter</th><th>What it does</th><th>Default</th><th>Current</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="whitespace-nowrap font-medium"><code>{{ r.name }}</code></td>
+          <td>{{ r.summary }}</td>
+          <td class="whitespace-nowrap text-slate-500">{{ r.default }}</td>
+          <td class="whitespace-nowrap">{% if r.is_set %}<span class="font-medium text-success">● {{ r.current }}</span>{% else %}<span class="text-slate-500">○ not set</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

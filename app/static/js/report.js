@@ -32,8 +32,6 @@
     const wrap = document.getElementById("bodymap");
     if (!wrap) return;
     const tilt = wrap.querySelector(".bm-tilt");
-    const svg = wrap.querySelector(".hb-svg");
-    const triggers = document.querySelectorAll("[data-cat]");
 
     // simple non-diagnostic one-line explanations per category
     const EXPLANATIONS = {
@@ -57,6 +55,7 @@
     let scale = 1;      // zoom factor
 
     function applyTransform() {
+      const svg = wrap.querySelector(".hb-svg"); // re-queried: the body view switch replaces the SVG
       if (!tilt || !svg) return;
       tilt.style.transform = `rotateY(${rotation}deg)`;
       svg.style.transform = `scale(${scale})`;
@@ -103,23 +102,43 @@
       live.textContent = text;
     }
 
-    triggers.forEach((el) => {
-      el.addEventListener("click", () => activate(el.dataset.cat, true, true));
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          activate(el.dataset.cat, true, true);
-        }
-      });
-      // tooltip: show simple explanation on focus / hover
-      el.addEventListener("focus", () => showTooltip(el));
-      el.addEventListener("mouseenter", () => showTooltip(el));
-      el.addEventListener("blur", hideTooltip);
-      el.addEventListener("mouseleave", hideTooltip);
+    // Event delegation: the body figure can be swapped (body view switch), so listen on the document.
+    const catOf = (e) => (e.target instanceof Element ? e.target.closest("[data-cat]") : null);
+    document.addEventListener("click", (e) => {
+      const el = catOf(e);
+      if (el) activate(el.dataset.cat, true, true);
     });
+    document.addEventListener("keydown", (e) => {
+      const el = catOf(e);
+      if (el && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        activate(el.dataset.cat, true, true);
+      }
+    });
+    // tooltip: show simple explanation on focus / hover
+    let tipFor = null;
+    const enter = (e) => {
+      const el = catOf(e);
+      if (el && el !== tipFor) { hideTooltip(); tipFor = el; showTooltip(el); }
+    };
+    const leave = (e) => {
+      const el = catOf(e);
+      const to = e.relatedTarget instanceof Element ? e.relatedTarget.closest("[data-cat]") : null;
+      if (el && to !== el) { tipFor = null; hideTooltip(); }
+    };
+    document.addEventListener("mouseover", enter);
+    document.addEventListener("focusin", enter);
+    document.addEventListener("mouseout", leave);
+    document.addEventListener("focusout", leave);
 
     const first = document.querySelector('.hb-chip[aria-selected="true"]');
     if (first) activate(first.dataset.cat, false, false);
+
+    initStyleSwitch(wrap, tilt, () => {
+      const cur = document.querySelector('.hb-chip[aria-selected="true"]');
+      if (cur) activate(cur.dataset.cat, false, false);
+      applyTransform();
+    });
 
     // pointer tilt (existing 3D feel) — disabled under reduced motion
     if (tilt && !reduceMotion && pointerFine) {
@@ -212,6 +231,84 @@
       if (tip) tip.remove();
       document.querySelectorAll("[data-cat]").forEach((e) => e.removeAttribute("aria-describedby"));
     }
+  }
+
+  // ─────────────────────────── body view switch ───────────────────────────
+  // Swaps only the figure: GET /report/<id>/body-map?style=… returns the server-rendered SVG (same icons,
+  // links and colours). The hologram markup from the page is kept, so switching back needs no request.
+  const STYLE_KEY = "slr.bodyStyle";
+  function initStyleSwitch(wrap, tilt, after) {
+    const group = document.getElementById("bm-styles");
+    const reportId = wrap.dataset.reportId;
+    if (!group || !tilt || !reportId) return;
+    const status = group.querySelector(".bm-style-status");
+    const buttons = Array.from(group.querySelectorAll("[data-bm-style]"));
+    const cache = new Map([["hologram", tilt.innerHTML]]);
+    let pending = 0;
+
+    function mark(style) {
+      buttons.forEach((b) => {
+        const on = b.dataset.bmStyle === style;
+        b.setAttribute("aria-checked", String(on));
+        b.setAttribute("aria-pressed", String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    }
+    function show(style, markup) {
+      tilt.innerHTML = markup; // server-rendered SVG from our own origin (autoescaped Jinja/markupsafe)
+      mark(style);
+      after();
+    }
+    async function choose(style) {
+      if (!buttons.some((b) => b.dataset.bmStyle === style)) style = "hologram";
+      const id = ++pending;
+      if (cache.has(style)) {
+        status.textContent = "";
+        show(style, cache.get(style));
+      } else {
+        status.textContent = status.dataset.loading || "";
+        wrap.setAttribute("aria-busy", "true");
+        mark(style);
+        try {
+          const res = await fetch(`/report/${encodeURIComponent(reportId)}/body-map?style=${encodeURIComponent(style)}`,
+            { credentials: "same-origin", headers: { Accept: "image/svg+xml, text/html" } });
+          if (!res.ok) throw new Error(String(res.status));
+          const markup = await res.text();
+          cache.set(style, markup);
+          if (id !== pending) return; // a newer choice won
+          status.textContent = "";
+          show(style, markup);
+        } catch (_) {
+          if (id !== pending) return;
+          status.textContent = status.dataset.error || "";
+          show("hologram", cache.get("hologram"));
+          style = "hologram";
+        } finally {
+          if (id === pending) wrap.removeAttribute("aria-busy");
+        }
+      }
+      try { localStorage.setItem(STYLE_KEY, style); } catch (_) { /* storage blocked */ }
+    }
+
+    group.addEventListener("click", (e) => {
+      const b = e.target instanceof Element ? e.target.closest("[data-bm-style]") : null;
+      if (b) choose(b.dataset.bmStyle);
+    });
+    group.addEventListener("keydown", (e) => { // radiogroup: arrow keys move the choice
+      const i = buttons.indexOf(document.activeElement);
+      if (i < 0) return;
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = buttons[(i + step + buttons.length) % buttons.length];
+      next.focus();
+      choose(next.dataset.bmStyle);
+    });
+
+    let saved = "hologram";
+    try { saved = localStorage.getItem(STYLE_KEY) || "hologram"; } catch (_) { /* storage blocked */ }
+    mark("hologram");
+    if (saved !== "hologram") choose(saved);
   }
 
   // ─────────────────────────── reveal animations ───────────────────────────

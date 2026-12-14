@@ -1,15 +1,15 @@
 """HTML pages: home/wizard, report list, smart report (web/print), PDF download."""
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from app.config import get_settings
 from app.i18n import LANGS
 from app.limiter import limiter
-from app.models import Patient, Report, Role, User
+from app.models import Report, Role, User
 from app.schemas import PROBLEMS
 from app.security import (
     CSRF,
@@ -20,15 +20,32 @@ from app.security import (
     optional_user,
     read_token,
     sign_token,
+    visible_reports,
 )
+from app.services.ai import inspector
+from app.services.bodymap import styles as body_styles
+from app.services.bodymap.categories import category_states
 from app.services.demo import DEMO_PATIENT, create_sample_report
 from app.services.latency_trace import collect
 from app.services.pdf.export import export_pdf, inline_css
 from app.services.report.generate import render_context
+from app.services.rules.models import RulesResult
 from app.services.timing import stage
 from app.web import templates
 
 router = APIRouter()
+# Who may open the dev-only AI inspector: an AI response can hold doctor-only notes, so never patients.
+INSPECTOR_ROLES = (Role.STAFF, Role.DOCTOR, Role.ADMIN)
+
+
+def _may_inspect(user: User) -> bool:
+    """Development only. With AUTH_DISABLED every "View as" role is the developer at the keyboard, so the
+    panel shows for all of them; with real sign-in, staff/doctor/admin only."""
+    if not inspector.inspector_enabled():
+        return False
+    return get_settings().auth_disabled or user.role in INSPECTOR_ROLES
+
+
 PDF_SALT = "report-pdf"
 PDF_TTL_S = 300
 
@@ -77,10 +94,7 @@ def demo_sample_report(user: CurrentUser, db: DB) -> Response:
 
 @router.get("/reports", response_class=HTMLResponse)
 def reports_page(request: Request, user: CurrentUser, db: DB, deleted: int = 0) -> Response:
-    q = select(Report).order_by(Report.created_at.desc()).limit(200)
-    if user.role == Role.PATIENT:
-        q = q.join(Patient).where(Patient.owner_user_id == user.id)
-    rows = list(db.scalars(q))
+    rows = visible_reports(db, user)
     return templates.TemplateResponse(
         request, "reports/list.html", {"reports": rows, "deleted": bool(deleted)}
     )
@@ -103,8 +117,46 @@ def report_web(request: Request, report_id: str, user: CurrentUser, db: DB) -> R
         can_delete=user.role in (Role.ADMIN, Role.STAFF)
         or (user.role == Role.PATIENT and report.patient.owner_user_id == user.id),
         flash=request.query_params.get("msg"),
+        ai_inspector_url=(f"/report/{report.id}/ai-calls" if _may_inspect(user) else None),
     )
     return templates.TemplateResponse(request, "report/web.html", ctx)
+
+
+@router.get("/report/{report_id}/ai-calls")
+def report_ai_calls(report_id: str, user: CurrentUser, db: DB) -> Response:
+    """Dev-only AI inspector: each AI call's exact request body and raw response for this report.
+
+    Development only (production refuses AI_INSPECTOR); staff/doctor/admin, or any "View as" role when
+    AUTH_DISABLED is on; from memory only.
+    """
+    if not _may_inspect(user):
+        raise HTTPException(404, "Not found.")
+    report = get_report_for(db, report_id, user)
+    calls = inspector.as_json(inspector.calls_for(report.id))
+    rebuilt = not calls
+    if rebuilt:  # server restarted/reloaded since: rebuild the requests from the saved report
+        from app.services.ai.inspector_rebuild import rebuilt_calls
+
+        calls = rebuilt_calls(db, report)
+    return JSONResponse(
+        {"calls": calls, "rebuilt": rebuilt and bool(calls)},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.get("/report/{report_id}/body-map", response_class=HTMLResponse)
+@limiter.limit("30/minute")  # 3D styles render on the server (cached after the first view)
+def report_body_map(
+    request: Request, report_id: str, user: CurrentUser, db: DB, style: str = "hologram"
+) -> Response:
+    """The report's body map in another style (web switch). Same data, only the figure differs."""
+    report = get_report_for(db, report_id, user)
+    if report.rules_snapshot is None or style not in body_styles.KEYS:
+        raise HTTPException(404, "Not found.")
+    states = category_states(RulesResult.model_validate(report.rules_snapshot).results)
+    with stage(f"report.body_map.{style}"):
+        svg = body_styles.render(style, states, report.patient.gender)
+    return HTMLResponse(svg, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/report/{report_id}/print", response_class=HTMLResponse)
@@ -134,6 +186,8 @@ async def report_pdf(request: Request, token: str, user: CurrentUser, db: DB) ->
     if report.rules_snapshot is None:
         return Response("Report not generated yet.", status_code=409)
     lang = data.get("l", "en")
+    if report.downloaded_at is None:  # the PDF being downloaded now shows "Downloaded: yes"
+        report.downloaded_at = datetime.now(UTC)
 
     def build(page_map: dict[str, int] | None) -> dict[str, Any]:
         return render_context(db, report, lang=lang, mode="print", page_map=page_map)
@@ -141,6 +195,7 @@ async def report_pdf(request: Request, token: str, user: CurrentUser, db: DB) ->
     with collect("pdf_export") as trace, stage("pdf.export"):
         trace.set_report(report)
         pdf = await export_pdf(build)
+    db.commit()
     return Response(
         pdf,
         media_type="application/pdf",

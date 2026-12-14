@@ -39,34 +39,6 @@
   {% else %}<p class="mt-2 text-sm text-slate-500">No AI considerations available{% if cons and cons.is_fallback %} (AI was unavailable; standard guidance was used){% endif %}.</p>{% endif %}
 </div>
 
-<form id="rx" method="post" action="/doctor/reports/{{ report.id }}/prescription" class="card mt-4">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <h2 class="text-base font-bold">Prescription</h2>
-  <p class="text-sm text-slate-600">Only what you enter here appears in the patient's report, after you approve and sign.</p>
-  <div class="mt-3 overflow-x-auto">
-  <table class="tbl min-w-[900px]">
-    <thead><tr><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Timing with food</th><th>Instructions</th><th></th></tr></thead>
-    <tbody id="rx-rows">
-    {% for it in rx_items %}
-      <tr>
-        <td><input class="input !py-1" name="medicine" value="{{ it.medicine or '' }}" aria-label="Medicine"></td>
-        <td><input class="input !py-1 w-28" name="dose" value="{{ it.dose or '' }}" aria-label="Dose"></td>
-        <td><select class="input !py-1" name="frequency" aria-label="Frequency">{% for f in frequencies %}<option {% if it.frequency == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></td>
-        <td><input class="input !py-1 w-28" name="duration" value="{{ it.duration or '' }}" placeholder="e.g. 3 months" aria-label="Duration"></td>
-        <td><select class="input !py-1" name="timing_with_food" aria-label="Timing">{% for f in timings %}<option {% if it.timing_with_food == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></td>
-        <td><input class="input !py-1" name="instructions" value="{{ it.instructions or '' }}" aria-label="Instructions"></td>
-        <td><button type="button" class="text-red-700" data-rx-remove aria-label="Remove row">✕</button></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  <button type="button" id="rx-add" class="btn-secondary mt-2">+ Add medicine</button>
-  <div class="mt-4"><label class="label" for="drug_food_caution">Drug–food caution</label>
-    <textarea class="input" id="drug_food_caution" name="drug_food_caution" rows="2" maxlength="1000" placeholder="e.g. Take thyroid tablet on an empty stomach, 30–60 min before breakfast">{{ rx.drug_food_caution if rx and rx.drug_food_caution else '' }}</textarea></div>
-  <button class="btn-primary mt-4">Save prescription</button>
-</form>
-
 {% if advice %}
 <form id="advice" method="post" action="/doctor/reports/{{ report.id }}/advice" class="card mt-4 space-y-4">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -86,14 +58,14 @@
 
 <div class="card mt-4 flex flex-wrap items-center justify-between gap-4">
   <div><p class="font-semibold text-navy">Status: {{ report.status.value.replace("_", " ").title() }}</p>
-  <p class="text-sm text-slate-600">Approving stores your name, registration number, date and signature, and shows the prescription to the patient.</p></div>
+  <p class="text-sm text-slate-600">Approving stores your name, registration number and the approval date. The patient report then shows “Consultation: yes”.</p></div>
   {% if report.status.value == "AWAITING_DOCTOR_REVIEW" %}
-  <form method="post" action="/doctor/reports/{{ report.id }}/approve" data-confirm="Approve and sign this report? Save the prescription first if you changed it.">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-primary" {% if not profile_ok %}disabled title="Complete your profile first"{% endif %}>✓ Approve & Sign</button></form>
+  <form method="post" action="/doctor/reports/{{ report.id }}/approve" data-confirm="Approve this report?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-primary" {% if not profile_ok %}disabled title="Complete your profile first"{% endif %}>✓ Approve</button></form>
   {% elif report.status.value == "DOCTOR_APPROVED" %}
-  <form method="post" action="/doctor/reports/{{ report.id }}/reopen" data-confirm="Reopen this report? The prescription will be hidden from the patient until you approve again.">
+  <form method="post" action="/doctor/reports/{{ report.id }}/reopen" data-confirm="Reopen this report? The patient report will show “Consultation: no” until you approve again.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary">Reopen for changes</button></form>
   {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/common.js" defer></script><script src="/static/js/doctor.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/common.js') }}" defer></script>{% endblock %}

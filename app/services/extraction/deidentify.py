@@ -1,6 +1,6 @@
 """Remove personal identifiers from report text before it leaves the server.
 
-See docs/specs/extraction-pipeline.md §6. Any text sent to Groq MUST pass through `deidentify`.
+See docs/specs/extraction-pipeline.md §6. Any text sent to the AI MUST pass through `deidentify`.
 """
 
 import re
@@ -37,6 +37,24 @@ _ADDRESS = re.compile(
 _LAB_UNIT = re.compile(r"\d\s*(mg|g/|%|u/l|iu|mmol|meq|fl\b|pg|ng|µ|/c|/hpf|thou|lakh|cells|ml/)", re.I)
 
 MASK = "[REDACTED]"
+# A 6-digit number that is a lab count, not a postcode: right before a count unit ("245000 /cumm",
+# "150000 cells/µL") or one end of a numeric range ("150000 - 410000"). Only on lines that are not addresses.
+_COUNT_AFTER = re.compile(r"\s*(?:/\s*(?:c|u|µ|mm)|cells|x\s*10|lakh)", re.I)
+_RANGE_AROUND = re.compile(r"(?:\d\s*[-–]\s*$)|(?:^\s*[-–]\s*\d)")
+
+
+def _mask_pin(line: str) -> str:
+    """Mask 6-digit numbers (postcodes), except lab counts and ranges on a lab-result line."""
+    lab_line = bool(_LAB_UNIT.search(line)) and not _ADDRESS.search(line)
+
+    def repl(m: re.Match[str]) -> str:
+        if lab_line:
+            after, before = line[m.end() : m.end() + 12], line[max(0, m.start() - 12) : m.start()]
+            if _COUNT_AFTER.match(after) or _RANGE_AROUND.search(before) or _RANGE_AROUND.match(after):
+                return m.group(0)
+        return MASK
+
+    return _PIN.sub(repl, line)
 
 
 def deidentify(text: str, patient_name: str | None = None) -> str:
@@ -53,7 +71,7 @@ def deidentify(text: str, patient_name: str | None = None) -> str:
         line = _LANDLINE.sub(MASK, line)
         line = _LONG_ID.sub(MASK, line)
         line = _SPACED_PIN.sub(r"\1" + MASK, line)
-        line = _PIN.sub(MASK, line)
+        line = _mask_pin(line)
         line = _DOCTOR.sub(MASK, line)
         for tok in name_tokens:
             line = re.sub(rf"\b{re.escape(tok)}\b", MASK, line, flags=re.I)

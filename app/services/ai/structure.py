@@ -1,4 +1,4 @@
-"""Optional Groq help for lab lines the regex parser could not read. extraction-pipeline.md §4.
+"""Optional AI help for lab lines the regex parser could not read. extraction-pipeline.md §4.
 
 Input is de-identified first. Output rows are only kept when they match the analyte catalog,
 and they are always shown to the user in step 4 before use.

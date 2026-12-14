@@ -1,11 +1,11 @@
 ---
 name: ai-consultation
-description: Use when changing the AI consultation (the advice the AI writes; works the same for Anthropic Claude - the current provider - OpenAI or Groq) - the system prompt, the ConsultationOutput schema or its parallel parts, the input builder, retries/fallbacks, caching or the medicine guard (app/services/ai/). Ensures PII rules, determinism, caching and re-validation stay correct.
+description: Use when changing the AI consultation (the advice the AI writes; uses Anthropic Claude, the only provider) - the system prompt, the ConsultationOutput schema or its parallel parts, the input builder, retries/fallbacks, caching or the medicine guard (app/services/ai/). Ensures PII rules, determinism, caching and re-validation stay correct.
 ---
 
 # Change the AI consultation safely
 
-The same rules apply to every provider (`AI_PROVIDER=anthropic | openai | groq`; this project uses Claude).
+The app uses one provider: Anthropic Claude (`AI_PROVIDER=anthropic`).
 Spec: `docs/specs/ai-consultation.md`. Code: `app/services/ai/`. Switching or adding a provider → `ai-provider` skill.
 
 ## How it works now (read before changing)

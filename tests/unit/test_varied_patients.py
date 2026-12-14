@@ -9,7 +9,6 @@ import re
 from typing import Any
 
 import pytest
-from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import Role, User
@@ -46,7 +45,7 @@ PATIENTS: dict[str, dict[str, Any]] = {
 
 
 def _user(db: Any) -> User:
-    u = db.scalar(select(User).where(User.email == "varied@test.local"))
+    u = db.first(User, email="varied@test.local")
     if u is None:
         u = User(
             email="varied@test.local", name="QA", role=Role.PATIENT, password_hash=hash_password("x" * 12)

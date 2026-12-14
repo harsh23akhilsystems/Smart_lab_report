@@ -10,8 +10,8 @@ import re
 import socket
 import subprocess
 import sys
-import tempfile
 import time
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -36,20 +36,16 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
-    tmp = tempfile.mkdtemp(prefix="augastam-e2e-")
     port = _free_port()
     env = {
         **os.environ,
         "APP_ENV": "development",
-        "DATABASE_URL": f"sqlite:///{tmp}/e2e.db",
-        "UPLOAD_DIR": f"{tmp}/uploads",
-        "GROQ_API_KEY": "",
+        "MONGODB_DB": f"slr_e2e_{uuid.uuid4().hex[:10]}",  # throwaway database, dropped below
+        "LATENCY_TRACE": "false",
+        "ANTHROPIC_API_KEY": "",  # e2e never calls the real AI
         "APP_BASE_URL": f"http://127.0.0.1:{port}",
     }
     py = sys.executable
-    subprocess.run(
-        [py, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True, capture_output=True
-    )
     subprocess.run([py, "-m", "app.cli.seed"], cwd=ROOT, env=env, check=True, capture_output=True)
     proc = subprocess.Popen(
         [py, "-m", "uvicorn", "app.main:app", "--port", str(port)],
@@ -71,6 +67,9 @@ def server() -> Iterator[str]:
     yield base
     proc.terminate()
     proc.wait(10)
+    from pymongo import MongoClient
+
+    MongoClient(env.get("MONGODB_URL", "mongodb://localhost:27017/")).drop_database(env["MONGODB_DB"])
 
 
 def _login(page: Page, base: str, email: str) -> None:
@@ -146,6 +145,22 @@ def test_upload_to_pdf_and_doctor_approval(server: str) -> None:
         assert "E2E-MED" not in page.content()
         page.screenshot(path=str(OUT / "04-report-web.png"), full_page=True)
 
+        # body view switch (web only): every style keeps the clickable categories; the PDF keeps the hologram
+        bm = page.locator("#bodymap")
+        for style in ("illustration", "linedrawing"):
+            page.click(f'[data-bm-style="{style}"]')
+            expect(page.locator(f'[data-bm-style="{style}"]')).to_have_attribute("aria-checked", "true")
+            expect(bm).not_to_have_attribute("aria-busy", "true", timeout=60000)
+            assert page.locator(".hb-cat[data-cat]").count() == 14
+            bm.screenshot(path=str(OUT / f"04-bodymap-{style}.png"))
+        page.locator('.hb-cat[data-cat="liver"]').click()  # delegated handlers work on the new figure
+        expect(page.locator("#bm-panel-liver")).to_be_visible()
+        assert "is-active" in (page.locator('.hb-hl[data-hl="liver"]').get_attribute("class") or "")
+        page.reload()  # the choice is remembered
+        expect(page.locator('[data-bm-style="linedrawing"]')).to_have_attribute("aria-checked", "true")
+        page.click('[data-bm-style="hologram"]')
+        expect(page.locator(".hb-figure, .hb-svg").first).to_be_visible()
+
         with page.expect_download(timeout=120000) as dl:
             page.click("text=Download PDF")
         pdf = Path(dl.value.path()).read_bytes()
@@ -153,33 +168,26 @@ def test_upload_to_pdf_and_doctor_approval(server: str) -> None:
         reader = PdfReader(io.BytesIO(pdf))
         n = len(reader.pages)
         assert pdf.startswith(b"%PDF") and n >= 15
+        assert "Downloaded" in (reader.pages[0].extract_text() or "")  # the downloaded file says so
         assert f"Page 2 of {n}" in (reader.pages[1].extract_text() or "")
         assert f"Page {n - 1} of {n}" in (reader.pages[n - 2].extract_text() or "")
         _logout(page)
 
-        # ── doctor: review, prescribe, approve ──
+        # ── doctor: review and approve ──
         _login(page, server, "doctor@augastam.local")
         page.click("main table a:has-text('Review')")
         expect(page.locator("text=AI-generated, for clinician review only")).to_be_visible()
         expect(page.locator("text=E2E-MED thyroid tablet")).to_be_visible()
-        row = page.locator("#rx-rows tr").first
-        row.locator("input[name=medicine]").fill("Thyroid tablet E2E")
-        row.locator("input[name=dose]").fill("50 mcg")
-        row.locator("input[name=duration]").fill("3 months")
-        row.locator("select[name=timing_with_food]").select_option("Empty stomach")
-        page.fill("#drug_food_caution", "Take 30–60 min before breakfast")
-        page.click("button:has-text('Save prescription')")
-        expect(page.locator("text=Prescription saved")).to_be_visible()
         page.screenshot(path=str(OUT / "06-doctor-review.png"), full_page=True)
-        page.click("button:has-text('Approve & Sign')")
-        expect(page.locator("text=Report approved and signed")).to_be_visible()
+        page.click("button:has-text('Approve')")
+        expect(page.locator("text=Report approved")).to_be_visible()
         _logout(page)
 
-        # ── patient report never lists medicines (prescription section removed) ──
+        # ── patient report: "Consultation: yes" after approval, and no medicine list ──
         _login(page, server, "patient@augastam.local")
         page.goto(report_url)
-        assert page.locator("#s-prescription").count() == 0
-        expect(page.locator("body")).not_to_contain_text("Thyroid tablet E2E")
+        expect(page.locator("body")).to_contain_text("Consultation")
+        expect(page.locator("body")).not_to_contain_text("E2E-MED")
 
         # mobile layout: no horizontal scroll
         page.set_viewport_size({"width": 390, "height": 844})

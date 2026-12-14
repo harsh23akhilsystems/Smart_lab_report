@@ -1,20 +1,18 @@
 """One-step Smart Report: upload any lab report and/or type values → fixed-format Smart Report.
 
-AI (Groq) only READS the data (extract_values.ai_extract). The built-in parser always runs too,
+AI (Anthropic Claude) only READS the data (extract_values.ai_extract). The built-in parser always runs too,
 so the demo works without a key. Status, trends, layout and visuals come from the rules engine and
 the fixed template, exactly as in the step-by-step wizard.
 """
 
-import hashlib
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy.orm import Session
-
-from app.models import LabResult, Patient, Report, ResultSource, UploadedFile, User
+from app.db import Session
+from app.models import LabResult, Patient, Report, ResultSource, User
 from app.services.ai import usage
 from app.services.ai.client import ChatClient
 from app.services.ai.extract_values import ai_extract
@@ -23,11 +21,9 @@ from app.services.extraction.parser import ParsedRow
 from app.services.extraction.patient_info import PatientInfo, extract_patient_info, patient_names
 from app.services.extraction.pipeline import ExtractionError, read_lines, sniff_kind
 from app.services.report.generate import generate_report, new_public_ref
-from app.services.storage import get_storage
 from app.services.timing import stage
 
 log = logging.getLogger(__name__)
-MIME = {"pdf": "application/pdf", "jpeg": "image/jpeg", "png": "image/png"}
 
 
 class QuickError(Exception):
@@ -149,7 +145,7 @@ def _create_report(db: Session, user: User, d: dict[str, Any]) -> Report:
     )
     report = Report(
         public_ref=new_public_ref(db),
-        patient=patient,
+        patient_id=patient.id,
         problems=d.get("problems") or [],
         activity_level=d.get("activity", "sedentary"),
         language=d.get("language", "en"),
@@ -158,24 +154,6 @@ def _create_report(db: Session, user: User, d: dict[str, Any]) -> Report:
     db.add_all([patient, report])
     db.flush()
     return report
-
-
-def _store_file(db: Session, report: Report, f: ReadFile, sample_date: date | None) -> UploadedFile:
-    """The upload is kept encrypted (storage) and linked to the report."""
-    row = UploadedFile(
-        report_id=report.id,
-        original_name=f.name[:200] or f"report.{f.kind}",
-        mime_type=MIME[f.kind],
-        size_bytes=len(f.data),
-        storage_key=get_storage().put(f.data),
-        sha256=hashlib.sha256(f.data).hexdigest(),
-        sample_date=sample_date,
-        is_current=True,
-        extraction_method=f.method,
-    )
-    db.add(row)
-    db.flush()
-    return row
 
 
 Rows = dict[str, tuple[ParsedRow, ResultSource]]
@@ -211,7 +189,6 @@ def _save_results(
     report: Report,
     rows: Rows,
     doc: DocumentResults,
-    file_row: UploadedFile | None,
     base_source: ResultSource,
 ) -> int:
     """Current values, plus earlier values from the same document (trends). Returns the earlier count."""
@@ -220,7 +197,6 @@ def _save_results(
         db.add(
             LabResult(
                 report_id=report.id,
-                file_id=file_row.id if file_row and source != ResultSource.MANUAL else None,
                 analyte_code=code,
                 raw_name=row.raw_name[:160],
                 value=row.value,
@@ -245,7 +221,6 @@ def _save_results(
         db.add(
             LabResult(
                 report_id=report.id,
-                file_id=file_row.id if file_row else None,
                 analyte_code=p.code,
                 raw_name=p.row.raw_name[:160],
                 value=p.value,
@@ -290,20 +265,19 @@ def build_quick_report(
 
     report = _create_report(db, user, d)
     result = QuickResult(report=report, ai_used=client is not None, patient_info=found_info)
-    file_row = _store_file(db, report, raw_file, doc.sample_date) if raw_file is not None else None
 
     base_source = ResultSource.PDF_TEXT if file else ResultSource.MANUAL
-    with usage.track() as ai_calls:
+    with usage.track(report.id) as ai_calls:
         rows = _collect_rows(doc, base_source, client, inp, d["name"], result)
     usage.save(db, report.id, ai_calls)
     if not rows:
         raise QuickError(
             "No test values were found. Try a clearer file, or type values like “TSH 13.4” (one per line)."
         )
-    result.previous = _save_results(db, report, rows, doc, file_row, base_source)
+    result.previous = _save_results(db, report, rows, doc, base_source)
     db.flush()
     db.refresh(report)
     with stage("quick.generate_report"):
-        generate_report(db, report, user)
+        generate_report(db, report)
     result.found = len(rows)
     return result

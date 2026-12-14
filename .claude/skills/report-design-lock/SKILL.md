@@ -30,7 +30,7 @@ design change, and approving it means running `make design-lock-update`.
 ## What is free to change (no approval needed)
 
 Everything that produces **data** for the design: extraction and OCR (`app/services/extraction/`), the AI
-reader and advice (`app/services/ai/`, prompts, models via `OPENAI_MODEL`), the analyte catalog
+reader and advice (`app/services/ai/`, prompts, models via `ANTHROPIC_MODEL`), the analyte catalog
 (`app/data/analytes.json` via `scripts/build_catalog.py`), the rules engine (`app/services/rules/`), the quick
 upload flow, the database, APIs, the wizard and other non-report pages, tests and docs. The report context
 (`app/services/report/context.py`) may change **only to supply data** to existing template slots.

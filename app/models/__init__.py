@@ -1,14 +1,16 @@
-"""SQLAlchemy models. See docs/specs/data-model.md — keep the two in sync."""
+"""Data models, one MongoDB collection each (see app/db.py). See docs/specs/data-model.md — keep in sync.
+
+Fields are plain attributes. Links (`report.patient`, `report.results`, …) are read through the session
+that loaded the object, so they include that session's unsaved changes.
+"""
 
 import enum
 import uuid
+from dataclasses import field
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Date, DateTime, Enum, Float, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from app.db import Base
+from app.db import Base, model
 
 
 def _uuid() -> str:
@@ -39,170 +41,146 @@ class ResultSource(enum.StrEnum):
     OCR = "ocr"
     AI_STRUCTURED = "ai_structured"
     MANUAL = "manual"
+    ORG_IMPORT = "org_import"  # imported from the organization (LIS) database, unconfirmed
 
 
+@model("users")
 class User(Base):
-    __tablename__ = "users"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
-    name: Mapped[str] = mapped_column(String(255))
-    role: Mapped[Role] = mapped_column(Enum(Role), default=Role.PATIENT)
-    registration_no: Mapped[str | None] = mapped_column(String(64))  # doctors only
-    signature_path: Mapped[str | None] = mapped_column(String(512))  # doctors only
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    id: str = field(default_factory=_uuid)
+    email: str  # unique
+    password_hash: str
+    name: str
+    role: Role = Role.PATIENT
+    registration_no: str | None = None  # doctors only
+    created_at: datetime = field(default_factory=_now)
 
 
+@model("patients")
 class Patient(Base):
-    __tablename__ = "patients"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
-    name: Mapped[str] = mapped_column(String(255))
-    age: Mapped[int | None]  # None = not provided / not on the report
-    gender: Mapped[str] = mapped_column(String(16))  # male | female | other | unknown
-    height_cm: Mapped[float | None] = mapped_column(Float)
-    weight_kg: Mapped[float | None] = mapped_column(Float)
-    waist_cm: Mapped[float | None] = mapped_column(Float)
-    phone: Mapped[str | None] = mapped_column(String(32))
-    email: Mapped[str | None] = mapped_column(String(255))
-    diet_preference: Mapped[str] = mapped_column(String(16))  # veg|nonveg|eggetarian|vegan
-    region: Mapped[str | None] = mapped_column(String(64))
-    allergies: Mapped[list[str]] = mapped_column(JSON, default=list)
-    is_pregnant: Mapped[bool] = mapped_column(default=False)
-    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    id: str = field(default_factory=_uuid)
+    owner_user_id: str | None = None
+    name: str
+    age: int | None = None  # None = not provided / not on the report
+    gender: str  # male | female | other | unknown
+    height_cm: float | None = None
+    weight_kg: float | None = None
+    waist_cm: float | None = None
+    phone: str | None = None
+    email: str | None = None
+    diet_preference: str  # veg|nonveg|eggetarian|vegan
+    region: str | None = None
+    allergies: list[str] = field(default_factory=list)
+    is_pregnant: bool = False
+    consent_at: datetime | None = None
+    created_at: datetime = field(default_factory=_now)
 
-    reports: Mapped[list["Report"]] = relationship(back_populates="patient")
+    @property
+    def reports(self) -> list["Report"]:
+        return self.session().find(Report, patient_id=self.id)
 
 
+@model("reports")
 class Report(Base):
-    __tablename__ = "reports"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    # Human-readable ID shown on the cover, e.g. AGL-2026-000123
-    public_ref: Mapped[str] = mapped_column(String(20), unique=True, index=True)
-    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id"))
-    status: Mapped[ReportStatus] = mapped_column(Enum(ReportStatus), default=ReportStatus.DRAFT)
-    package_name: Mapped[str | None] = mapped_column(String(128))
-    problems: Mapped[list[str]] = mapped_column(JSON, default=list)
-    problems_other: Mapped[str | None] = mapped_column(Text)
-    current_medicines: Mapped[str | None] = mapped_column(Text)  # doctor-only visibility
-    activity_level: Mapped[str] = mapped_column(String(16), default="sedentary")
-    language: Mapped[str] = mapped_column(String(5), default="en")
-    rules_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # deterministic output
-    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+    id: str = field(default_factory=_uuid)
+    public_ref: str  # unique, human-readable ID shown on the cover, e.g. AGL-2026-000123
+    patient_id: str
+    status: ReportStatus = ReportStatus.DRAFT
+    package_name: str | None = None
+    problems: list[str] = field(default_factory=list)
+    problems_other: str | None = None
+    current_medicines: str | None = None  # doctor-only visibility
+    activity_level: str = "sedentary"
+    language: str = "en"
+    rules_snapshot: dict[str, Any] | None = None  # deterministic output
+    generated_at: datetime | None = None
+    approved_at: datetime | None = None  # set when the doctor approves: the report shows "Consultation: yes"
+    downloaded_at: datetime | None = None  # first PDF download: the report shows "Downloaded: yes"
+    created_at: datetime = field(default_factory=_now)
+    updated_at: datetime = field(default_factory=_now)  # set on every saved change
 
-    patient: Mapped[Patient] = relationship(back_populates="reports")
-    files: Mapped[list["UploadedFile"]] = relationship(back_populates="report")
-    results: Mapped[list["LabResult"]] = relationship(back_populates="report")
-    consultations: Mapped[list["Consultation"]] = relationship(back_populates="report")
-    prescriptions: Mapped[list["Prescription"]] = relationship(back_populates="report")
+    @property
+    def patient(self) -> Patient:
+        p = self.session().get(Patient, self.patient_id)
+        if p is None:
+            raise LookupError("report without patient")
+        return p
 
+    @property
+    def results(self) -> list["LabResult"]:
+        return self.session().find(LabResult, report_id=self.id)
 
-class UploadedFile(Base):
-    __tablename__ = "uploaded_files"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"))
-    original_name: Mapped[str] = mapped_column(String(255))
-    mime_type: Mapped[str] = mapped_column(String(64))
-    size_bytes: Mapped[int]
-    storage_key: Mapped[str] = mapped_column(String(512))  # encrypted blob location
-    sha256: Mapped[str] = mapped_column(String(64), index=True)
-    sample_date: Mapped[date | None] = mapped_column(Date)
-    is_current: Mapped[bool] = mapped_column(default=True)  # False = previous report for trends
-    extraction_method: Mapped[str | None] = mapped_column(String(16))  # pdf_text|ocr
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-    report: Mapped[Report] = relationship(back_populates="files")
+    @property
+    def consultations(self) -> list["Consultation"]:
+        return self.session().find(Consultation, report_id=self.id)
 
 
-class LabResult(Base):
-    __tablename__ = "lab_results"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
-    file_id: Mapped[str | None] = mapped_column(ForeignKey("uploaded_files.id"))
-    analyte_code: Mapped[str | None] = mapped_column(String(32), index=True)  # None = unmatched
-    raw_name: Mapped[str] = mapped_column(String(255))
-    value: Mapped[float | None] = mapped_column(Float)
-    value_text: Mapped[str | None] = mapped_column(String(64))  # qualitative, e.g. "Nil"
-    unit: Mapped[str | None] = mapped_column(String(32))
-    ref_low: Mapped[float | None] = mapped_column(Float)
-    ref_high: Mapped[float | None] = mapped_column(Float)
-    ref_text: Mapped[str | None] = mapped_column(String(64))
-    sample_date: Mapped[date | None] = mapped_column(Date)
-    source: Mapped[ResultSource] = mapped_column(Enum(ResultSource))
-    confirmed: Mapped[bool] = mapped_column(default=False)  # user confirmed in wizard step 4
-    is_current: Mapped[bool] = mapped_column(default=True)  # False = from a previous report
-    low_confidence: Mapped[bool] = mapped_column(default=False)
-    warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
-    row_order: Mapped[int] = mapped_column(default=0)
+class _InReport(Base):
+    report_id: str
 
-    report: Mapped[Report] = relationship(back_populates="results")
+    @property
+    def report(self) -> Report:
+        r = self.session().get(Report, self.report_id)
+        if r is None:
+            raise LookupError("report not found")
+        return r
 
 
-class Consultation(Base):
-    __tablename__ = "consultations"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
-    output: Mapped[dict[str, Any]] = mapped_column(JSON)  # validated ConsultationOutput
-    input_hash: Mapped[str] = mapped_column(String(64))  # sha256 of the de-identified input
-    model: Mapped[str] = mapped_column(String(64))
-    prompt_version: Mapped[str] = mapped_column(String(16))
-    is_fallback: Mapped[bool] = mapped_column(default=False)
-    guard_triggered: Mapped[bool] = mapped_column(default=False)
-    doctor_edited: Mapped[bool] = mapped_column(default=False)
-    is_active: Mapped[bool] = mapped_column(default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+@model("lab_results")
+class LabResult(_InReport):
+    id: str = field(default_factory=_uuid)
+    report_id: str
+    analyte_code: str | None = None  # None = unmatched
+    raw_name: str
+    value: float | None = None
+    value_text: str | None = None  # qualitative, e.g. "Nil"
+    unit: str | None = None
+    ref_low: float | None = None
+    ref_high: float | None = None
+    ref_text: str | None = None
+    sample_date: date | None = None
+    source: ResultSource
+    confirmed: bool = False  # user confirmed in wizard step 4
+    is_current: bool = True  # False = from a previous report
+    low_confidence: bool = False
+    warnings: list[str] = field(default_factory=list)
+    row_order: int = 0
 
-    report: Mapped[Report] = relationship(back_populates="consultations")
+
+@model("consultations")
+class Consultation(_InReport):
+    id: str = field(default_factory=_uuid)
+    report_id: str
+    output: dict[str, Any]  # validated ConsultationOutput
+    input_hash: str  # sha256 of the de-identified input
+    model: str
+    prompt_version: str
+    is_fallback: bool = False
+    guard_triggered: bool = False
+    doctor_edited: bool = False
+    is_active: bool = True
+    # Independent evaluation (app/ai_evaluation): decision and structured record. None = not evaluated.
+    evaluation_decision: str | None = None  # PASS | FAIL | HUMAN_REVIEW | REGENERATE
+    evaluation: dict[str, Any] | None = None
+    created_at: datetime = field(default_factory=_now)
 
 
+@model("ai_usage")
 class AIUsage(Base):
     """Tokens one AI request used (see app/services/ai/usage.py). Counts only: no prompts, no output.
 
-    `report_id` is not a foreign key on purpose: the tokens stay counted after a report is deleted.
+    Kept after its report is deleted, so the totals match what the AI key used.
     """
 
-    __tablename__ = "ai_usage"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    report_id: Mapped[str | None] = mapped_column(String(32), index=True)
-    purpose: Mapped[str] = mapped_column(String(16))  # consultation | extract | structure
-    part: Mapped[str | None] = mapped_column(String(48))  # advice part, e.g. AdviceFoods
-    provider: Mapped[str] = mapped_column(String(16))
-    model: Mapped[str] = mapped_column(String(64))
-    outcome: Mapped[str] = mapped_column(String(16))  # ok | retry_ok | fallback
-    requests: Mapped[int] = mapped_column(default=1)  # API responses (first call + retries)
-    input_tokens: Mapped[int] = mapped_column(default=0)
-    output_tokens: Mapped[int] = mapped_column(default=0)  # includes thinking/reasoning tokens
-    cached_input_tokens: Mapped[int] = mapped_column(default=0)  # part of input_tokens
-    latency_ms: Mapped[int] = mapped_column(default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
-
-
-class Prescription(Base):
-    __tablename__ = "prescriptions"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
-    doctor_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
-    items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
-    drug_food_caution: Mapped[str | None] = mapped_column(Text)
-    doctor_name: Mapped[str | None] = mapped_column(String(255))
-    registration_no: Mapped[str | None] = mapped_column(String(64))
-    signature_path: Mapped[str | None] = mapped_column(String(512))
-    signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-    report: Mapped[Report] = relationship(back_populates="prescriptions")
-
-
-class AuditLog(Base):
-    __tablename__ = "audit_logs"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
-    action: Mapped[str] = mapped_column(String(64))  # e.g. prescription.update, report.approve
-    entity_type: Mapped[str] = mapped_column(String(32))
-    entity_id: Mapped[str] = mapped_column(String(32), index=True)
-    diff: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # no free-text PHI beyond the change
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    id: str = field(default_factory=_uuid)
+    report_id: str | None = None
+    purpose: str  # consultation | extract | structure
+    part: str | None = None  # advice part, e.g. AdviceFoods
+    provider: str
+    model: str
+    outcome: str  # ok | retry_ok | fallback
+    requests: int = 1  # API responses (first call + retries)
+    input_tokens: int = 0
+    output_tokens: int = 0  # includes thinking/reasoning tokens
+    cached_input_tokens: int = 0  # part of input_tokens
+    latency_ms: int = 0
+    created_at: datetime = field(default_factory=_now)

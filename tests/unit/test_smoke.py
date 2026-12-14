@@ -10,4 +10,4 @@ def test_healthz() -> None:
 def test_home_renders_brand_and_no_secrets() -> None:
     html = TestClient(app).get("/").text
     assert "Smart Lab Intelligence" in html
-    assert "gsk_" not in html  # Groq keys start with gsk_ and must never reach the browser
+    assert "sk-ant-" not in html  # Anthropic keys start with sk-ant- and must never reach the browser

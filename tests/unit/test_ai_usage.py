@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel, SecretStr
-from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import SessionLocal
@@ -14,7 +13,7 @@ from app.models import AIUsage, Role, User
 from app.security import hash_password
 from app.services.ai import service, usage
 from app.services.ai.client import call_json
-from app.services.ai.usage import Tokens, UsageMeter, anthropic_tokens, openai_tokens
+from app.services.ai.usage import Tokens, UsageMeter, anthropic_tokens
 
 
 class MeteredAI:
@@ -44,14 +43,6 @@ def test_provider_usage_is_normalised() -> None:
     )
     # Anthropic counts cache reads/writes apart from input_tokens: all of them are input.
     assert anthropic_tokens(anthropic) == Tokens(1250, 900, 1000, 1, "claude-opus-5-5")
-    openai = SimpleNamespace(
-        model="gpt",
-        usage=SimpleNamespace(
-            prompt_tokens=300, completion_tokens=40, prompt_tokens_details=SimpleNamespace(cached_tokens=128)
-        ),
-    )
-    assert openai_tokens(openai) == Tokens(300, 40, 128, 1, "gpt")
-    assert openai_tokens(SimpleNamespace(usage=None)) == Tokens(requests=1)  # Groq without details
 
 
 def test_call_json_counts_the_corrective_retry_too() -> None:
@@ -80,7 +71,7 @@ def test_declined_anthropic_request_is_still_counted(monkeypatch: pytest.MonkeyP
 
 
 def _user(db: Any) -> User:
-    u = db.scalar(select(User).where(User.email == "usage@test.local"))
+    u = db.first(User, email="usage@test.local")
     if u is None:
         u = User(email="usage@test.local", name="U", role=Role.PATIENT, password_hash=hash_password("x" * 12))
         db.add(u)
@@ -105,7 +96,7 @@ def test_quick_report_saves_tokens_per_request(monkeypatch: pytest.MonkeyPatch) 
             text="TSH 9.1\nSerum cobalamin level ..... 150 pg/mL (usage-test)",
             client=reader,
         )
-        rows = db.scalars(select(AIUsage).where(AIUsage.report_id == res.report.id)).all()
+        rows = db.find(AIUsage, report_id=res.report.id)
         extract = [r for r in rows if r.purpose == "extract"]
         advice = [r for r in rows if r.purpose == "consultation"]
         assert len(extract) == 1 and extract[0].input_tokens == 100 and extract[0].output_tokens == 20

@@ -1,4 +1,4 @@
-"""AI-first value extraction for ANY lab report layout (Groq), with a deterministic safety net.
+"""AI-first value extraction for ANY lab report layout (Anthropic Claude), with a deterministic safety net.
 
 The AI only *reads* values: it maps each printed test to a catalog code and copies the number.
 Guards:
@@ -6,14 +6,14 @@ Guards:
 - A value is accepted only if the same number appears in the source text (no invented numbers).
 - The code must exist in the analyte catalog; unknown tests are dropped.
 - Status, ranges, trends and the report layout are still decided by the rules engine and template.
-Without a Groq key the regex parser does the job alone.
+Without an Anthropic key the regex parser does the job alone.
 """
 
 import hashlib
 import logging
 import re
 import threading
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import Iterable
 from functools import lru_cache
 
@@ -142,7 +142,7 @@ def ai_extract(
     codes = load_catalog().by_code()
     seen_numbers = numbers_in(clean)
     out: list[tuple[ParsedRow, str]] = []
-    dropped = 0
+    dropped: Counter[str] = Counter()  # reason → count; reasons only, never names or values
     for it in value.results:
         code = (it.code or "").strip().upper() or None
         if code not in codes:
@@ -150,8 +150,17 @@ def ai_extract(
         raw = it.value.strip()
         censored = raw[:1] in "<>"
         val = parse_number(raw.lstrip("<>= "))
-        if code is None or val is None or round(val, 4) not in seen_numbers:
-            dropped += 1  # unknown test, non-numeric, or a number not present in the report
+        if code is None:
+            dropped["not_in_catalog"] += 1
+            continue
+        if val is None:
+            dropped["not_a_number"] += 1
+            continue
+        if round(val, 4) not in seen_numbers:
+            dropped["number_not_in_report"] += 1  # never accept a number the report does not print
+            continue
+        if code in skip:
+            dropped["already_read_by_parser"] += 1  # the parser's value wins anyway
             continue
         lo = parse_number(it.low) if it.low.strip() else None
         hi = parse_number(it.high) if it.high.strip() else None
@@ -171,5 +180,6 @@ def ai_extract(
                 code,
             )
         )
-    log.info("ai.extract", extra={"kept": len(out), "dropped": dropped})
+    log.info("ai.extract", extra={"kept": len(out), "dropped": sum(dropped.values()), "why": dict(dropped)})
+    note(ai_extract_kept=len(out), ai_extract_dropped=dict(dropped))
     return out

@@ -10,7 +10,7 @@ Code: `app/services/bodymap/categories.py` (what), `hologram.py` (draw), `templa
   `patient.gender` (female adds a hair outline).
 - **14 test categories** around the body (7 per side): B12, Thyroid, Liver, CBC, Kidney, Urine, Vitamin D |
   Lipid Profile, hs-CRP & Heart Risk, Iron, Glucose, HbA1c, Electrolytes, ESR. Every catalog test belongs to
-  exactly one category (tested). Each category has a body anchor and an organ shape.
+  exactly one category (tested), except the "other" group (e.g. prolactin), listed under "Other Tests". Each category has a body anchor and an organ shape.
 - **State = real data only:** worst status of the category's tests in this report. Green normal, amber borderline,
   red outside range, dark red critical, grey "Not in report". A category is red exactly when one of its tests is in
   `out_of_range` (tested).
@@ -21,6 +21,37 @@ Code: `app/services/bodymap/categories.py` (what), `hologram.py` (draw), `templa
   The first abnormal category opens by default.
 - **Print:** static map (animations off) plus panels only for categories that need attention.
 - Wording: "related values"; blood tests do not image organs.
+
+### Body view switch (web only, 2026-12-07)
+
+Code: `bodymap/styles.py` (list + dispatch), `anatomy.py` (real anatomy assets), `illustrated.py` (medical
+illustration), `mesh3d.py` (line drawing), `hologram.render_with_figure`; route `GET /report/{id}/body-map?style=`
+(`routers/pages.py`, same access check as the report, 30/minute, `Cache-Control: private, no-store`); switch in
+`05_body_map.html` + `report.js`.
+
+| Key | Label | Figure | Library |
+|---|---|---|---|
+| `hologram` (default) | Hologram | the approved map above, unchanged; **the PDF always uses it** | — |
+| `illustration` | Medical illustration | real anatomy outlines (BodyParts3D, projected from 3D): shaded skin, skeleton, vessels, organs | custom SVG + lxml (built with trimesh + shapely) |
+| `linedrawing` | Line drawing | clinical line art traced from the real skin, skeleton and organs | vedo (VTK off-screen) |
+
+- Only the body figure changes: icons, chips, link lines, colours, labels and panels are the same in every style
+  (`render_with_figure`); colours come from `STATE_COLOR`. Link targets use the real organs' anchors.
+- **Visual honesty:** an organ gets a status colour only when its category was tested; untested organs and context
+  anatomy (skeleton, lungs, stomach, vessels) stay neutral, never natural red.
+- **Anatomy:** BodyParts3D (© DBCLS, CC BY 4.0), converted once by `scripts/build_anatomy.py` into
+  `assets/body-models/anatomy/` (`.npz` meshes for the skin, skeleton and category organs, already in the 400 × 700
+  frame, + `anchors.json` + `illustration.svg`). No thyroid in BodyParts3D: a two-lobed stand-in is shaped on the
+  trachea. Blood (CBC / Iron) = the arm arteries, where the hologram draws its vessels; Vitamin D = femurs;
+  ESR and CRP = knees (patellae).
+- The credit "Anatomy: BodyParts3D © DBCLS, CC BY 4.0" is drawn in the figure (required by CC BY).
+- The line drawing renders as a transparent PNG (2×) embedded as an SVG `<image>`; locked (one render at a time)
+  and cached per gender/states/model: ~2 s the first time, then instant.
+- Optional own skin model for the line drawing: `assets/body-models/{female,male,body}.{obj,stl,ply,vtk,vtp}`
+  (replaces only the skin outline). See `assets/body-models/README.md`.
+- The browser keeps the page's hologram markup, remembers the last choice (`localStorage`; a removed or unknown
+  choice falls back to the hologram), and arrow keys move the choice (radiogroup). If a style fails to load, the
+  hologram is shown. JS/CSS URLs carry a content hash (`static_url`), so browsers never run a stale `report.js`.
 
 ## Earlier design (superseded)
 
@@ -72,9 +103,9 @@ Coordinates are constants. A test asserts that every catalog `bodyRegion` exists
 | liver | AST, ALT, AST:ALT, GGT, ALP, bilirubin T/D/I, total protein, albumin, globulin, A:G |
 | kidneys | creatinine, eGFR, urea, BUN, uric acid, Na, K, Cl, urine routine |
 | pancreas | HbA1c, fasting glucose, PP glucose |
-| blood | Hb, RBC, PCV/HCT, MCV, MCH, MCHC, RDW, WBC + differential, platelets, iron, TIBC, transferrin sat., ferritin |
+| blood | Hb, RBC, PCV/HCT, MCV, MCH, MCHC, RDW, WBC + differential, platelets, iron, TIBC, transferrin sat., ferritin, ESR, CRP |
 | bones_joints | Vitamin D, calcium, phosphorus |
-| brain_nerves | Vitamin B12, folate |
+| brain_nerves | Vitamin B12, folate, prolactin (group "other": not on the hologram) |
 | stomach_gut | (reserved: e.g. H. pylori, stool tests) |
 | lungs | (reserved) |
 | skin_hair | (reserved) |

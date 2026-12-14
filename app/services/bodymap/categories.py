@@ -47,7 +47,7 @@ CATEGORIES: tuple[Category, ...] = (
     Category("glucose", "Glucose", "flame", ("FBS", "PPBS", "RBS"), (214, 290), "right", "pancreas"),
     Category("hba1c", "HbA1c", "target", ("HBA1C",), (232, 298), "right", "pancreas"),
     Category("electrolytes", "Electrolytes", "zap", ("NA", "K", "CL", "CA", "PHOS"), (224, 322), "right", "kidney_right"),
-    Category("esr", "ESR (Inflammation)", "flame", ("ESR",), (226, 505), "right", "joints"),
+    Category("esr", "ESR (Inflammation)", "flame", ("ESR", "CRP"), (226, 505), "right", "joints"),
 )  # fmt: skip
 
 CATEGORY_BY_CODE: dict[str, str] = {code: c.key for c in CATEGORIES for code in c.codes}

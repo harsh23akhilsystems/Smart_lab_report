@@ -11,6 +11,8 @@
       <a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/reports">Reports</a>{% endif %}
       {% if user.role.value == "doctor" %}<a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/doctor">Review queue</a>
       <a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/doctor/profile">Profile</a>{% endif %}
+      {% if user.role.value in ("staff", "doctor", "admin") %}<a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/lis">LIS results</a>{% endif %}
+      {% if user.role.value == "admin" %}<a class="rounded-lg px-3 py-2 hover:bg-slate-100" href="/admin/parameters">Parameters</a>{% endif %}
       {% if auth_disabled %}
       <form method="post" action="/switch-role" class="flex items-center gap-1 rounded-xl bg-canvas p-1 ring-1 ring-slate-200" aria-label="View as">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

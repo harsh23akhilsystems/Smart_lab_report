@@ -1,13 +1,14 @@
 """One-step demo flow: any report / typed values → AI reads data → fixed Smart Report."""
 
+import dataclasses
 import json
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import SessionLocal
@@ -31,7 +32,7 @@ class FakeAI:
 
 
 def _user(db: Any) -> User:
-    u = db.scalar(select(User).where(User.email == "quick@test.local"))
+    u = db.first(User, email="quick@test.local")
     if u is None:
         u = User(
             email="quick@test.local", name="Quick", role=Role.PATIENT, password_hash=hash_password("x" * 12)
@@ -250,7 +251,7 @@ def test_ai_reader_skips_parsed_codes_and_caches() -> None:
     assert len(ai.calls) == 2 and not ai.calls[1].startswith("Already read")
 
 
-def test_same_input_reuses_advice_across_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_same_input_reuses_advice_only_for_the_same_patient(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services.ai import service
 
     payload: dict[str, Any] = {}
@@ -278,7 +279,21 @@ def test_same_input_reuses_advice_across_reports(monkeypatch: pytest.MonkeyPatch
         a.report.consultations[-1].is_fallback = False
         db.flush()
         b = build_quick_report(db, u, details=details, file=None, text="TSH 13.4\nLDL 184", client=None)
-        assert calls["n"] == 1  # the second report reused the first one's advice
-        assert b.report.consultations[-1].output == a.report.consultations[-1].output
-        assert b.report.consultations[-1].report_id != a.report.consultations[-1].report_id
+        # Another patient record with identical de-identified input: never given someone else's advice.
+        assert b.report.patient_id != a.report.patient_id
+        assert calls["n"] == 2
+
+        # The same patient's report again (e.g. the same file re-uploaded): the approved advice is reused.
+        from app.services.report.generate import generate_report
+
+        c = Report(public_ref="AGL-TEST-SAME", patient_id=a.report.patient_id, problems=[])
+        db.add(c)
+        db.flush()
+        for r in a.report.results:
+            db.add(dataclasses.replace(r, id=uuid.uuid4().hex, report_id=c.id))
+        db.flush()
+        db.refresh(c)
+        generate_report(db, c)
+        assert calls["n"] == 2  # no new AI call
+        assert c.consultations[-1].output == a.report.consultations[-1].output
         db.rollback()

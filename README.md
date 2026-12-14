@@ -15,16 +15,15 @@ Built with **Python 3.12 + FastAPI**. The pages are server-side Jinja2 templates
   - Manjaro/Arch: `sudo pacman -S tesseract tesseract-data-eng`
   - Debian/Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-eng`
   - Data in a custom folder? Set `TESSDATA_DIR` in `.env.local`
-- An OpenAI API key (optional in development: without one, the built-in reader and fallback advice are used)
+- An Anthropic API key (optional in development: without one, the built-in reader and fallback advice are used)
 
 ## Setup
 
 ```bash
 make install                 # uv sync + Playwright Chromium (for PDF export)
-cp .env.example .env.local   # then fill in SECRET_KEY, OPENAI_API_KEY, FILE_ENCRYPTION_KEY
-make ai-check                # confirms the OpenAI key + model work
+cp .env.example .env.local   # then fill in SECRET_KEY, ANTHROPIC_API_KEY
+make ai-check                # confirms the Anthropic key + model work
 make ai-usage                # input/output tokens the AI key has used (all time + last 7 days)
-make migrate                 # create the SQLite database
 make seed                    # demo users (development only)
 make dev                     # http://localhost:8000
 ```
@@ -32,18 +31,18 @@ make dev                     # http://localhost:8000
 ### Run with Ctrl+Shift+B (VS Code)
 
 Open this folder in VS Code and press **Ctrl+Shift+B**. The task *Run Augastam* (`.vscode/tasks.json`) builds the CSS,
-migrates the database, starts the server and opens http://localhost:8000. Stop it with Ctrl+C in the task terminal.
+starts the server (MongoDB must be running; indexes are created on start) and opens http://localhost:8000. Stop it with Ctrl+C in the task terminal.
 
 ### Demo: any lab report → Smart Lab Report (`DEMO_MODE=true`)
 
 The home page is a single screen. **Upload a PDF or photo from any lab, or type values** (e.g. `TSH 13.4`,
 `Total cholesterol 302`, one per line), then click **Generate Smart Lab Report**.
 
-- **AI reads the data** (`app/services/ai/extract_values.py`, OpenAI) from any report layout and maps each test to
+- **AI reads the data** (`app/services/ai/extract_values.py`, Anthropic Claude) from any report layout and maps each test to
   the catalog. Guards: personal details are removed before the AI call; a value is kept only if that number
   appears in the report; unknown tests are dropped.
 - The **built-in reader always runs too**. AI only fills in tests it missed, so the demo works without a key.
-  Add `GROQ_API_KEY` to `.env.local` to turn AI reading on (the page shows "AI reading: on").
+  Add `ANTHROPIC_API_KEY` to `.env.local` to turn AI reading on (the page shows "AI reading: on").
 - **The report format never changes.** Status, ranges, trends, visuals and layout come from the rules engine and
   the fixed template; AI also writes the diet and lifestyle text, as before.
 - Missing "About you" details fall back to the demo patient (`DEMO_PATIENT` in `app/services/demo.py`).
@@ -61,7 +60,7 @@ The app refuses to start with this setting outside `APP_ENV=development`. Set it
 |---|---|---|
 | Patient | `patient@augastam.local` | `Augastam@123` |
 | Staff | `staff@augastam.local` | `Augastam@123` |
-| Doctor | `doctor@augastam.local` | `Augastam@123` (has a demo registration no. and signature) |
+| Doctor | `doctor@augastam.local` | `Augastam@123` (has a demo registration no.) |
 | Admin | `admin@augastam.local` | `Augastam@123` |
 
 ### Try it
@@ -70,10 +69,10 @@ The app refuses to start with this setting outside `APP_ENV=development`. Set it
 2. In step 3, upload `tests/fixtures/reports/sample-lab.pdf` as the current report, and optionally
    `sample-lab-previous.pdf` as a previous report with sample date 2026-05-18, to see trends.
 3. Check the values in step 4, then click **Generate Smart Report** and **Download PDF**.
-4. Sign out, sign in as the doctor, open the report from the review queue, add a prescription, then **Approve & Sign**.
-5. Sign in as the patient again: section 14 now shows the signed prescription.
+4. Sign out, sign in as the doctor, open the report from the review queue, then **Approve**.
+5. Sign in as the patient again: the cover shows **Consultation: Yes** and, after the PDF download, **Downloaded: Yes**.
 
-Without `OPENAI_API_KEY`, the report uses the reviewed static fallback advice (marked "Standard guidance").
+Without `ANTHROPIC_API_KEY`, the report uses the reviewed static fallback advice (marked "Standard guidance").
 
 Generate a file-encryption key:
 
@@ -88,19 +87,13 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 | `APP_ENV` | `development` / `production` | `development` |
 | `APP_BASE_URL` | Base URL Playwright uses to render the PDF | `http://localhost:8000` |
 | `SECRET_KEY` | Session cookie signing | — (required in prod) |
-| `DATABASE_URL` | SQLAlchemy URL (SQLite dev, PostgreSQL prod) | `sqlite:///./augastam.db` |
-| `AI_PROVIDER` | `openai` (default), `groq` or `anthropic` | `openai` |
-| `OPENAI_API_KEY` | OpenAI key, **server-side only** | — |
-| `OPENAI_MODEL` | OpenAI model | `gpt-6-luna` |
-| `OPENAI_BASE_URL` | Optional custom endpoint | — |
+| `MONGODB_URL`, `MONGODB_DB` | The only database: `smart_lab_report`, with one collection per kind (users, patients, reports, lab_results, consultations, ai_usage, report_trace). Uploaded files are never stored | `mongodb://localhost:27017/`, `smart_lab_report` |
+| `AI_PROVIDER` | `anthropic` (the only supported provider) | `anthropic` |
+| `ANTHROPIC_API_KEY` | Anthropic key, **server-side only** | — |
+| `ANTHROPIC_MODEL` | Claude model | `claude-opus-5-5` |
 | `AI_TEMPERATURE` / `AI_TIMEOUT_SECONDS` | ≤ 0.2 for reproducible advice / request timeout | `0.2` / `30` |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Only when `AI_PROVIDER=groq` | — |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Only when `AI_PROVIDER=anthropic` (Claude Console API key) | `claude-opus-5-5` |
-| `STORAGE_BACKEND` | `local` or `s3` | `local` |
-| `UPLOAD_DIR` | Local encrypted file store | `./uploads` |
-| `FILE_ENCRYPTION_KEY` | Fernet key for files at rest | — (required in prod) |
-| `MAX_UPLOAD_MB` | Upload size limit | `15` |
-| `S3_*` | Bucket, endpoint, credentials, region | — |
+| `MAX_UPLOAD_MB` | Upload size limit (the file is read in memory and not stored) | `15` |
 | `TESSDATA_DIR` | Folder holding `eng.traineddata`, if not the system default | — |
 | `BORDERLINE_PCT` | Borderline band near a range limit | `0.10` |
 | `RATE_LIMIT_UPLOAD` / `RATE_LIMIT_GENERATE` | slowapi limits | `10/minute` / `5/minute` |
@@ -118,7 +111,6 @@ uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_
 | `make sample-pdf` | Build a report from the test fixture and write `generated_pdfs/<id>.pdf` |
 | `make lint` / `make format` | ruff |
 | `make typecheck` | mypy (strict) |
-| `make migrate` | Alembic migrations |
 
 ## Documentation
 

@@ -1,4 +1,4 @@
-.PHONY: mongo-sync install css css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck migrate seed sample-pdf check
+.PHONY: mongo-sync install css css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
 
 install:
 	uv sync
@@ -10,11 +10,9 @@ css:
 css-watch:
 	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --watch
 
-dev: css migrate
+# MongoDB (MONGODB_URL / MONGODB_DB) is the only database; indexes are created on start-up.
+dev: css
 	uv run uvicorn app.main:app --reload --port 8000
-
-migrate:
-	uv run alembic upgrade head
 
 test:
 	uv run pytest tests/unit
@@ -65,3 +63,4 @@ design-lock-update:
 # Copy the app database into MongoDB (MONGODB_URL in .env.local) to browse it in MongoDB Compass.
 mongo-sync:
 	uv run python scripts/mongo_sync.py
+
