@@ -14,7 +14,7 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
 
 ## Controls
 
-1. **Transport:** HTTPS only in production (HSTS). Secure, `httponly`, `samesite=lax` cookies.
+1. **Transport:** HTTPS only in production (HSTS). Plain HTTP is refused (API) or redirected (pages), so the TLS proxy must set `X-Forwarded-Proto` and overwrite any value the client sent. Secure, `httponly`, `samesite=lax` cookies.
 2. **Access control:** `require_role()` on every route plus an object-level ownership check. Report IDs are unguessable UUIDs, but they are never treated as authorisation.
 3. **Downloads:** `/report/{id}/download` (after an access check) issues a signed 5-minute link `/files/report/{token}`
    (`itsdangerous`), which also must be opened by the same signed-in user. There is no static path to report files;
@@ -23,15 +23,16 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
    inlined), so the renderer never calls back into the app and needs no extra credentials.
 5. **Consent:** wizard step 1 requires an explicit checkbox before upload. `Patient.consent_at` is stored, and uploads are refused without it.
 6. **Minimisation for AI:** only de-identified clinical data goes to the AI provider (Anthropic) (see `specs/ai-consultation.md` §2). Raw text sent for structuring goes through `deidentify.py` first. The AI provider (Anthropic) is a third-party processor, which the consent text discloses.
-7. **Rate limiting:** `slowapi` per client IP: upload 10/min, generate and regenerate 5/min, login/register 5/min, PDF export 6/min.
+7. **Rate limiting:** `slowapi` per client (API key or signed-in user, else IP; login always by IP), in process memory: all of `/api/v1` 120/min, upload 10/min, generate and regenerate 5/min, login/register 5/min, PDF export 6/min.
 8. **Upload hardening:** magic-byte checks, a 15 MB limit, rejection of encrypted or malformed PDFs, image decompression-bomb guard (`Image.MAX_IMAGE_PIXELS`), and processing in a worker with timeouts.
 9. **Templates:** Jinja autoescape everywhere. AI and doctor text is never `|safe`. CSP header:
    `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'`.
    Inline *styles* are allowed (server-rendered SVG uses `style="fill:var(--color-…)"`); inline *scripts* are not.
    Page data for scripts is passed via `<script type="application/json">` with Jinja `tojson`.
-10. **CSRF:** token on all state-changing form posts.
-11. **Logging:** structured logs with request ID, user ID, route, status and latency. **Never** log report contents, extracted text, AI prompts or outputs, file names, patient names or secrets. Error tracebacks are scrubbed of local variables.
-12. **API inspector (development only):** with `AI_INSPECTOR` (default: follows `AUTH_DISABLED`), the report page
+10. **CSRF:** token on all state-changing requests made with the browser session. Requests with `X-API-Key` need none: they never use the session.
+11. **API responses:** allowlisted models only (`app/api/schemas.py`). Model, provider, token counts, prompt version, upstream ids, stack traces and paths never leave the server; `tests/unit/test_api_contract.py` checks every endpoint. Unknown routes answer like real ones (401 signed out, 404 signed in). CORS is off unless `CORS_ORIGINS` lists sites. API keys are stored only as SHA-256 hashes (`API_KEYS`).
+11a. **Logging:** phone numbers, emails and the patient names of the current request are masked, query strings are dropped. Structured logs with request ID, user ID, route, status and latency. **Never** log report contents, extracted text, AI prompts or outputs, file names, patient names or secrets. Error tracebacks are scrubbed of local variables.
+12. **API inspector (development only):** with `AI_INSPECTOR` =true (off by default), the report page
     has a right-side drawer showing each AI call's real HTTP exchange, live while it runs: method, endpoint, request
     headers, the request body (the de-identified input only), status code, response time, `request-id`, and the raw
     response or error (validation errors included). Credential headers (`authorization`, `x-api-key`, cookies,

@@ -100,6 +100,13 @@ Role check on every route (`require_role`). Uploaded files are read in memory an
 values read from them are kept. Consent recorded before upload.
 Never log report contents, extracted text, AI prompts/outputs, or secrets. See `docs/SECURITY_PRIVACY.md`.
 
+## API format (`/api/v1`)
+
+Every JSON route returns `ok(<model from app/api/schemas.py>)` and raises `ApiError` (`app/api/envelope.py`); camelCase,
+unknown fields refused. Never add model, provider, tokens, prompt version or upstream ids to a response: they go to
+`ai_usage`, keyed by `request_id`. After a route or schema change run `make openapi`; the contract and leak tests are in
+`tests/unit/test_api_contract.py`.
+
 ## Working agreements
 
 - Before touching patient-facing text, run the `medical-safety-review` skill checklist.
@@ -121,6 +128,7 @@ app/
   models/            data models, one collection each (docs/specs/data-model.md)
   schemas/           Pydantic request/response models
   security.py        sessions, roles (require_role), CSRF, signed download tokens
+  api/               /api/v1 envelope, errors, allowlisted schemas, review, request-id/idempotency middleware
   web.py             Jinja env + filters;  limiter.py  slowapi
   routers/           auth.py, pages.py (wizard, report web/print, PDF), reports_api.py, doctor.py, admin.py
   services/

@@ -51,13 +51,13 @@ See `docs/specs/data-model.md`.
 |---|---|---|---|
 | `/` | GET | any signed-in | Wizard / one-step report |
 | `/login`, `/logout` | GET/POST | public | Session auth |
-| `/api/reports` | POST | patient/staff | Create draft (steps 1–2, consent) |
-| `/api/catalog`, `/api/problems` | GET | signed in | Analyte list for step 4, problem chips |
-| `/api/reports/{id}` | GET/PUT | owner/staff | Resume / update wizard details |
-| `/api/reports/{id}/upload` | POST | owner/staff | Read one uploaded file in memory, save its values (rate-limited) → status `EXTRACTED` |
-| `/api/reports/{id}/results` | PUT | owner/staff | Save confirmed step-4 rows |
-| `/api/reports/{id}/generate` | POST | owner/staff | Rules + consultation → `AWAITING_DOCTOR_REVIEW` (rate-limited) |
-| `/api/reports/{id}/regenerate-advice` | POST | staff/doctor | Explicit new AI call |
+| `/api/v1/reports` | POST | patient/staff | Create draft (steps 1–2, consent) |
+| `/api/v1/catalog`, `/api/v1/problems` | GET | signed in | Analyte list for step 4, problem chips |
+| `/api/v1/reports/{id}` | GET/PUT | owner/staff | Resume / update wizard details |
+| `/api/v1/reports/{id}/upload` | POST | owner/staff | Read one uploaded file in memory, save its values (rate-limited) → status `EXTRACTED` |
+| `/api/v1/reports/{id}/results` | PUT | owner/staff | Save confirmed step-4 rows |
+| `/api/v1/reports/{id}/generate` | POST | owner/staff | Rules + consultation → `AWAITING_DOCTOR_REVIEW` (rate-limited) |
+| `/api/v1/reports/{id}/regenerate-advice` | POST | staff/doctor | Explicit new AI call |
 | `/report/{id}` | GET | owner/staff/doctor | Web smart report |
 | `/report/{id}/print` | GET | owner/staff/doctor | Preview of the exact body HTML the PDF prints |
 | `/report/{id}/download` | GET | owner/staff/doctor | Issues a signed 5-minute link → `/files/report/{token}` |
@@ -68,7 +68,25 @@ See `docs/specs/data-model.md`.
 | `/doctor/reports/{id}/approve` | POST | doctor | Approve → `DOCTOR_APPROVED` (cover: Consultation: Yes) |
 | `/doctor/reports/{id}/reopen` | POST | doctor | Back to `AWAITING_DOCTOR_REVIEW` |
 | `/doctor/profile` | GET/POST | doctor | Name, registration no. |
-| `/api/reports/{id}/delete` | POST | owner/staff/admin | Delete report and its values |
+| `/api/v1/reports` | GET | signed in | The reports this user may see |
+| `/api/v1/reports/{id}` | DELETE | owner/staff/admin | Delete report and its values |
+| `/api/v1/quick-report` | POST | patient/staff | One-step report from a file and/or typed values |
+| `/api/v1/reviews` | POST | staff/doctor/admin | Values → advice → independent review (paid AI calls; nothing about the patient saved) |
+| `/api/v1/reports/{id}/review` | GET | staff/doctor/admin | The review stored with a report's advice |
+| `/api/reports/{id}/regenerate-advice`, `/api/reports/{id}/delete` | POST | as above | Browser form versions for the report page's buttons (redirect; `report/web.html` is design-locked) |
+
+### API format (`app/api/`)
+
+Full contract: `docs/openapi.yaml` (`make openapi`; a test fails when it is out of date).
+
+- One envelope: `{requestId, status, data | error, meta}`, camelCase, `meta.apiVersion` = `v1`. `error` is
+  `{code, message, details: [{field, issue}]}`; codes and HTTP statuses are in `app/api/envelope.py`.
+- `app/api/schemas.py` is the allowlist: a route returns `ok(<model>)`, so a field that is not in a model cannot
+  leave. `app/api/review.py` turns the internal evaluation into the public review.
+- Requests refuse unknown fields. Status and flags are always calculated by the rules engine.
+- `Idempotency-Key` (optional, POST): the same request sent again within an hour gets the first answer. Kept in
+  process memory, like the rate limits, so several workers need a shared store first.
+- Sign-in: browser session + CSRF token, or `X-API-Key` (`make api-key EMAIL=…`), which acts as that user.
 
 ## Key design decisions
 

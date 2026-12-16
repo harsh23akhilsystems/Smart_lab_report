@@ -118,4 +118,4 @@ class ExtractedRow(BaseModel):
     sample_date: date | None; source: ResultSource; low_confidence: bool; warnings: list[str]
 ```
 
-Step 4 save (`PUT /api/reports/{id}/results`) re-validates every row and sets `confirmed=True`. Only confirmed rows feed the rules engine.
+Step 4 save (`PUT /api/v1/reports/{id}/results`) re-validates every row and sets `confirmed=True`. Only confirmed rows feed the rules engine.
