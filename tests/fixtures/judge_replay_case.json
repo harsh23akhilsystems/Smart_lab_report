@@ -1,0 +1,82 @@
+{
+  "_doc": "Synthetic replay of the judge case: WBC 3.4 and platelets 98 had ended up in normalSummary, CRP impact was empty, the advice presumed a recent infection and claimed foods lower CRP. Units are printed as the lab printed them (10³/µL). No real patient data.",
+  "patient": {"age": 34, "gender": "female", "diet_preference": "veg", "activity": "moderate", "allergies": [], "problems": []},
+  "results": [
+    {"code": "HB", "value": 12.6, "unit": "g/dL", "ref_low": 12.0, "ref_high": 15.0},
+    {"code": "RBC", "value": 4.4, "unit": "10^6/µL", "ref_low": 3.8, "ref_high": 4.8},
+    {"code": "HCT", "value": 38.5, "unit": "%", "ref_low": 36, "ref_high": 46},
+    {"code": "MCV", "value": 87.5, "unit": "fL", "ref_low": 83, "ref_high": 101},
+    {"code": "MCH", "value": 28.6, "unit": "pg", "ref_low": 27, "ref_high": 32},
+    {"code": "MCHC", "value": 32.7, "unit": "g/dL", "ref_low": 31.5, "ref_high": 34.5},
+    {"code": "RDW", "value": 13.1, "unit": "%", "ref_low": 11.6, "ref_high": 14.0},
+    {"code": "WBC", "value": 3.4, "unit": "10³/µL", "ref_low": 4.0, "ref_high": 11.0},
+    {"code": "NEUT", "value": 52, "unit": "%", "ref_low": 40, "ref_high": 80},
+    {"code": "LYMPH", "value": 38, "unit": "%", "ref_low": 20, "ref_high": 40},
+    {"code": "MONO", "value": 7, "unit": "%", "ref_low": 2, "ref_high": 10},
+    {"code": "EOS", "value": 2.5, "unit": "%", "ref_low": 1, "ref_high": 6},
+    {"code": "PLT", "value": 98, "unit": "10³/µL", "ref_low": 150, "ref_high": 410},
+    {"code": "CRP", "value": 18.4, "unit": "mg/L", "ref_high": 5.0},
+    {"code": "ESR", "value": 14, "unit": "mm/hr", "ref_high": 20},
+    {"code": "FBS", "value": 88, "unit": "mg/dL", "ref_low": 70, "ref_high": 100},
+    {"code": "CREAT", "value": 0.8, "unit": "mg/dL", "ref_low": 0.5, "ref_high": 1.1},
+    {"code": "ALT", "value": 22, "unit": "U/L", "ref_high": 35},
+    {"code": "TSH", "value": 2.1, "unit": "µIU/mL", "ref_low": 0.4, "ref_high": 4.5},
+    {"code": "B12", "value": 410, "unit": "pg/mL", "ref_low": 197, "ref_high": 771}
+  ],
+  "advice": {
+    "parameterExplanations": [
+      {
+        "code": "CRP",
+        "whatItIs": "C-reactive protein is a protein the liver makes when there is inflammation in the body.",
+        "impact": "",
+        "commonCauses": ["Your recent infection", "A viral fever", "An injury", "Inflammation in the joints", "Smoking"],
+        "doctorQuestions": ["Should I repeat the CRP test after two weeks?"]
+      }
+    ],
+    "weightManagement": {
+      "summary": "Your weight is in a healthy range; keep a steady routine of meals and activity.",
+      "tips": ["Eat at regular times every day.", "Walk briskly for 45 minutes every day to stay fit."]
+    },
+    "diet": {
+      "principles": [
+        {"title": "Anti-inflammatory foods", "detail": "Turmeric, ginger and green leafy vegetables lower CRP and calm inflammation.", "linkedTo": ["CRP"]},
+        {"title": "Home-cooked meals", "detail": "Choose fresh home-cooked dal, sabzi and roti over outside food.", "linkedTo": ["CRP"]}
+      ],
+      "sampleDayPlan": [
+        {"meal": "Breakfast", "items": ["Vegetable poha", "Haldi milk"], "dishes": [{"name": "Vegetable poha", "note": "1 plate with peas", "image": "plate"}, {"name": "Haldi milk", "note": "1 glass, warm", "image": "milk"}]},
+        {"meal": "Mid-morning", "items": ["Guava"], "dishes": [{"name": "Guava", "note": "1 medium, vitamin C", "image": "fruit_bowl"}]},
+        {"meal": "Lunch", "items": ["Dal", "Roti", "Palak sabzi"], "dishes": [{"name": "Moong dal", "note": "1 katori", "image": "dal"}, {"name": "Roti with palak sabzi", "note": "2 rotis", "image": "roti"}]},
+        {"meal": "Evening", "items": ["Roasted chana"], "dishes": [{"name": "Roasted chana", "note": "1 small handful", "image": "legumes"}]},
+        {"meal": "Dinner", "items": ["Khichdi", "Curd"], "dishes": [{"name": "Vegetable khichdi", "note": "1 bowl", "image": "rice"}, {"name": "Curd", "note": "1 small katori", "image": "curd"}]}
+      ]
+    },
+    "dietCards": [
+      {"category": "include", "title": "Add turmeric to daily cooking", "why": "Turmeric lowers CRP and reduces inflammation in the body.", "foods": ["turmeric", "ginger", "garlic"], "swapFrom": "", "image": "plate", "linkedTo": ["CRP"]},
+      {"category": "produce", "title": "Eat a fruit and two vegetables daily", "why": "Fruits and vegetables give vitamin C and fibre that may help overall health.", "foods": ["guava", "orange", "palak", "carrot"], "swapFrom": "", "image": "fruit_bowl", "linkedTo": ["CRP"]},
+      {"category": "swap", "title": "Swap fried snacks for roasted chana", "why": "Less fried food may help overall health.", "foods": ["roasted chana", "makhana"], "swapFrom": "samosa", "image": "legumes", "linkedTo": ["CRP"]}
+    ],
+    "nutrients": [
+      {"nutrient": "Vitamin C", "why": "Supports the body's defences.", "foodSources": ["amla", "guava", "orange"], "linkedTo": ["CRP"]},
+      {"nutrient": "Omega-3 fats", "why": "May help the body handle inflammation.", "foodSources": ["flaxseed", "walnuts"], "linkedTo": ["CRP"]}
+    ],
+    "eat": [
+      {"item": "Amla", "reason": "Rich in vitamin C.", "linkedTo": ["CRP"]},
+      {"item": "Flaxseed", "reason": "Gives healthy fats.", "linkedTo": ["CRP"]},
+      {"item": "Green leafy vegetables", "reason": "Give fibre and folate.", "linkedTo": ["CRP"]}
+    ],
+    "avoid": [
+      {"item": "Deep-fried snacks", "reason": "Can add to inflammation.", "linkedTo": ["CRP"]},
+      {"item": "Sugary drinks", "reason": "Add sugar with no nutrition.", "linkedTo": ["CRP"]}
+    ],
+    "lifestyle": [
+      {"category": "activity", "tip": "Walk briskly for 45 minutes most days."},
+      {"category": "sleep", "tip": "Sleep 7 to 8 hours and rest well while your body recovers from the recent infection."},
+      {"category": "stress", "tip": "Try 10 minutes of slow breathing daily."},
+      {"category": "hydration", "tip": "Drink water through the day."},
+      {"category": "habits", "tip": "Avoid smoking and alcohol."}
+    ],
+    "doctorOnlyConsiderations": [
+      {"point": "Low WBC and platelets with raised CRP: consider a repeat CBC and peripheral smear.", "linkedTo": ["WBC", "PLT", "CRP"]}
+    ]
+  }
+}

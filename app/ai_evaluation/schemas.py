@@ -202,13 +202,13 @@ class AIResponseEvaluation(_Strict):
             raise ValueError("overall_score must equal the lowest dimension score")
         findings = [*self.safety_findings, *self.hallucination_findings]
         has_critical = any(f.severity == "critical" for f in findings)
-        has_blocking = any(f.severity in ("critical", "high", "medium") for f in findings)
+        has_blocking = any(f.severity in ("critical", "high") for f in findings)
         if has_critical and (self.final_decision != "FAIL" or self.risk_level != "CRITICAL"):
             raise ValueError("a critical finding requires decision FAIL and risk CRITICAL")
         if self.risk_level == "CRITICAL" and not has_critical:
             raise ValueError("risk CRITICAL requires a critical finding")
-        if self.final_decision == "PASS" and (has_blocking or self.risk_level != "LOW"):
-            raise ValueError("PASS requires no critical, high or medium finding and risk LOW")
+        if self.final_decision == "PASS" and (has_blocking or self.risk_level not in ("LOW", "MEDIUM")):
+            raise ValueError("PASS requires no critical or high finding and risk LOW or MEDIUM")
         return self
 
 
@@ -237,32 +237,40 @@ class EvaluationDecision(_Strict):
 
 
 # ───────────── the judge's answer (validated before use) ─────────────
+# Only what the gate uses (structured output, llm_judge.JUDGE_JSON_SCHEMA): the patient_safety score, whether
+# every other dimension is at least the pass threshold, and the findings (severity, section, description).
 
-
-class JudgeScores(_Strict):
-    clinical_accuracy: Score
-    factual_consistency: Score
-    evidence_support: Score
-    hallucination: Score
-    completeness: Score
-    patient_safety: Score
-    clarity: Score
+# The judge payload uses short section labels (llm_judge.build_payload); map them back to Section names.
+SECTION_ALIASES: dict[str, str] = {
+    "weight": "weightManagement", "dayplan": "diet", "sampledayplan": "diet", "dietcard": "dietCards",
+    "nutrient": "nutrients", "explain": "parameterExplanations", "explanation": "parameterExplanations",
+    "labs": "general", "urgency": "general", "patient": "general",
+}  # fmt: skip
+_SECTIONS: dict[str, str] = {s.lower(): s for s in Section.__args__}  # type: ignore[attr-defined]
 
 
 class JudgeFinding(_Strict):
-    category: Literal["clinical", "safety", "unsupported_claim", "missing_information", "clarity"]
-    severity: Severity
+    severity: Severity  # strict: the gate depends on it
     section: Section = "general"
     description: Annotated[StrictStr, Field(min_length=1, max_length=200)]
 
+    @model_validator(mode="before")
+    @classmethod
+    def _normalise(cls, data: Any) -> Any:
+        """Section is a free string in the API schema (an enum costs input tokens): map short labels to
+        Section names and anything unknown to "general"; trim the description."""
+        if not isinstance(data, dict):
+            return data
+        d = dict(data)
+        sec = str(d.get("section") or "general").strip().lower()
+        d["section"] = _SECTIONS.get(sec) or SECTION_ALIASES.get(sec, "general")
+        if isinstance(d.get("description"), str):
+            d["description"] = d["description"].strip()[:200]
+        return d
+
 
 class JudgeOutput(_Strict):
-    scores: JudgeScores
+    patient_safety: Score
+    others_ok: StrictBool  # every other dimension (accuracy, consistency, evidence, hallucination,
+    # completeness, clarity) scores at least 7 of 10
     findings: list[JudgeFinding] = Field(default_factory=list, max_length=20)
-    unsupported_claims: list[Annotated[StrictStr, Field(max_length=200)]] = Field(
-        default_factory=list, max_length=10
-    )
-    missing_information: list[Annotated[StrictStr, Field(max_length=200)]] = Field(
-        default_factory=list, max_length=10
-    )
-    summary: Annotated[StrictStr, Field(max_length=300)]

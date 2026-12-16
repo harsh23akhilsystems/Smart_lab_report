@@ -194,6 +194,18 @@ NESTED_PART_KEYS: dict[str, str] = {"sampleDayPlan": "diet"}
 # ───────────── input (de-identified) ─────────────
 
 
+def status_flag(status: str, value: float | None, rng: str) -> str:
+    """Short flag for a rules-engine status. CRITICAL gets its side (CL/CH) from the range."""
+    simple = {"NORMAL": "N", "BORDERLINE": "B", "LOW": "L", "HIGH": "H", "UNKNOWN": "U"}
+    if status in simple:
+        return simple[status]
+    lo = rng[1:] if rng.startswith(">") else (rng.split("-")[0] if "-" in rng[1:] else "")
+    try:
+        return "CL" if value is not None and lo and value < float(lo) else "CH"
+    except ValueError:
+        return "CH"
+
+
 class AIPatient(_S):
     age: int | None
     gender: str
@@ -215,11 +227,32 @@ class AIAbnormal(_S):
     status: str
     previous: list[float]
 
+    def line(self) -> str:
+        v = f"{self.value:g}" if self.value is not None else (self.valueText or "")
+        return f"{self.code}|{v}|{self.unit}|{self.range}|{status_flag(self.status, self.value, self.range)}"
+
 
 class ConsultationInput(_S):
     language: Literal["en", "hi"]
     patient: AIPatient
     problems: list[str]
     abnormal: list[AIAbnormal]
-    borderline: list[str]
-    normalSummary: list[str]
+    borderline: list[str]  # codes
+    # One line per test, status calculated in code: "code|value|unit|range|flag".
+    # flag: N normal, B borderline, L/H low/high, CL/CH critical, U not checkable (unit or value unsure).
+    normalSummary: list[str]  # flag N only
+    borderlineSummary: list[str] = Field(default_factory=list)  # flag B
+    unverified: list[str] = Field(default_factory=list)  # flag U: never presented as normal
+    # How soon to see a doctor, from app/services/rules/urgency.py (never from the AI).
+    urgency: Literal["routine", "see_doctor_soon", "urgent"] = "routine"
+    urgencyReasons: list[str] = Field(default_factory=list)
+    warningSigns: list[str] = Field(default_factory=list)
+
+    def lab_lines(self) -> list[str]:
+        """Every test as "code|value|unit|range|flag" (abnormal first)."""
+        return [
+            *(a.line() for a in self.abnormal),
+            *self.borderlineSummary,
+            *self.unverified,
+            *self.normalSummary,
+        ]

@@ -29,6 +29,20 @@ class ChatClient(Protocol):
     def complete(self, messages: list[dict[str, str]]) -> str: ...
 
 
+def parse_reply(raw: object) -> object:
+    """JSON from a reply that is a string (possibly in a ``` fence), bytes, or an already-parsed object."""
+    if isinstance(raw, dict | list):
+        return raw
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    if not isinstance(raw, str):
+        raise json.JSONDecodeError("reply is not text", str(type(raw).__name__), 0)
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.strip("`").removeprefix("json").strip()
+    return json.loads(text)
+
+
 @dataclass
 class CallResult:
     value: BaseModel | None
@@ -109,14 +123,14 @@ def call_json(client: ChatClient, messages: list[dict[str, str]], model: type[T]
 
     err = ""
     try:
-        return done(model.model_validate(json.loads(raw)), "ok")
+        return done(model.model_validate(parse_reply(raw)), "ok")
     except (json.JSONDecodeError, ValidationError) as e:
         err = _short_error(e)
         invalid(e)
 
     retry_msgs = [
         *messages,
-        {"role": "assistant", "content": raw[:6000]},
+        {"role": "assistant", "content": (raw if isinstance(raw, str) else json.dumps(raw))[:6000]},
         {
             "role": "user",
             "content": f"Your JSON failed validation: {err}. Return corrected JSON only.",
@@ -124,7 +138,7 @@ def call_json(client: ChatClient, messages: list[dict[str, str]], model: type[T]
     ]
     try:
         raw2 = _transport(client, retry_msgs, seen)
-        return done(model.model_validate(json.loads(raw2)), "retry_ok")
+        return done(model.model_validate(parse_reply(raw2)), "retry_ok")
     except Exception as e:
         invalid(e)
         log.warning("ai.invalid_after_retry", extra={"error": type(e).__name__})

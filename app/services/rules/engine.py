@@ -121,6 +121,14 @@ def _evaluate_numeric(
     # Catalog ranges are adult ranges; an unknown age uses the adult range.
     age = patient.age if patient.age is not None else DEFAULT_AGE
     lo, hi, src = select_range(a, patient.gender, age, r.ref_low, r.ref_high, conv)
+    printed_range = r.ref_low is not None or r.ref_high is not None
+    if not conv.unit_known and printed_range:
+        # The range printed next to the value is in the value's own unit: compare in that unit, so an
+        # unrecognised unit can never hide a LOW/HIGH result (critical limits are in the catalog unit,
+        # so they are not applied here).
+        lo, hi, src = r.ref_low, r.ref_high, "report"
+        raw = a.model_copy(update={"criticalLow": None, "criticalHigh": None})
+        return _Numeric(ev_value, conv.unit, lo, hi, src, numeric_status(raw, value, lo, hi, pct))
     if "unit_unknown" in warnings or "implausible_value" in warnings:
         status = Status.UNKNOWN  # unconverted or doubtful number: never normal/high/critical
     else:

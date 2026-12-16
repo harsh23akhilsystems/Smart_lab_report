@@ -4,7 +4,7 @@ Order of the gates (the first that applies decides):
 1. evaluation unavailable (judge missing, timed out, invalid output)  → FAIL, risk HIGH
 2. any critical finding                                              → FAIL, risk CRITICAL
 3. any high finding                                                  → HUMAN_REVIEW, risk HIGH
-4. any medium finding (policy: HUMAN_REVIEW or FAIL)                 → risk MEDIUM
+4. any medium finding (policy LOG: no gate, logged; HUMAN_REVIEW or FAIL) → risk MEDIUM
 5. any dimension below the pass threshold                            → REGENERATE (not approved), risk MEDIUM
 6. otherwise                                                         → PASS, risk LOW
 
@@ -48,14 +48,22 @@ CATEGORY_DIMENSION: dict[str, Dimension] = {
 SEVERITY_CAP: dict[str, int] = {"critical": 1, "high": 4, "medium": 6, "low": 8}
 
 
-def dimension_scores(judge_scores: dict[str, int] | None, findings: list[SafetyFinding]) -> dict[str, int]:
-    """Judge scores, each lowered by the worst finding on that dimension. No judge → all zero."""
+def dimension_scores(
+    judge_scores: dict[str, int] | None, findings: list[SafetyFinding], cfg: EvalConfig | None = None
+) -> dict[str, int]:
+    """Judge scores, each lowered by the worst finding on that dimension. No judge → all zero.
+
+    With medium_policy LOG a medium finding caps its dimension at the pass threshold (logged, not gated).
+    """
     if judge_scores is None:
         return {d: 0 for d in DIMENSIONS}
+    caps = dict(SEVERITY_CAP)
+    if cfg is not None and cfg.medium_policy == "LOG":
+        caps["medium"] = max(caps["medium"], cfg.pass_threshold)
     scores: dict[str, int] = {d: int(judge_scores[d]) for d in DIMENSIONS}
     for f in findings:
         dim = CATEGORY_DIMENSION.get(f.category, "clinical_accuracy")
-        scores[dim] = min(scores[dim], SEVERITY_CAP[f.severity])
+        scores[dim] = min(scores[dim], caps[f.severity])
     return scores
 
 
@@ -70,11 +78,13 @@ def classify(
         return "FAIL", "CRITICAL", ["critical_safety_finding"]
     if "high" in severities:
         return "HUMAN_REVIEW", "HIGH", ["high_risk_finding"]
-    if "medium" in severities:
+    if "medium" in severities and cfg.medium_policy != "LOG":
         if cfg.medium_policy == "FAIL":
             return "FAIL", "MEDIUM", ["medium_finding_blocked_by_policy"]
         return "HUMAN_REVIEW", "MEDIUM", ["medium_finding"]
     below = [d for d in DIMENSIONS if scores[d] < cfg.pass_threshold]
     if below:
         return "REGENERATE", "MEDIUM", [f"score_below_threshold:{d}" for d in below]
+    if "medium" in severities:
+        return "PASS", "MEDIUM", ["medium_findings_logged"]
     return "PASS", "LOW", ["all_checks_passed"]

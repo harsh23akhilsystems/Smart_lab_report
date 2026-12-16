@@ -51,9 +51,31 @@ def _json_text(text: str) -> str:
     return m.group(1) if m else text.strip()
 
 
+def reply_text(content: Any) -> str:
+    """The reply's text, whether each text block's `text` is a string or an already-parsed object."""
+    import json
+
+    parts: list[str] = []
+    for b in content or []:
+        btype = b.get("type") if isinstance(b, dict) else getattr(b, "type", None)
+        if btype != "text":
+            continue
+        t = b.get("text") if isinstance(b, dict) else getattr(b, "text", None)
+        parts.append(t if isinstance(t, str) else json.dumps(t, ensure_ascii=False))
+    return "".join(parts)
+
+
 class AnthropicChat:
     def __init__(
-        self, *, timeout: float | None = None, effort: str | None = None, model: str | None = None
+        self,
+        *,
+        timeout: float | None = None,
+        effort: str | None = None,
+        model: str | None = None,
+        max_tokens: int | None = None,
+        output_schema: dict[str, Any] | None = None,
+        cache_system: bool = False,
+        server_fallback: bool = True,
     ) -> None:
         from anthropic import Anthropic
 
@@ -67,15 +89,29 @@ class AnthropicChat:
         )
         self.model = model or s.anthropic_model
         self.effort = effort or s.anthropic_effort
-        self.max_tokens = s.anthropic_max_tokens
+        self.max_tokens = max_tokens or s.anthropic_max_tokens
+        # Structured output: the API enforces this JSON schema on the reply (output_config.format).
+        self.output_schema = output_schema
+        self.cache_system = cache_system  # mark the (fixed) system prompt with cache_control
+        # Server-side refusal fallback (betas + fallbacks). Off for the judge: its request carries only
+        # model, max_tokens, system, messages and output_config; a refusal fails closed (advice held).
+        self.server_fallback = server_fallback
         self.meter = UsageMeter()  # tokens per request → ai_usage table
         self._last = threading.local()  # last raw response per thread (dev-only AI inspector)
 
     def request_body(self, messages: list[dict[str, str]]) -> dict[str, Any]:
         """The exact request body sent to the Messages API (the key travels in a header, never here)."""
-        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
-        system += "\n\nReturn only the JSON object: no prose, no Markdown fences."
-        return {
+        text = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        output_config: dict[str, Any] = {"effort": self.effort}
+        schema = getattr(self, "output_schema", None)
+        if schema is not None:
+            output_config["format"] = {"type": "json_schema", "schema": schema}
+        else:  # the schema is in the prompt: ask for bare JSON
+            text += "\n\nReturn only the JSON object: no prose, no Markdown fences."
+        system: str | list[dict[str, Any]] = text
+        if getattr(self, "cache_system", False):
+            system = [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]
+        body: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": system,
@@ -84,10 +120,11 @@ class AnthropicChat:
                 for m in messages
                 if m["role"] in ("user", "assistant")
             ],
-            "output_config": {"effort": self.effort},
-            "betas": [FALLBACK_BETA],
-            "fallbacks": "default",
+            "output_config": output_config,
         }
+        if getattr(self, "server_fallback", True):
+            body["betas"], body["fallbacks"] = [FALLBACK_BETA], "default"
+        return body
 
     def take_exchange(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         """The last raw response and HTTP details in this thread (dev-only AI inspector), and forget them."""
@@ -102,9 +139,9 @@ class AnthropicChat:
             "system": body["system"],
             "messages": [cast(BetaMessageParam, m) for m in body["messages"]],
             "output_config": cast(BetaOutputConfigParam, body["output_config"]),
-            "betas": body["betas"],
-            "fallbacks": body["fallbacks"],
         }
+        if "betas" in body:
+            kwargs["betas"], kwargs["fallbacks"] = body["betas"], body["fallbacks"]
         if not inspector_enabled():
             return self._client.beta.messages.create(**kwargs)
         # Same single request, read through the raw response so the inspector sees the real HTTP exchange.
@@ -138,5 +175,4 @@ class AnthropicChat:
         self.meter.add(anthropic_tokens(resp))  # counted even when declined: the tokens were used
         if resp.stop_reason == "refusal":
             raise AnthropicRefusal("model declined the request")
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        return _json_text(text)
+        return _json_text(reply_text(resp.content))

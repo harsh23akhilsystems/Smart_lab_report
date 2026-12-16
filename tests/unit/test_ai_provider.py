@@ -42,7 +42,7 @@ def test_anthropic_selected_and_tuned_per_purpose(monkeypatch: pytest.MonkeyPatc
     extract, advice = default_client("extract"), default_client()
     assert isinstance(extract, AnthropicChat) and isinstance(advice, AnthropicChat)
     assert s.ai_enabled and s.ai_model == "claude-opus-5-5" == advice.model
-    assert extract.effort == "low" and advice.effort == "medium"
+    assert extract.effort == "low" and advice.effort == "low"
     assert advice._client.timeout == s.anthropic_consultation_timeout_seconds
     assert advice._client.max_retries == 0  # our own retry policy only
 
@@ -65,7 +65,7 @@ def test_anthropic_request_shape_and_json_unwrap(monkeypatch: pytest.MonkeyPatch
     assert out == '{"ok": true}'
     assert seen["system"].startswith("SYS") and seen["messages"] == [{"role": "user", "content": "U"}]
     assert "temperature" not in seen  # Opus 5.5 rejects sampling params
-    assert seen["fallbacks"] == "default" and seen["output_config"] == {"effort": "medium"}
+    assert seen["fallbacks"] == "default" and seen["output_config"] == {"effort": "low"}
 
 
 def test_anthropic_refusal_raises(monkeypatch: pytest.MonkeyPatch) -> None:

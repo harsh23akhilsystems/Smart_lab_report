@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # `effort` sets how much (low/medium/high). Determinism comes from the per-report cache.
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-opus-5-5"
-    anthropic_effort: str = "medium"  # consultation advice
+    anthropic_effort: str = "low"  # consultation advice: short texts; medium took about twice as long
     anthropic_extract_effort: str = "low"  # reading values is a copy task
     anthropic_max_tokens: int = 16000
     anthropic_timeout_seconds: float = 60.0

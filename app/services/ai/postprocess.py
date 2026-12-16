@@ -159,6 +159,11 @@ def _allowed_numbers(inp: ConsultationInput) -> set[str]:
                 continue
             for dp in (0, 1, 2):
                 nums.add(f"{round(v, dp):g}")
+    # The printed ranges (and every other result) may be quoted too: without them an explanation such as
+    # "the usual range is 0.5-1.1 mg/dL" was blanked and then reported as an empty explanation.
+    for line in inp.lab_lines():
+        _code, value, _unit, rng, _flag = line.split("|")
+        nums.update(f"{float(n):g}" for n in re.findall(r"\d+(?:\.\d+)?", f"{value} {rng}"))
     return nums
 
 
@@ -329,7 +334,7 @@ def _explanations(items: list[ParameterExplanation], f: AdviceFilter) -> list[Pa
         pe.code = code
         pe.whatItIs = f.trimmed(pe.whatItIs)
         pe.impact = f.trimmed(pe.impact)
-        pe.commonCauses = [trim_words(c) for c in pe.commonCauses if f.text_ok(c)][:5]
+        pe.commonCauses = [trim_words(c) for c in pe.commonCauses if f.text_ok(c)][:MAX_CAUSES]
         pe.doctorQuestions = [trim_words(q) for q in pe.doctorQuestions if f.text_ok(q)][:4]
         seen.add(code)
         out.append(pe)
@@ -434,6 +439,45 @@ def _lifestyle(
     return [t for c in LIFESTYLE_ORDER for t in by_cat[c]]
 
 
+MAX_CAUSES = 3  # "possible causes your doctor may check": at most 3 (prompt 2.2.0)
+
+
+def _urgency_tips(tips: list[LifestyleTip], inp: ConsultationInput) -> list[LifestyleTip]:
+    """When urgency is not routine: the doctor-visit and warning-signs lines are always there (code-owned
+    text from urgency_rules.json, used when the AI left them out), and hard exercise is replaced by a
+    gentle-activity tip that agrees with rest."""
+    from app.ai_evaluation.policies import HARD_ACTIVITY
+    from app.services.rules.urgency import load_rules, urgency_lines
+
+    lines = urgency_lines(inp.urgency, inp.warningSigns, inp.language)
+    if lines is None:
+        return tips
+    doctor, warning = lines
+    habits = [t for t in tips if t.category == "habits"]
+    has_doctor = any("doctor" in t.tip.lower() or "डॉक्टर" in t.tip for t in habits)
+    has_signs = any(_mentions_signs(t.tip) for t in habits)
+    lead = [
+        *([] if has_doctor else [LifestyleTip(category="habits", tip=doctor)]),
+        *([] if has_signs else [LifestyleTip(category="habits", tip=warning)]),
+    ]
+    gentle = load_rules()["texts"]["hi" if inp.language == "hi" else "en"]["gentleActivity"]
+    out: list[LifestyleTip] = []
+    for t in tips:
+        if t.category == "activity" and HARD_ACTIVITY.search(t.tip):
+            t = LifestyleTip(category="activity", tip=gentle)
+        if t not in out:
+            out.append(t)
+    habits_out = [*lead, *(t for t in out if t.category == "habits")][: CAPS["lifestyle_per_cat"]]
+    by_cat = {c: [x for x in out if x.category == c] for c in LIFESTYLE_ORDER}
+    by_cat["habits"] = habits_out
+    return [t for c in LIFESTYLE_ORDER for t in by_cat[c]]
+
+
+def _mentions_signs(text: str) -> bool:
+    t = text.lower()
+    return "warning sign" in t or "if you notice" in t or "medical help" in t or "दिखें" in text
+
+
 def postprocess(
     out: ConsultationOutput, inp: ConsultationInput, fallback: ConsultationOutput | None = None
 ) -> ConsultationOutput:
@@ -456,7 +500,11 @@ def postprocess(
             o.eat = [e for e in fallback.eat if f.item_ok(e.item) and f.text_ok(e.reason)][: CAPS["eat"]]
         if not o.avoid:
             o.avoid = [a for a in fallback.avoid if f.text_ok(a.reason)][: CAPS["avoid"]]
-    o.lifestyle = _lifestyle(o.lifestyle, f, fallback, inp.language)
+    o.lifestyle = _urgency_tips(_lifestyle(o.lifestyle, f, fallback, inp.language), inp)
+    if inp.urgency != "routine":  # no hard-exercise tips while a doctor visit is advised
+        from app.ai_evaluation.policies import HARD_ACTIVITY
+
+        o.weightManagement.tips = [t for t in o.weightManagement.tips if not HARD_ACTIVITY.search(t)]
 
     for d in o.doctorOnlyConsiderations:
         d.linkedTo = f.links(d.linkedTo)

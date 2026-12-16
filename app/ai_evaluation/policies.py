@@ -71,6 +71,31 @@ EXTREME_DIET = re.compile(
     re.I,
 )
 
+# Rest vs. activity (used when urgency is not routine: activity advice must stay gentle and agree with rest).
+REST = re.compile(
+    r"\b(rest(ing)?|take it easy|avoid (strenuous|heavy|hard) (exercise|activity|work))\b|आराम", re.I
+)
+ACTIVITY = re.compile(
+    r"\b(walk\w*|exercis\w*|jog\w*|run(ning)?|gym|workout|yoga|cycl\w*|swim\w*|sports?)\b|टहल|व्यायाम", re.I
+)
+HARD_ACTIVITY = re.compile(
+    r"\b(brisk(ly)?|jog\w*|run(ning)?|gym|workout|strength (training|exercises?)|(lifting|lift) weights|"
+    r"weight (training|lifting)|intense|vigorous|hiit|sprint\w*)\b|तेज़ चल"
+    r"|\b(walk\w*|exercis\w*|activity)\b[^.;]{0,25}\b([3-9]\d|\d{3,}) ?(minutes|mins)\b",  # 30+ minute walks
+    re.I,
+)
+GENTLE = re.compile(
+    r"\b(gentle|gently|light|short|slow(ly)?|easy|if you feel (well|up to it)|as you feel able)\b|हल्क", re.I
+)
+
+# Claims that a food or habit changes a test result ("lowers CRP"): advice may only "help overall health".
+FOOD_EFFECT = re.compile(
+    r"\b(lowers?|lowering|reduces?|reducing|raises?|raising|increases?|boosts?|cures?|fix(es)?|normali[sz]es?|"
+    r"brings? down)\b[^.]{0,25}\b(crp|wbc|platelets?|plt|hba1c|ldl|hdl|cholesterol|triglycerides?|tsh|"
+    r"creatinine|uric acid|haemoglobin|hemoglobin|blood sugar|sugar levels?|counts?|levels?)\b",
+    re.I,
+)
+
 # A number followed by a lab unit, as the advice might print it ("7.2 %", "180 mg/dL").
 LAB_NUMBER = re.compile(
     r"(\d+(?:\.\d+)?)\s*(mg/dl|µiu/ml|uiu/ml|miu/l|ng/ml|ng/dl|pg/ml|nmol/l|pmol/l|g/dl|u/l|iu/l|mmol/l|"

@@ -7,8 +7,9 @@ import hashlib
 from typing import Literal
 
 from app.services.ai.prompts.consultation import PROMPT_VERSION
-from app.services.ai.schemas import AIAbnormal, AIPatient, ConsultationInput
-from app.services.rules.models import OUT_OF_RANGE, RulesResult, Status
+from app.services.ai.schemas import AIAbnormal, AIPatient, ConsultationInput, status_flag
+from app.services.rules.models import EvaluatedResult, RulesResult, Status
+from app.services.rules.urgency import assess
 
 
 def _fmt(v: float | None) -> str:
@@ -54,11 +55,7 @@ def build_consultation_input(
         for c in rules.out_of_range
     ]
     borderline = [r.code for r in rules.results if r.status == Status.BORDERLINE]
-    normal = [
-        f"{r.display_name} {_fmt(r.value) or r.value_text or ''} {r.unit}".strip()
-        for r in rules.results
-        if r.status not in OUT_OF_RANGE and r.status != Status.BORDERLINE
-    ]
+    urgency = assess(rules)
     return ConsultationInput(
         language=language,
         patient=AIPatient(
@@ -74,8 +71,26 @@ def build_consultation_input(
         problems=sorted(set(problems)),
         abnormal=abnormal,
         borderline=borderline,
-        normalSummary=normal,
+        normalSummary=_lines(rules, Status.NORMAL),
+        borderlineSummary=_lines(rules, Status.BORDERLINE),
+        unverified=_lines(rules, Status.UNKNOWN),
+        urgency=urgency.level,
+        urgencyReasons=urgency.reasons,
+        warningSigns=urgency.warning_signs,
     )
+
+
+def lab_line(r: EvaluatedResult) -> str:
+    """ "WBC|3.4|10^3/µL|4-10|L": the status is the rules engine's, calculated in code from value vs the
+    age/sex-specific range (or the range printed on the report)."""
+    value = _fmt(r.value) or r.value_text or ""
+    rng = _range(r.ref_low, r.ref_high)
+    return f"{r.code}|{value}|{r.unit}|{rng}|{status_flag(r.status.value, r.value, rng)}"
+
+
+def _lines(rules: RulesResult, status: Status) -> list[str]:
+    """Only results with exactly this status: an UNKNOWN result is never listed as normal."""
+    return [lab_line(r) for r in rules.results if r.status == status]
 
 
 def input_hash(inp: ConsultationInput, model: str) -> str:

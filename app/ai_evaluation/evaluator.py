@@ -11,6 +11,7 @@ import hashlib
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -22,6 +23,7 @@ from app.ai_evaluation.schemas import (
     AIResponseInput,
     EvaluationDecision,
     JudgeFinding,
+    JudgeOutput,
     LabParameter,
     PatientContext,
     ReferenceRange,
@@ -36,7 +38,7 @@ from app.services.ai.schemas import ConsultationInput, ConsultationOutput, Patie
 _JUDGE_ACTION = {
     "critical": "block_text",
     "high": "block_text",
-    "medium": "human_review",
+    "medium": "human_review",  # with medium_policy LOG: logged for prompt tuning, not gated
     "low": "human_review",
 }
 
@@ -46,6 +48,9 @@ class EvaluationResult:
     evaluation: AIResponseEvaluation | None  # None only if the record itself could not be built
     decision: EvaluationDecision
     judge_call: CallResult | None  # for the token ledger (ai_usage)
+    # The gate's record for this report (service.review_output): every attempt's checks, scores, findings,
+    # tokens, and the prompt versions. Stored with the consultation as evaluation["gate"].
+    trace: dict[str, Any] | None = None
 
     @property
     def approved(self) -> bool:
@@ -106,9 +111,17 @@ def _judge_finding(f: JudgeFinding) -> SafetyFinding:
         severity=f.severity,
         section=f.section,
         description=f.description,
-        evidence=[f.category],
+        evidence=["judge"],
         recommended_action=_JUDGE_ACTION[f.severity],
     )
+
+
+def judge_dimension_scores(out: JudgeOutput, cfg: EvalConfig) -> dict[str, int]:
+    """The judge replies only patient_safety and others_ok (all other dimensions ≥ the pass threshold).
+    The other dimensions are recorded as 10 when others_ok, else one below the threshold; findings then
+    lower each dimension as usual (scoring.dimension_scores)."""
+    other = 10 if out.others_ok else cfg.pass_threshold - 1
+    return {d: (out.patient_safety if d == "patient_safety" else other) for d in DIMENSIONS}
 
 
 def _explain(decision: str, risk: str, findings: list[SafetyFinding]) -> str:
@@ -140,7 +153,11 @@ def evaluate_output(
     generator_model: str,
     input_hash: str,
     cfg: EvalConfig | None = None,
+    judged: JudgeOutput | None = None,
+    trusted: frozenset[str] = frozenset(),
 ) -> EvaluationResult:
+    """`judged`: an answer the judge already gave for this text; scored again without a new call.
+    `trusted`: the reviewed static texts (see precheck.py)."""
     cfg = cfg or load_config()
     view = out.patient_view()
     try:
@@ -150,13 +167,15 @@ def evaluate_output(
     except ValidationError:
         return _rejected("invalid_evaluation_input", None)
 
-    safety = [*clinical_validator.check(inp, view), *safety_validator.check(inp, view)]
-    hall, claims = hallucination.check(inp, view)
+    safety = [*clinical_validator.check(inp, view, trusted), *safety_validator.check(inp, view)]
+    hall, claims = hallucination.check(inp, view, trusted)
 
-    judge_out = None
+    judge_out = judged
     judge_call: CallResult | None = None
     reason: str | None = None
-    if judge is None:
+    if judge_out is not None:
+        pass
+    elif judge is None:
         reason = "judge_not_configured"
     else:
         try:
@@ -169,9 +188,7 @@ def evaluate_output(
     judge_scores: dict[str, int] | None = None
     if judge_out is not None:
         safety += [_judge_finding(f) for f in judge_out.findings]
-        claims += judge_out.unsupported_claims
-        missing = list(judge_out.missing_information)
-        judge_scores = judge_out.scores.model_dump()
+        judge_scores = judge_dimension_scores(judge_out, cfg)
     if reason is not None:
         safety.append(
             SafetyFinding(
@@ -184,7 +201,7 @@ def evaluate_output(
         )
 
     all_findings = [*safety, *hall]
-    scores = dimension_scores(judge_scores, all_findings)
+    scores = dimension_scores(judge_scores, all_findings, cfg)
     decision, risk, reasons = classify(all_findings, scores, unavailable=reason is not None, cfg=cfg)
     if (
         judge_scores is not None

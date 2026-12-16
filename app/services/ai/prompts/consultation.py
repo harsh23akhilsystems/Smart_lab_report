@@ -6,7 +6,9 @@ from pydantic import BaseModel
 
 from app.services.ai.schemas import ConsultationInput, ConsultationOutput
 
-PROMPT_VERSION = "2.1.0"  # 2.1.0: advice in 7 balanced parts, per-part notes, day plan without items
+PROMPT_VERSION = "2.3.0"  # 2.3.0: no unsupported conditions or deficiencies, no nutrient-to-result claims
+# 2.2.0: urgency + warning signs, no presumed history, ≤3 causes, no food overclaims
+# 2.1.0: advice in 7 balanced parts, per-part notes, day plan without items
 # 2.0.0: visual diet cards + dish-based 5-meal plan (schema change)
 
 SYSTEM_PROMPT = (
@@ -19,12 +21,26 @@ SYSTEM_PROMPT = (
     "(5) Base every recommendation on the abnormal values or stated problems, and set linkedTo "
     "to the analyte codes that justify it. "
     "(6) Keep each item under 30 words. "
-    "(7) Do not invent lab values."
+    "(7) Do not invent lab values; quote a number only as it appears in the input. "
+    "(8) Do not presume history (e.g. a recent infection, fever, injury, illness or medicine) that the "
+    "input does not state. "
+    '(9) Food and lifestyle advice "may help overall health"; never claim a food lowers, raises, cures or '
+    "fixes a test result, and do not say a food, nutrient or habit helps, affects or is linked to a specific "
+    "test, cell count or hormone (linkedTo already shows the link). Do not suggest a deficiency the results "
+    "do not show. "
+    "(10) Results are listed as code|value|unit|range|flag (N normal, B borderline, L/H low/high, "
+    "CL/CH critical, U unchecked); the flags are final, never call an L, H, CL or CH result normal. "
+    "(11) Name a disease or organ problem (e.g. thyroid, diabetes, anaemia, kidney, liver or heart disease), "
+    "also in causes and questions, only when its own test is abnormal or borderline or it is in `problems`."
 )
 
 # Output notes per top-level key; each parallel part gets only the notes for its own keys (shorter prompt).
 _NOTES: dict[str, str] = {
-    "parameterExplanations": ("parameterExplanations must contain exactly one entry per code in `abnormal`."),
+    "parameterExplanations": (
+        "parameterExplanations must contain exactly one entry per code in `abnormal`, each with a "
+        "non-empty whatItIs and impact. commonCauses: at most 3 short items, written as possible causes "
+        "your doctor may check (not as the patient's own history)."
+    ),
     "sampleDayPlan": (
         "sampleDayPlan uses these meals in order: Breakfast, Mid-morning, Lunch, Evening, Dinner; each "
         "meal has 1-2 dishes {name: dish name up to 5 words, note: portion or why in up to 12 words, "
@@ -42,7 +58,10 @@ _NOTES: dict[str, str] = {
     ),
     "lifestyle": (
         "lifestyle.category is one of activity, sleep, stress, hydration, sunlight, habits; give "
-        "1-2 tips per category suited to the patient's age and activity."
+        "1-2 tips per category suited to the patient's age and activity. When `urgency` is not routine: "
+        "the first two habits tips are (1) a clear line to see the doctor (soon for see_doctor_soon, today "
+        "for urgent) and (2) the warning signs to watch for, from `warningSigns`, that need quick medical "
+        "help; activity tips are gentle only (rest when tired, no hard exercise) and never contradict rest."
     ),
     "eat": "Lists: eat and avoid up to 8 items.",
     "nutrients": "nutrients: up to 6 items.",
@@ -78,6 +97,7 @@ def build_messages(
     inp: ConsultationInput,
     part: type[BaseModel] = ConsultationOutput,
     codes: list[str] | None = None,
+    feedback: list[str] | None = None,
 ) -> list[dict[str, str]]:
     """Messages for the whole consultation, or for one part of it (a subset of the top-level keys).
 
@@ -100,4 +120,8 @@ def build_messages(
             )
     system = f"{SYSTEM_PROMPT}\n\n{notes}\n{_LANG[inp.language]}\n{only}\nJSON schema:\n{schema}"
     user = inp.model_dump_json()
+    if feedback:  # a regeneration: the problems found in the previous attempt (codes and short notes)
+        user += "\n\nA review of your previous answer found these problems; fix them all:\n- " + "\n- ".join(
+            f[:200] for f in feedback[:12]
+        )
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]

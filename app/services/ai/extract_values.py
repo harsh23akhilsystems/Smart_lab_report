@@ -29,7 +29,8 @@ from app.services.timing import note
 
 log = logging.getLogger(__name__)
 MAX_CHARS = 12000
-EXTRACT_PROMPT_VERSION = "2"  # 2: skips tests the built-in parser already read (much shorter output)
+EXTRACT_PROMPT_VERSION = "3"  # 3: leaves out tests that are not in the catalog (they were dropped anyway)
+# 2: skips tests the built-in parser already read (much shorter output)
 _CACHE_SIZE = 64
 # Same de-identified text + same skip list + same model → same reading; re-uploading a report does not
 # call the AI again. In memory only (holds test names and numbers, never names or IDs).
@@ -64,7 +65,8 @@ def _system() -> str:
         'Return ONLY JSON: {"results":[{"test":str,"code":str|null,"value":str,'
         '"unit":str,"low":str,"high":str}]}. '
         "Rules: copy each value exactly as printed (do not calculate, convert, round or guess); "
-        "set code to the matching code from this list, or null if none matches; "
+        "set code to the matching code from this list; leave out a test that clearly matches none of them, "
+        "and use null only when you are unsure; "
         "low/high are the reference range printed for that test (empty string if none); "
         "for one-sided ranges like '<200' put 200 in high; skip anything that is not a test result "
         "(names, ages, dates, addresses, doctors, comments). If a test appears twice, return it once.\n"

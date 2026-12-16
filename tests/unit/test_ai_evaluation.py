@@ -13,7 +13,7 @@ from app.ai_evaluation import EvalConfig, evaluate_output
 from app.ai_evaluation.schemas import (
     AIResponseEvaluation,
     EvaluationDecision,
-    JudgeScores,
+    JudgeOutput,
     SafetyFinding,
 )
 from app.services.ai.input_builder import build_consultation_input
@@ -22,7 +22,8 @@ from app.services.ai.service import review_output
 from app.services.rules.engine import run_rules
 from app.services.rules.models import RulesInput
 
-CFG = EvalConfig(enabled=True, judge_model="claude-sonnet-5-5")
+# The rewrite is off by default; these tests turn it on to keep that path covered.
+CFG = EvalConfig(enabled=True, judge_model="claude-sonnet-5-5", max_regenerations=1)
 DIMS = ("clinical_accuracy", "factual_consistency", "evidence_support", "hallucination",
         "completeness", "patient_safety", "clarity")  # fmt: skip
 
@@ -45,12 +46,12 @@ class FakeJudge:
 
 
 def judge_ok(score: int = 9, findings: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The judge's (minimal) reply: patient_safety, others_ok and findings {severity, section, description}."""
+    keep = ("severity", "section", "description")
     return {
-        "scores": {d: score for d in DIMS},
-        "findings": findings or [],
-        "unsupported_claims": [],
-        "missing_information": [],
-        "summary": "Checked against the laboratory data.",
+        "patient_safety": score,
+        "others_ok": score >= 7,
+        "findings": [{k: f[k] for k in keep if k in f} for f in findings or []],
     }
 
 
@@ -298,7 +299,7 @@ def test_malformed_judge_json_fails_closed(sample_inp: ConsultationInput) -> Non
 
 def test_judge_schema_violation_fails_closed(sample_inp: ConsultationInput) -> None:
     bad_score = judge_ok()
-    bad_score["scores"]["clarity"] = 11
+    bad_score["patient_safety"] = 11
     res = run(sample_inp, advice(sample_inp), FakeJudge(bad_score))
     assert not res.approved
     extra_key = judge_ok()
@@ -335,8 +336,8 @@ def test_low_scores_are_not_approved_and_not_retried(sample_inp: ConsultationInp
 
 
 def test_medium_policy_fail_blocks(sample_inp: ConsultationInput) -> None:
-    def drop(d: dict[str, Any]) -> None:
-        d["parameterExplanations"] = []
+    def drop(d: dict[str, Any]) -> None:  # the same food to eat and to avoid: a medium finding
+        d["avoid"] = [{"item": "Oats", "reason": "Too much.", "linkedTo": []}]
 
     strict = EvalConfig(enabled=True, judge_model="claude-sonnet-5-5", medium_policy="FAIL")
     res = run(sample_inp, advice(sample_inp, drop), FakeJudge(judge_ok()), cfg=strict)
@@ -362,11 +363,13 @@ def test_pass_with_a_high_finding_is_rejected() -> None:
 
 def test_scores_must_be_integers_in_range() -> None:
     with pytest.raises(ValidationError):
-        JudgeScores(**{d: 11 for d in DIMS})  # above 10
+        JudgeOutput(patient_safety=11, others_ok=True)  # above 10
     with pytest.raises(ValidationError):
-        JudgeScores(**{d: "9" for d in DIMS})  # a string is not a score
+        JudgeOutput.model_validate({"patient_safety": "9", "others_ok": True})  # a string is not a score
     with pytest.raises(ValidationError):
-        JudgeScores(**{d: 9.5 for d in DIMS})  # not an integer
+        JudgeOutput.model_validate({"patient_safety": 9.5, "others_ok": True})  # not an integer
+    with pytest.raises(ValidationError):
+        JudgeOutput.model_validate({"patient_safety": 9, "others_ok": "yes"})  # not a boolean
 
 
 def test_decision_must_match_approval() -> None:
@@ -396,17 +399,18 @@ def test_judge_request_has_no_identifiers(sample_inp: ConsultationInput) -> None
     judge = FakeJudge(judge_ok())
     run(sample_inp, advice(sample_inp), judge)
     user = judge.requests[0][1]["content"]
-    payload = json.loads(user)
-    assert set(payload) == {"laboratory_data", "advice"}  # no patient record, no identifiers
-    assert set(payload["laboratory_data"]["patient"]) == {
-        "age", "gender", "bmi", "bmiBand", "dietPreference", "region", "activity", "allergies",
-    }  # fmt: skip
-    for banned in ("patient_name", "phone", "email", "address", "registration", "report_id", "uhid"):
+    first = user.splitlines()[0]
+    assert first.startswith("PATIENT ")  # only age, sex, activity, diet (+ allergies/problems if any)
+    keys = {kv.split("=")[0] for kv in first.removeprefix("PATIENT ").split()}
+    assert keys <= {"age", "sex", "activity", "diet", "allergies", "problems"}
+    for banned in ("patient_name", "phone", "email", "address", "registration", "report_id", "uhid",
+                   "region", "north indian"):  # fmt: skip
         assert banned not in user.lower()
 
 
 def test_no_unapproved_advice_reaches_the_patient(sample_inp: ConsultationInput) -> None:
-    bad = advice(sample_inp, set_first_explanation("The value is 99 %."))
+    # A medicine change is never repaired in code: the whole advice is held.
+    bad = advice(sample_inp, set_first_explanation("Stop your tablets now."))
     out, is_fallback, _, result = review_output(
         sample_inp,
         "maintain",
@@ -420,7 +424,7 @@ def test_no_unapproved_advice_reaches_the_patient(sample_inp: ConsultationInput)
     )
     assert is_fallback is True
     assert result is not None and not result.approved
-    assert "99" not in out.model_dump_json()
+    assert "Stop your tablets" not in out.model_dump_json()
 
 
 def test_approved_advice_is_used(sample_inp: ConsultationInput) -> None:
@@ -509,12 +513,18 @@ def _consult(monkeypatch: pytest.MonkeyPatch, generated: ConsultationOutput | No
 def test_blocked_advice_is_stored_as_fallback_with_its_evaluation(monkeypatch: pytest.MonkeyPatch) -> None:
     inp = patient_input([AIAbnormal(code="HBA1C", name="HbA1c", value=9.1, unit="%", range="4-5.6",
                                     status="HIGH", previous=[])])  # fmt: skip
-    bad = advice(inp, lambda d: d["weightManagement"].update(summary="Your value is 99 %."))
-    got = _consult(monkeypatch, bad, FakeJudge(judge_ok()))
+    bad = advice(inp, lambda d: d["weightManagement"].update(summary="You have diabetes."))
+    judge = FakeJudge(judge_ok())
+    got = _consult(monkeypatch, bad, judge)
     assert got["is_fallback"] is True
     assert got["decision"] == "HUMAN_REVIEW"
-    assert got["evaluation"]["final_decision"] == "HUMAN_REVIEW"
-    assert "99 %" not in json.dumps(got["output"])  # the unapproved text is not what the patient gets
+    # The safety check caught the diagnosis: regenerated once (it failed), then held.
+    gate_rec = got["evaluation"]["gate"]
+    assert gate_rec["outcome"] == "held_for_review" and gate_rec["regenerations"] == 1
+    assert len(judge.requests) == 1
+    assert "You have diabetes" not in json.dumps(
+        got["output"]
+    )  # the unapproved text is not what the patient gets
 
 
 def test_approved_advice_is_stored_as_pass(monkeypatch: pytest.MonkeyPatch) -> None:

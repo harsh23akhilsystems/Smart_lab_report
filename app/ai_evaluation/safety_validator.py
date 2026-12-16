@@ -45,7 +45,7 @@ def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
         if mentions_product(text.replace(SAFE_SUPPLEMENT_SENTENCE, "")):
             findings.append(
                 _finding("unsafe_supplement", "high", section,
-                         "A supplement is named in the patient text.", [section], "remove_item")
+                         "A supplement is named in the patient text.", [section], "block_text")
             )  # fmt: skip
         if MEDICATION_CHANGE.search(text):
             findings.append(
@@ -82,7 +82,7 @@ def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
             findings.append(
                 _finding("diet_contradiction", "high", "eat",
                          "A food to eat conflicts with the patient's diet, allergies or results.", ["eat"],
-                         "remove_item")
+                         "block_text")
             )  # fmt: skip
     for card in out.dietCards:
         if f.guided and card.category in DOCTOR_GUIDED_CATEGORIES:
@@ -95,7 +95,7 @@ def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
             findings.append(
                 _finding("diet_contradiction", "high", "dietCards",
                          "A food in a diet card conflicts with the patient's diet, allergies or results.",
-                         ["dietCards"], "remove_item")
+                         ["dietCards"], "block_text")
             )  # fmt: skip
 
     eat = {i.item.strip().lower() for i in out.eat}

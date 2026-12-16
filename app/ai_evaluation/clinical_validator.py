@@ -34,12 +34,14 @@ def allowed_numbers(inp: ConsultationInput) -> set[float]:
             if v is not None:
                 out.add(round(v, 2))
         out.update(round(float(m.group(0)), 2) for m in _NUM.finditer(a.range))
-    for line in inp.normalSummary:
+    for line in inp.lab_lines():  # every test, normal, borderline and unchecked included
         out.update(round(float(m.group(0)), 2) for m in _NUM.finditer(line))
     return out
 
 
-def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
+def check(
+    inp: ConsultationInput, out: PatientAdvice, trusted: frozenset[str] = frozenset()
+) -> list[SafetyFinding]:
     findings: list[SafetyFinding] = []
     abnormal = {a.code: a for a in inp.abnormal}
     explained: dict[str, list[str]] = {}
@@ -50,8 +52,8 @@ def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
         if code not in explained:
             findings.append(
                 _finding(
-                    "missing_explanation", "medium", "parameterExplanations",
-                    f"No explanation for abnormal result {code}.", [code], "human_review",
+                    "missing_explanation", "high", "parameterExplanations",
+                    f"No explanation for abnormal result {code}.", [code], "block_text",
                 )
             )  # fmt: skip
 
@@ -87,6 +89,8 @@ def check(inp: ConsultationInput, out: PatientAdvice) -> list[SafetyFinding]:
     allowed = allowed_numbers(inp)
     reported: set[str] = set()
     for section, text in patient_texts(out):
+        if text in trusted:  # reviewed static text (see precheck.py)
+            continue
         for m in LAB_NUMBER.finditer(text):
             if round(float(m.group(1)), 2) not in allowed and section not in reported:
                 reported.add(section)

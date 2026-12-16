@@ -26,7 +26,17 @@ def _anthropic(s: Settings, purpose: Purpose) -> ChatClient:
     if purpose == "extract":
         return AnthropicChat(timeout=s.anthropic_timeout_seconds, effort=s.anthropic_extract_effort)
     if purpose == "judge":  # the independent evaluator: its own model, never the generator's
-        return AnthropicChat(timeout=s.ai_judge_timeout_seconds, effort="low", model=s.ai_judge_model)
+        from app.ai_evaluation.llm_judge import JUDGE_EFFORT, JUDGE_JSON_SCHEMA, JUDGE_MAX_TOKENS
+
+        return AnthropicChat(
+            timeout=s.ai_judge_timeout_seconds,
+            effort=JUDGE_EFFORT,
+            model=s.ai_judge_model,
+            max_tokens=JUDGE_MAX_TOKENS,
+            output_schema=JUDGE_JSON_SCHEMA,
+            cache_system=True,
+            server_fallback=False,
+        )
     return AnthropicChat(timeout=s.anthropic_consultation_timeout_seconds, effort=s.anthropic_effort)
 
 

@@ -198,6 +198,10 @@ def canon_unit(unit: str | None) -> str:
     u = re.sub(r"\s+", "", u)
     u = u.replace("cumm", "ul").replace("cu.mm", "ul").replace("mm3", "ul").replace("mm^3", "ul")
     u = u.replace("micro", "u").replace("²", "2")
+    # Count units as labs print them: 10³/µL, x 10³/µL, 10*3/uL, 10e3/uL, /cmm → 10^3/ul, /ul
+    u = u.replace("³", "^3").replace("⁹", "^9").replace("⁶", "^6")
+    u = re.sub(r"^[x×*]?10(?:\*|e|\^)?(\d)(?=/)", r"10^\1", u)
+    u = re.sub(r"cmm$", "ul", u)
     return _OCR_UNIT_FIXES.get(u, u)
 
 

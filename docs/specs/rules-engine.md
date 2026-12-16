@@ -42,7 +42,8 @@ kidney (creatinine, eGFR, urea, BUN, uric acid, Na, K, Cl, Ca, P), thyroid (TSH,
 1. **Report range:** the range printed on the uploaded report (`ref_low`/`ref_high`), when parsed and plausible.
 2. **Catalog range:** the first `referenceRanges` entry matching gender and age.
 3. Neither → status `UNKNOWN` (shown as "No reference range", never counted as abnormal).
-4. Value in a unit the catalog can't convert → catalog range is **not** used (wrong unit); report range only, else `UNKNOWN` + `unit_unknown` warning.
+4. Value in a unit the catalog can't convert → catalog range is **not** used (wrong unit); the value is compared with the report range printed beside it (same unit; catalog critical limits not applied), else `UNKNOWN` + `unit_unknown` warning.
+5. Count units as labs print them are recognised: `10³/µL`, `x 10³/µL`, `10*3/uL`, `10e3/uL`, `/cmm`.
 
 Values are converted to `defaultUnit` (report range converted with the same factor); the original value/unit is kept for display.
 Censored text values like `<0.5` are evaluated as 0.5 with a `censored_value` warning.
@@ -68,12 +69,19 @@ Evaluated in this order for a numeric value `v` with range `[lo, hi]`:
 
 ### 3a. Doubtful numbers (engine 1.1.0)
 
-- A value whose unit cannot be mapped (`unit_unknown`) or that is outside the analyte's plausible range
-  (`implausible_value`) gets status **UNKNOWN**, never NORMAL/HIGH/CRITICAL.
+- A value whose unit cannot be mapped (`unit_unknown`) and has no printed range, or that is outside the
+  analyte's plausible range (`implausible_value`), gets status **UNKNOWN**, never NORMAL/HIGH/CRITICAL. The AI
+  input lists it under `unverified`, never in `normalSummary`.
 - A count typed without a unit for an analyte measured in `10^3/µL` (WBC, platelets) that is only
   plausible after ÷1000 is treated as per-µL (`unit_assumed` warning): "WBC 24500" → 24.5.
 - When a printed range was converted and rounded for display, the value is compared at the same rounding,
   so a value exactly on the printed limit is not flagged.
+
+### 3b. Urgency (`urgency.py`)
+
+`routine | see_doctor_soon | urgent` from `app/data/urgency_rules.json` (all conditions of a rule must hold;
+`op`/`value` in the catalog unit, or `status`); any CRITICAL result → urgent; the highest level wins. Rules carry
+warning-sign keys; the patient text for both lines is in the same file (en, hi).
 
 ## 4. Trends (`trends.py`)
 

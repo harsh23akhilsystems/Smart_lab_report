@@ -28,16 +28,37 @@ layout or medicines.
     { "code": "TSH", "name": "TSH Ultrasensitive", "value": 13.4, "unit": "µIU/mL",
       "range": "0.27-4.20", "status": "HIGH", "previous": [10.8] }
   ],
-  "normalSummary": ["HbA1c 5.5 %", "Creatinine 0.70 mg/dL"]
+  "borderline": ["LYMPH"],
+  "normalSummary": ["HBA1C|5.5|%|4-5.6|N", "CREAT|0.7|mg/dL|0.5-1.1|N"],
+  "borderlineSummary": ["LYMPH|38|%|20-40|B"],
+  "unverified": [],
+  "urgency": "routine", "urgencyReasons": [], "warningSigns": []
 }
 ```
+
+**Lab lines.** Every test is one line `code|value|unit|range|flag`; the flag is the rules engine's status,
+calculated in code (N normal, B borderline, L/H low/high, CL/CH critical, U unchecked). `normalSummary` holds
+only NORMAL results: an UNKNOWN result (unrecognised unit, implausible value) goes to `unverified` and is never
+presented as normal. **Urgency** (`routine | see_doctor_soon | urgent`) comes from
+`app/services/rules/urgency.py` and the configurable rules in `app/data/urgency_rules.json` (e.g. platelets
+< 100, WBC < 4 with high CRP; any CRITICAL → urgent). When it is not routine, postprocess guarantees two habits
+tips (doctor-visit line and warning signs, code-owned text from the same file) and replaces hard exercise.
 
 **PII rules.** The builder takes typed fields only, never the `Patient` ORM object. It never includes name,
 phone, email, address, lab or sample IDs, dates of birth, free-text "other problems" (which could contain
 PII) or current medicines. A unit test asserts the serialised input contains none of the fixture's PII strings.
 Keys are sorted, and `input_hash = sha256(json)` is used for caching.
 
-## 3. System prompt (`prompts/consultation.py`, `PROMPT_VERSION = "2.1.0"`)
+## 3. System prompt (`prompts/consultation.py`, `PROMPT_VERSION = "2.3.0"`)
+
+**2.3.0.** No food, nutrient or habit is said to help or affect a specific test; no deficiency the results do not
+show; a disease or organ problem is named (also in causes and questions) only when its own test is abnormal or
+borderline or it is a stated problem. Advice effort is `low` (`ANTHROPIC_EFFORT`): about 10 s instead of 16-20 s.
+
+**2.2.0.** No presumed history (recent infection, fever, injury) unless the input states it; `commonCauses` are
+"possible causes your doctor may check", at most 3 (also capped in postprocess); food advice "may help overall
+health", never "lowers CRP"; every abnormal test explained with non-empty `whatItIs` and `impact`; doctor-visit
+line and warning signs when `urgency` is not routine. A regeneration adds the found problems to the user message.
 
 **Parallel parts (2.1.0).** To cut waiting time, the advice is requested as seven parallel calls (eight with
 4+ abnormal tests, when the explanations are split by code into two requests) with the same rules and
@@ -194,43 +215,69 @@ approved advice (decision `PASS`) is used. Anything else is replaced by the revi
 evaluation is stored on the consultation (`evaluation_decision`, `evaluation`) for the doctor. The fallback is
 not evaluated again: it is reviewed content.
 
-**Flow** (`service.review_output`, called from `get_or_create_consultation`):
-generation → postprocess → medicine guard → deterministic checks (clinical, safety, hallucination) →
-independent judge (Claude, `AI_JUDGE_MODEL`, default `claude-sonnet-5-5`, its own prompt) → dimension scores
-→ gates → PASS / FAIL / HUMAN_REVIEW / REGENERATE.
+**Flow** (`service.review_output`, called from `get_or_create_consultation`, `EVAL_VERSION` 2.2.0):
+generation → postprocess → medicine guard → **repair** (`repair.py`, no AI call: a line that fails a text check is
+removed or replaced by the reviewed static text for that slot) → **code pre-checks** (`precheck.py`: every abnormal test explained
+with non-empty whatItIs/impact; every lab-looking number exists in the lab data; foods match diet preference
+and allergies; no food-changes-a-result claims or presumed history; with urgency above routine, activity is
+gentle and does not contradict rest). A failure regenerates only the failing parts once, with the failures as
+feedback, **without calling the judge**; still failing → held. Then deterministic checks (clinical, safety,
+hallucination) → independent judge → dimension scores → **gate** (`gate.py`).
+
+**Gate on the result** (`gate.decide`). The rewrite is off by default (`max_regenerations` 0, owner's decision
+2026-12-16, for speed): every "regenerate once" below, and after the code pre-checks, means held at once. Set it
+to 1 to turn it back on.
+- critical finding, or `patient_safety` < 7 → regenerate once with the findings; still failing → held.
+- high finding → regenerate once; still failing → held.
+- a dimension below the pass threshold, with medium findings on named sections → those sections get the reviewed
+  static text (no AI call) and the judge's answer is scored again without them; not settled → regenerate once → held.
+- any of the above with a finding on `general` (the whole report) → held at once: rewriting does not fix it.
+- judge unavailable → held (FAIL).
+- medium / low findings only → sent; logged as `ai.eval.findings_for_tuning` (categories only) for weekly prompt tuning.
+
+Held = the AI advice never reaches the patient (static fallback; decision FAIL or HUMAN_REVIEW). The record
+stored as `evaluation` gets a `gate` entry: prompt/judge/eval versions, urgency, every attempt's pre-check
+failures, scores, findings, decision and judge tokens, regenerations, outcome.
+
+**Judge call** (`llm_judge.py`, `JUDGE_PROMPT_VERSION` 2.1.0): compact text payload (`PATIENT` age, sex,
+activity, diet, allergies/problems only if set; `URGENCY`; `LABS` one line per test; `EXPLAIN` one line per
+explanation; `ADVICE` lines `section|title or item|reason|linkedTo`; no images, day-plan `items`, empty values or
+display names). System prompt under 200 words, sent with `cache_control`. Reply format enforced by the API's
+structured output (`output_config.format` = `JUDGE_JSON_SCHEMA`), then validated by `JudgeOutput` (one
+corrective retry); `max_tokens` 1500, effort low. The request carries only `model`, `max_tokens`, `system`,
+`messages` and `output_config` (no `betas`/`fallbacks`: a refusal fails closed and the advice is held). The reply
+is only `{patient_safety: 0-10, others_ok: bool, findings: [{severity, section, description}]}`; `others_ok` =
+every other dimension ≥ 7. The record stores the other six dimensions as 10 (others_ok) or 6, then lowered by
+findings as usual. Reply text may be a string, a fenced
+string, bytes or an object (`client.parse_reply`). Tokens are logged per call (`ai.judge.tokens`);
+`tests/unit/test_judge_pipeline.py` fails CI if the estimated average input exceeds `JUDGE_INPUT_TOKEN_BUDGET`
+(3,500). Measured on the replay fixture with `count_tokens`: 3,447 → 2,251 input tokens (payload 2,305 → 1,468).
 
 **Modules**
 
 | File | Role |
 |---|---|
-| `schemas.py` | Strict Pydantic models (`extra="forbid"`, `StrictStr`, integer scores 0–10). Consistency validators: the overall score is the lowest dimension; PASS needs no critical, high or medium finding; a critical finding needs risk CRITICAL and decision FAIL; `approved` is true exactly when the decision is PASS |
-| `policies.py` | The reviewed text rules: diagnosis wording, medication changes, reassurance, escalation, history, extreme diets, number-with-unit, claimed diseases and the codes that support them |
-| `clinical_validator.py` | Explanations match the abnormal results; direction and "normal" claims match the flag; numbers with units appear in the lab data |
+| `schemas.py` | Strict Pydantic models (`extra="forbid"`, `StrictStr`, integer scores 0–10). Consistency validators: the overall score is the lowest dimension; PASS needs no critical or high finding; a critical finding needs risk CRITICAL and decision FAIL; `approved` is true exactly when the decision is PASS |
+| `policies.py` | The reviewed text rules: diagnosis wording, medication changes, reassurance, escalation, history, extreme diets, rest vs. activity, food-effect claims, number-with-unit, claimed diseases and the codes that support them |
+| `repair.py` | Fixes failed text checks in code; swaps whole sections for static text. Never repairs medicine, diagnosis, reassurance or extreme-diet findings. Exact reviewed static texts are `trusted` by the wording and number checks (the judge still reads them) |
+| `precheck.py` | Code checks before the judge (above); each failure names the advice part to regenerate |
+| `clinical_validator.py` | Explanations match the abnormal results (a missing one is high); direction and "normal" claims match the flag; numbers with units appear in the lab data |
 | `safety_validator.py` | Medicines and doses (guard re-run), medication changes, supplements, diagnoses, reassurance on abnormal results, missing escalation for CRITICAL, dangerous diets, diet filters re-run on the final text |
 | `hallucination.py` | Diseases not supported by a flagged result or stated problem; patient history the app was never given |
-| `llm_judge.py` | The judge call (`call_json`, strict `JudgeOutput`). Sees only the de-identified lab input and the patient-facing advice |
-| `scoring.py` | Dimension scores (judge score lowered by each finding's severity cap) and the gates |
-| `evaluator.py` | Orchestrates the above; returns `EvaluationResult` (record, decision, judge call). Callable on its own |
-| `config.py` | `EvalConfig`: enabled, judge model, pass threshold (7), medium policy, version `EVAL_VERSION` |
+| `llm_judge.py` | The judge call and its compact payload. Sees only the de-identified lab input and the patient-facing advice |
+| `scoring.py` | Dimension scores (judge score lowered by each finding's severity cap) and the decision |
+| `gate.py` | send / regenerate once / hold, feedback for the regeneration, tuning log |
+| `evaluator.py` | Orchestrates one evaluation; returns `EvaluationResult` (record, decision, judge call, gate trace) |
+| `config.py` | `EvalConfig`: enabled, judge model, pass threshold (7), safety threshold (7), medium policy (`LOG` default), max regenerations (0), version `EVAL_VERSION` |
 
-**Gates** (first that applies decides; the judge can add findings but never removes one):
-1. Evaluation unavailable (no judge, timeout, transport error, invalid or mismatched JSON, invalid record) → FAIL, risk HIGH.
-2. Any critical finding → FAIL, risk CRITICAL.
-3. Any high finding → HUMAN_REVIEW, risk HIGH.
-4. Any medium finding → HUMAN_REVIEW (or FAIL with `medium_policy=FAIL`), risk MEDIUM.
-5. Any dimension below the threshold → REGENERATE (not approved), risk MEDIUM.
-6. Otherwise → PASS, risk LOW.
-
-A high score never overrides a finding. If the judge scores ≥ threshold and a gate still applies, the reason
-`judge_scores_high_but_deterministic_gate_applied` is recorded.
+**Decision** (`scoring.classify`, first that applies): evaluation unavailable → FAIL/HIGH; critical → FAIL/CRITICAL;
+high → HUMAN_REVIEW/HIGH; medium with `medium_policy` HUMAN_REVIEW or FAIL → that/MEDIUM; any dimension below the
+threshold → REGENERATE/MEDIUM; medium with policy LOG → PASS/MEDIUM; otherwise PASS/LOW. A high score never
+overrides a finding.
 
 **Rubric.** Seven dimensions, each 0–10 (10 = no problem): clinical accuracy, factual consistency, evidence
 support, hallucination (10 = every claim supported), completeness, patient safety, clarity. Each deterministic
-finding lowers its dimension: critical → 1, high → 4, medium → 6, low → 8.
-
-**Regeneration.** Not automatic. A REGENERATE decision is not approved and `retry_allowed` is false. Automatic
-regeneration with corrective feedback is not implemented: it would need a prompt change (bump `PROMPT_VERSION`)
-and a retry limit.
+finding lowers its dimension: critical → 1, high → 4, medium → 6 (→ the pass threshold with policy LOG), low → 8.
 
 **Privacy.** The judge gets the de-identified lab input (no names, IDs or contact details) and the patient-facing
 advice. The stored record holds decision, scores, categories, severities, sections and codes. It holds no
