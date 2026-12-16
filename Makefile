@@ -1,4 +1,4 @@
-.PHONY: mongo-sync install css css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
+.PHONY: mongo-sync install css ui ui-watch css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
 
 install:
 	uv sync
@@ -6,6 +6,13 @@ install:
 
 css:
 	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --minify
+
+# React screens (frontend/ → app/static/react/). Needs Node; without it the plain HTML screen is used.
+ui:
+	cd frontend && npm ci && npm run build
+
+ui-watch:
+	cd frontend && npm run watch
 
 css-watch:
 	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --watch

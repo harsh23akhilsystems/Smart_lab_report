@@ -18,6 +18,8 @@ generated_pdfs/
 
 # Build output
 app/static/css/app.css
+app/static/react/
+node_modules/
 
 # Test artifacts
 test-results/

@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Smart Lab Intelligence · New report{% endblock %}
+{% block head %}{% if react_ui %}<link rel="stylesheet" href="{{ static_url('react/home.css') }}">{% endif %}{% endblock %}
 {% block content %}
+{% if react_ui %}
+{# React screen: frontend/src/features/quick-report (build: make ui). Without the build, the form below is used. #}
+<script type="application/json" id="quick-props">{{ {"aiOn": ai_on, "maxUploadMb": max_upload_mb, "problems": problems} | tojson }}</script>
+<div id="quick-root" class="min-h-[40rem]"><noscript><p class="notice">Please turn on JavaScript to create a report.</p></noscript></div>
+{% else %}
 <div class="relative overflow-hidden rounded-[2rem] px-6 py-10 text-white shadow-2xl sm:px-10" style="background:radial-gradient(40rem 26rem at 100% 0%, rgb(6 182 212 / .45), transparent 60%), radial-gradient(34rem 24rem at 0% 100%, rgb(124 58 237 / .45), transparent 60%), linear-gradient(135deg, var(--color-ink), var(--color-navy) 55%, var(--color-royal))">
   <p class="text-sm font-semibold uppercase tracking-[0.25em] text-gold">Smart Lab Intelligence</p>
   <h1 class="mt-2 text-3xl font-extrabold text-white sm:text-4xl">Any lab report → your Smart Lab Report</h1>
@@ -60,5 +66,6 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="text-sm font-semibold text-slate-600 hover:text-royal">No report at hand? ⚡ See a sample report</button>
 </form>
+{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/quick.js') }}" defer></script>{% endblock %}
+{% block scripts %}{% if react_ui %}<script type="module" src="{{ static_url('react/home.js') }}"></script>{% else %}<script src="{{ static_url('js/quick.js') }}" defer></script>{% endif %}{% endblock %}

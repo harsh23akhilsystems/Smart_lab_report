@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import Report, ResultSource, Role, User
+from app.routers import pages
 from app.security import hash_password
 from app.services.ai.extract_values import ai_extract
 from app.services.quick import QuickError, build_quick_report, typed_lines
@@ -147,6 +148,7 @@ def test_empty_input_is_rejected() -> None:
 def test_quick_api_with_uploaded_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "auth_disabled", True)
     monkeypatch.setattr(get_settings(), "demo_mode", True)
+    monkeypatch.setattr(pages, "REACT_HOME", Path("/not-built"))  # no React build → the plain HTML form
     from app.services.local_users import ensure_local_users
 
     with SessionLocal() as db:
@@ -175,6 +177,23 @@ def test_quick_api_with_uploaded_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     assert body["patient"] == {"name": "Sample Patient A", "age": 45, "gender": "male"}
     bad = c.post("/api/quick-report", data={"text": ""}, headers={"X-CSRF-Token": tok})
     assert bad.status_code == 400
+
+
+def test_home_uses_react_screen_when_built(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    built = tmp_path / "home.js"
+    built.write_text("")
+    monkeypatch.setattr(get_settings(), "auth_disabled", True)
+    monkeypatch.setattr(get_settings(), "demo_mode", True)
+    monkeypatch.setattr(pages, "REACT_HOME", built)
+    from app.services.local_users import ensure_local_users
+
+    with SessionLocal() as db:
+        ensure_local_users(db)
+    html = TestClient(app).get("/").text
+    assert 'id="quick-root"' in html and "/static/react/home.js" in html
+    assert 'id="q-text"' not in html and "js/quick.js" not in html
+    props = json.loads(re.search(r'id="quick-props">(.*?)</script>', html).group(1))  # type: ignore[union-attr]
+    assert props["maxUploadMb"] == get_settings().max_upload_mb and "thyroid" in props["problems"]
 
 
 def test_personal_details_come_from_each_report() -> None:

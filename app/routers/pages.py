@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from app.config import get_settings
+from app.config import BASE_DIR, get_settings
 from app.i18n import LANGS
 from app.limiter import limiter
 from app.models import Report, Role, User
@@ -46,6 +46,9 @@ def _may_inspect(user: User) -> bool:
     return get_settings().auth_disabled or user.role in INSPECTOR_ROLES
 
 
+# Built by `make ui` from frontend/. When it is missing, quick.html shows the plain HTML form instead.
+REACT_HOME = BASE_DIR / "app" / "static" / "react" / "home.js"
+
 PDF_SALT = "report-pdf"
 PDF_TTL_S = 300
 
@@ -70,6 +73,8 @@ def home(
                 "ai_on": get_settings().ai_enabled,
                 "ai_model": get_settings().ai_model,
                 "problems": PROBLEMS,
+                "max_upload_mb": get_settings().max_upload_mb,
+                "react_ui": REACT_HOME.is_file(),
             },
         )
     # The wizard always starts empty: pre-filling it with the demo patient (DEMO_MODE) saved the demo's

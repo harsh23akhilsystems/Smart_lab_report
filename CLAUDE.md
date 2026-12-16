@@ -10,13 +10,16 @@ Tagline: *"Your lab report, explained."*
 
 Full requirements: `docs/PRD.md`. Architecture: `docs/ARCHITECTURE.md`. Specs: `docs/specs/`.
 
-## Stack (Python only)
+## Stack (Python, plus React for interactive screens)
 
 FastAPI · Jinja2 templates · Tailwind CSS v4 (standalone CLI via `pytailwindcss`) · plain JavaScript
 (`app/static/js/`, no framework, no `eval` — CSP is `script-src 'self'`) · Pydantic v2 · **MongoDB only** (pymongo; data
 layer `app/db.py`; database `smart_lab_report`, one collection per kind; uploads are not stored) · pdfplumber + pypdfium2 · pytesseract (OCR) · `anthropic` SDK ·
 Playwright (Python) for PDF · pypdf · slowapi · pytest · ruff · mypy (strict).
-Package manager: **uv**. Charts and the body map are **server-rendered inline SVG** (no JS chart lib) so
+React + TypeScript + Vite in `frontend/` is used **only** for interactive non-report screens (now: the quick upload
+home screen), built by `make ui` into `app/static/react/`; the report and PDF stay Jinja + SVG. Reusable components:
+`frontend/src/components/ui`.
+Package manager: **uv** (npm inside `frontend/`). Charts and the body map are **server-rendered inline SVG** (no JS chart lib) so
 the web view and the PDF are byte-for-byte the same markup.
 
 ## Commands
@@ -24,6 +27,7 @@ the web view and the PDF are byte-for-byte the same markup.
 ```bash
 make install      # uv sync + playwright chromium
 make dev          # build CSS + uvicorn --reload on :8000 (MongoDB indexes are created on start)  (VS Code: Ctrl+Shift+B)
+make ui           # build the React screens (needs Node; without it the plain HTML screen is used)
 make css-watch    # tailwind watcher (run alongside `make dev` while editing templates)
 make test         # unit tests       make e2e   # browser tests (-m e2e)
 make lint         # ruff check+format check    make typecheck   # mypy strict

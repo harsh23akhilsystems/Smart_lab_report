@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings, get_settings
 from app.db import SessionLocal
 from app.main import app
+from app.routers import pages
 from app.services.local_users import ensure_local_users
 
 
@@ -51,6 +53,7 @@ def test_auth_disabled_refused_in_production() -> None:
 
 def test_demo_one_click_sample_report(no_auth: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "demo_mode", True)
+    monkeypatch.setattr(pages, "REACT_HOME", Path("/not-built"))  # no React build → the plain HTML form
     c = TestClient(app)
     home = c.get("/")
     assert "See a sample report" in home.text and 'id="q-text"' in home.text  # one-step demo page
