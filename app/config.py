@@ -72,6 +72,13 @@ class Settings(BaseSettings):
     rate_limit_generate: str = "5/minute"
 
     rate_limit_login: str = "5/minute"
+    rate_limit_api: str = "120/minute"  # every /api/v1 request of one client together
+
+    # Machine clients of /api/v1: "email=sha256-of-key", comma separated (make api-key EMAIL=…). The client
+    # sends the key as X-API-Key and gets that user's role. Only hashes are kept here.
+    api_keys: SecretStr = SecretStr("")
+    # Other websites allowed to call /api/v1 from a browser (comma separated https origins). Empty = none.
+    cors_origins: str = ""
 
     # Sign-in-free local mode (development only): auto sign-in + role switcher in the top bar.
     auth_disabled: bool = False
@@ -79,7 +86,8 @@ class Settings(BaseSettings):
     demo_mode: bool = False
     session_max_age_seconds: int = 60 * 60 * 8
     # Dev-only AI inspector: the report page shows each AI request body and response (staff/doctor/admin).
-    # None = on when AUTH_DISABLED is on in development. Never on outside development.
+    # It shows the model and its raw answers, so it is on only when AI_INSPECTOR=true is set, and never
+    # outside development.
     ai_inspector: bool | None = None
 
     @property
@@ -88,8 +96,17 @@ class Settings(BaseSettings):
 
     @property
     def inspector_on(self) -> bool:
-        on = self.auth_disabled if self.ai_inspector is None else self.ai_inspector
-        return bool(on) and self.is_dev
+        return bool(self.ai_inspector) and self.is_dev
+
+    @property
+    def api_key_users(self) -> dict[str, str]:
+        """SHA-256 of an API key → the email of the user it acts as."""
+        pairs = (p.split("=", 1) for p in self.api_keys.get_secret_value().split(",") if "=" in p)
+        return {digest.strip().lower(): email.strip().lower() for email, digest in pairs}
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def is_test(self) -> bool:
@@ -123,6 +140,8 @@ class Settings(BaseSettings):
             problems.append("AUTH_DISABLED must be false outside development")
         if not self.app_base_url.startswith("https://"):
             problems.append("APP_BASE_URL must be https")
+        if any(not o.startswith("https://") for o in self.cors_origin_list):
+            problems.append("CORS_ORIGINS must list https:// origins only (no *)")
         if self.ai_inspector:
             problems.append("AI_INSPECTOR must be off outside development (it shows AI prompts and outputs)")
         if not self.ai_eval_enabled:

@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from slowapi.util import get_remote_address
 
 from app.config import get_settings
 from app.limiter import limiter
@@ -45,7 +46,7 @@ def login_page(request: Request, next: str | None = None) -> Response:
 
 
 @router.post("/login", dependencies=[CSRF])
-@limiter.limit(lambda: get_settings().rate_limit_login)
+@limiter.limit(lambda: get_settings().rate_limit_login, key_func=get_remote_address)
 def login(
     request: Request,
     db: DB,
@@ -77,7 +78,7 @@ def register_page(request: Request) -> Response:
 
 
 @router.post("/register", dependencies=[CSRF])
-@limiter.limit(lambda: get_settings().rate_limit_login)
+@limiter.limit(lambda: get_settings().rate_limit_login, key_func=get_remote_address)
 def register(
     request: Request,
     db: DB,

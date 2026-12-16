@@ -1,5 +1,6 @@
 """Authentication, roles, CSRF and signed tokens. See docs/specs/doctor-review.md and SECURITY_PRIVACY.md."""
 
+import hashlib
 import secrets
 from collections.abc import Callable
 from typing import Annotated
@@ -11,6 +12,7 @@ from pwdlib import PasswordHash
 from app.config import get_settings
 from app.db import Session, get_db
 from app.models import Patient, Report, Role, User
+from app.request_context import keep_private
 
 _pwd = PasswordHash.recommended()
 
@@ -26,6 +28,38 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
+# ───────────── API keys (machine clients of /api/v1) ─────────────
+
+API_KEY_HEADER = "X-API-Key"
+
+
+def _sent_api_key(request: Request) -> str | None:
+    """Only the JSON API accepts a key; pages always use the browser session."""
+    if not request.url.path.startswith("/api/v1"):
+        return None
+    return request.headers.get(API_KEY_HEADER)
+
+
+def _api_key_owner(key: str) -> tuple[str, str] | None:
+    """(key hash, user email) of a valid key."""
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    for known, email in get_settings().api_key_users.items():
+        if secrets.compare_digest(known, digest):
+            return known, email
+    return None
+
+
+def client_id(request: Request) -> str | None:
+    """Who is calling, for rate limits and idempotency: a valid API key or the signed-in user. An invalid
+    key is nobody (it is then limited by IP, so keys cannot be guessed without limit)."""
+    key = _sent_api_key(request)
+    if key is not None:
+        owner = _api_key_owner(key)
+        return f"key:{owner[0][:16]}" if owner else None
+    uid = request.session.get("uid") if "session" in request.scope else None
+    return f"user:{uid}" if uid else None
+
+
 # ───────────── session user ─────────────
 
 
@@ -36,6 +70,11 @@ def login_session(request: Request, user: User) -> None:
 
 
 def optional_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> User | None:
+    key = _sent_api_key(request)
+    if key is not None:  # never falls back to the session: a key request has no CSRF check
+        owner = _api_key_owner(key)
+        request.state.user = db.first(User, email=owner[1]) if owner else None
+        return request.state.user  # type: ignore[no-any-return]
     uid = request.session.get("uid")
     user = db.get(User, uid) if uid else None
     if user is None and get_settings().auth_disabled:
@@ -87,6 +126,7 @@ def get_report_for(db: Session, report_id: str, user: User, *, edit: bool = Fals
     report = db.get(Report, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
+    keep_private(report.patient.name)
     allowed = can_edit_report(user, report) if edit else can_view_report(user, report)
     if not allowed:
         # 404 rather than 403 so report IDs can't be probed.
@@ -118,6 +158,14 @@ def csrf_token(request: Request) -> str:
 
 
 async def verify_csrf(request: Request) -> None:
+    if _sent_api_key(request) is not None:
+        return  # not a browser session: another site cannot send this header, and the key itself is checked
+    if (
+        request.url.path.startswith("/api/v1")
+        and client_id(request) is None
+        and not get_settings().auth_disabled
+    ):
+        raise HTTPException(status_code=401, detail="Please sign in.")  # same answer as an unknown route
     expected = request.session.get("csrf")
     sent = request.headers.get("x-csrf-token")
     if sent is None and request.headers.get("content-type", "").startswith(

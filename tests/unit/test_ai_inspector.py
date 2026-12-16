@@ -75,7 +75,7 @@ def test_records_each_request_including_the_corrective_retry(inspector_on: None)
 
 def test_never_on_outside_development() -> None:
     assert not Settings(app_env="production", ai_inspector=True).inspector_on  # type: ignore[call-arg]
-    assert Settings(app_env="development", auth_disabled=True).inspector_on  # type: ignore[call-arg]
+    assert not Settings(app_env="development", auth_disabled=True).inspector_on  # type: ignore[call-arg]
     assert not Settings(app_env="development", auth_disabled=True, ai_inspector=False).inspector_on  # type: ignore[call-arg]
     s = Settings(
         app_env="production",

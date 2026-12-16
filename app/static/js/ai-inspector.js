@@ -137,7 +137,7 @@
     meta.replaceChildren();
     const http = a.http || {};
     const method = http.method || "POST";
-    const url = http.url || "https://api.anthropic.com/v1/messages";
+    const url = http.url || "";
     metaRow(meta, "Endpoint", `${method} ${url}`, "text-sky-300");
     metaRow(meta, "Sent at", time(a.started_at));
     if (c.id) metaRow(meta, "Call ID", c.id);

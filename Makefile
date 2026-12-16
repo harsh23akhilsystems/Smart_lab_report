@@ -1,4 +1,4 @@
-.PHONY: mongo-sync install css ui ui-watch css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
+.PHONY: api-key openapi mongo-sync install css ui ui-watch css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
 
 install:
 	uv sync
@@ -19,7 +19,7 @@ css-watch:
 
 # MongoDB (MONGODB_URL / MONGODB_DB) is the only database; indexes are created on start-up.
 dev: css
-	uv run uvicorn app.main:app --reload --port 8000
+	uv run uvicorn app.main:app --reload --port 8000 --no-server-header
 
 test:
 	uv run pytest tests/unit
@@ -54,6 +54,14 @@ stop:
 # Check that the AI key + model in .env.local work (prints OK or the provider's error).
 ai-check:
 	uv run python -m app.cli.ai_check
+
+# API key for a machine client of /api/v1: make api-key EMAIL=user@example.com
+api-key:
+	uv run python -m app.cli.api_key $(EMAIL)
+
+# docs/openapi.yaml from the code (a test fails when it is out of date).
+openapi:
+	uv run python scripts/openapi_spec.py
 
 # Tokens the AI key has used (ai_usage table): all time + last 7 days. `make ai-usage DAYS=30`
 ai-usage:
