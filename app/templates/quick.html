@@ -15,7 +15,7 @@
     <span class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/20">① Upload or type</span>
     <span class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/20">② AI reads the values</span>
     <span class="rounded-full bg-white/10 px-3 py-1 ring-1 ring-white/20">③ Smart Lab Report</span>
-    <span class="rounded-full px-3 py-1 font-semibold {{ 'bg-success/30 text-teal-50' if ai_on else 'bg-amber/30 text-amber-50' }}">{{ ("AI reading: on · " ~ ai_model) if ai_on else "AI reading: off (add ANTHROPIC_API_KEY) · built-in reader active" }}</span>
+    <span class="rounded-full px-3 py-1 font-semibold {{ 'bg-success/30 text-teal-50' if ai_on else 'bg-amber/30 text-amber-50' }}">{{ "AI reading: on" if ai_on else "AI reading: off · built-in reader active" }}</span>
   </div>
 </div>
 

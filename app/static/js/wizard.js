@@ -34,6 +34,14 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     return el;
   }
 
+  const camel = (k) => k.replace(/_(\w)/g, (_, c) => c.toUpperCase());
+
+  // Every answer is { status, data } or { status, error: { code, message, details: [{ field, issue }] } }.
+  function apiError(body) {
+    const e = (body && body.error) || {};
+    return { detail: e.message || "Something went wrong. Please try again.", errors: e.details || [] };
+  }
+
   async function api(method, url, body) {
     const opts = { method, headers: { "X-CSRF-Token": csrf, Accept: "application/json" } };
     if (body !== undefined) {
@@ -43,8 +51,8 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     const res = await fetch(url, opts);
     let data = null;
     try { data = await res.json(); } catch (_) { /* empty */ }
-    if (!res.ok) throw { status: res.status, detail: (data && data.detail) || res.statusText, errors: (data && data.errors) || [] };
-    return data;
+    if (!res.ok || !data || data.status !== "success") throw apiError(data);
+    return data.data;
   }
 
   // ───────── UI helpers ─────────
@@ -54,7 +62,7 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     if (!err) { box.classList.add("hidden"); return; }
     box.append(h("p", { class: "font-semibold", text: typeof err === "string" ? err : err.detail || "Something went wrong." }));
     if (err.errors && err.errors.length) {
-      box.append(h("ul", { class: "ml-4 mt-1 list-disc" }, err.errors.map((e) => h("li", { text: `${e.field ? e.field.replace(/_/g, " ") + ": " : ""}${e.message}` }))));
+      box.append(h("ul", { class: "ml-4 mt-1 list-disc" }, err.errors.map((e) => h("li", { text: `${e.field ? e.field.replace(/([A-Z])/g, " $1").toLowerCase() + ": " : ""}${e.issue}` }))));
     }
     box.classList.remove("hidden");
     box.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -91,15 +99,15 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     const num = (id) => { const v = $("#" + id).value.trim(); return v === "" ? null : Number(v); };
     return {
       name: $("#name").value.trim(), age: num("age"), gender: $("#gender").value,
-      height_cm: num("height_cm"), weight_kg: num("weight_kg"), waist_cm: num("waist_cm"),
+      heightCm: num("height_cm"), weightKg: num("weight_kg"), waistCm: num("waist_cm"),
       phone: $("#phone").value.trim(), email: $("#email").value.trim(),
-      diet_preference: $("#diet_preference").value, region: $("#region").value.trim(),
+      dietPreference: $("#diet_preference").value, region: $("#region").value.trim(),
       allergies: $("#allergies").value.split(",").map((s) => s.trim()).filter(Boolean),
-      is_pregnant: $("#is_pregnant").checked, consent: $("#consent").checked,
-      language: $("#language").value, package_name: $("#package_name").value.trim(),
+      isPregnant: $("#is_pregnant").checked, consent: $("#consent").checked,
+      language: $("#language").value, packageName: $("#package_name").value.trim(),
       problems: $$("#problem-chips [aria-pressed=true]").map((b) => b.dataset.problem),
-      problems_other: $("#problems_other").value.trim(),
-      current_medicines: $("#current_medicines").value.trim(),
+      problemsOther: $("#problems_other").value.trim(),
+      currentMedicines: $("#current_medicines").value.trim(),
       activity: (f.ownerDocument.querySelector('input[name="activity"]:checked') || {}).value || "sedentary",
     };
   }
@@ -107,10 +115,11 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
   function fillDetails(d) {
     for (const k of ["name", "age", "gender", "height_cm", "weight_kg", "waist_cm", "phone", "email", "diet_preference", "region", "language", "package_name", "problems_other", "current_medicines"]) {
       const el = $("#" + k);
-      if (el && d[k] !== null && d[k] !== undefined) el.value = d[k];
+      const v = d[camel(k)]; // the form ids are snake_case, the API is camelCase
+      if (el && v !== null && v !== undefined) el.value = v;
     }
     $("#allergies").value = (d.allergies || []).join(", ");
-    $("#is_pregnant").checked = !!d.is_pregnant;
+    $("#is_pregnant").checked = !!d.isPregnant;
     $("#consent").checked = !!d.consent;
     $$("#problem-chips [data-problem]").forEach((b) => b.setAttribute("aria-pressed", String((d.problems || []).includes(b.dataset.problem))));
     const act = $(`input[name="activity"][value="${CSS.escape(d.activity || "sedentary")}"]`);
@@ -128,11 +137,11 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
       if (bad) {
         el.classList.add("ring-2", "ring-alert");
         const label = (f.querySelector(`label[for="${el.id}"]`) || {}).textContent || el.name;
-        errs.push({ field: "", message: el.id === "consent" ? "Please give consent to continue." : `${label.replace("*", "").trim()} is required or invalid.` });
+        errs.push({ field: "", issue: el.id === "consent" ? "Please give consent to continue." : `${label.replace("*", "").trim()} is required or invalid.` });
       }
     }
     for (const el of $$("input[type=number]:not([required]), input[type=email], input[type=tel]", f)) {
-      if (el.value && !el.checkValidity()) { el.classList.add("ring-2", "ring-alert"); errs.push({ field: "", message: `Check ${el.name.replace(/_/g, " ")}.` }); }
+      if (el.value && !el.checkValidity()) { el.classList.add("ring-2", "ring-alert"); errs.push({ field: "", issue: `Check ${el.name.replace(/_/g, " ")}.` }); }
     }
     if (errs.length) { showError({ detail: "Please complete the highlighted fields.", errors: errs }); return false; }
     return true;
@@ -140,9 +149,9 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
 
   async function saveDetails() {
     const body = details();
-    if (state.reportId) await api("PUT", `/api/reports/${state.reportId}`, body);
+    if (state.reportId) await api("PUT", `/api/v1/reports/${state.reportId}`, body);
     else {
-      const res = await api("POST", "/api/reports", body);
+      const res = await api("POST", "/api/v1/reports", body);
       state.reportId = res.id;
       history.replaceState(null, "", `/?report=${res.id}`);
     }
@@ -156,9 +165,9 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     for (const file of list) {
       if (!OK_TYPES.includes(file.type)) { showError(`${file.name}: please choose a PDF, JPG or PNG file.`); continue; }
       if (file.size > MAX_MB * 1048576) { showError(`${file.name}: files must be ${MAX_MB} MB or smaller.`); continue; }
-      state.queue.push({ file, is_current: state.queue.length === 0 && state.uploaded.length === 0, sample_date: "", progress: 0, error: null });
+      state.queue.push({ file, isCurrent: state.queue.length === 0 && state.uploaded.length === 0, sampleDate: "", progress: 0, error: null });
     }
-    if (state.queue.length && !state.queue.some((q) => q.is_current) && !state.uploaded.some((f) => f.is_current)) state.queue[0].is_current = true;
+    if (state.queue.length && !state.queue.some((q) => q.isCurrent) && !state.uploaded.some((f) => f.isCurrent)) state.queue[0].isCurrent = true;
     renderFiles();
   }
 
@@ -169,17 +178,17 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
       ul.append(h("li", { class: "flex flex-wrap items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200" },
         h("span", { class: "pill-NORMAL", text: "✓ Read" }),
         h("span", { class: "flex-1 font-medium text-navy", text: f.name }),
-        h("span", { class: "text-xs text-slate-500", text: `${f.is_current ? "Current report" : "Previous report"}${f.sample_date ? " · " + f.sample_date : ""} · ${f.found} value(s) found` })));
+        h("span", { class: "text-xs text-slate-500", text: `${f.isCurrent ? "Current report" : "Previous report"}${f.sampleDate ? " · " + f.sampleDate : ""} · ${f.found} value(s) found` })));
     }
     state.queue.forEach((q, i) => {
       const li = h("li", { class: "rounded-xl bg-white p-3 ring-1 ring-slate-200" });
       const row = h("div", { class: "flex flex-wrap items-center gap-3" },
         h("span", { class: "flex-1 font-medium text-navy", text: q.file.name }),
         h("span", { class: "text-xs text-slate-500", text: fmtSize(q.file.size) }));
-      const sel = h("select", { class: "input !w-auto", "aria-label": "Current or previous report", onchange: (e) => { q.is_current = e.target.value === "1"; } },
+      const sel = h("select", { class: "input !w-auto", "aria-label": "Current or previous report", onchange: (e) => { q.isCurrent = e.target.value === "1"; } },
         h("option", { value: "1", text: "Current report" }), h("option", { value: "0", text: "Previous report" }));
-      sel.value = q.is_current ? "1" : "0";
-      const date = h("input", { type: "date", class: "input !w-auto", "aria-label": "Sample date", value: q.sample_date, onchange: (e) => { q.sample_date = e.target.value; } });
+      sel.value = q.isCurrent ? "1" : "0";
+      const date = h("input", { type: "date", class: "input !w-auto", "aria-label": "Sample date", value: q.sampleDate, onchange: (e) => { q.sampleDate = e.target.value; } });
       row.append(sel, date, h("button", { type: "button", class: "text-sm text-red-700 hover:underline", text: "Remove", onclick: () => { state.queue.splice(i, 1); renderFiles(); } }));
       li.append(row);
       const bar = h("div", { class: "mt-2 h-2 overflow-hidden rounded bg-slate-100" }, h("div", { class: "h-2 bg-royal transition-all", style: `width:${q.progress}%` }));
@@ -195,17 +204,17 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     return new Promise((resolve, reject) => {
       const fd = new FormData();
       fd.append("file", q.file);
-      fd.append("is_current", q.is_current ? "true" : "false");
-      if (q.sample_date) fd.append("sample_date", q.sample_date);
+      fd.append("isCurrent", q.isCurrent ? "true" : "false");
+      if (q.sampleDate) fd.append("sampleDate", q.sampleDate);
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `/api/reports/${state.reportId}/upload`);
+      xhr.open("POST", `/api/v1/reports/${state.reportId}/upload`);
       xhr.setRequestHeader("X-CSRF-Token", csrf);
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) { q.progress = Math.round((e.loaded / e.total) * 100); renderFiles(); } };
       xhr.onload = () => {
         let data = {};
         try { data = JSON.parse(xhr.responseText); } catch (_) { /* empty */ }
-        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-        else reject({ detail: data.detail || `Upload failed (${xhr.status})` });
+        if (xhr.status >= 200 && xhr.status < 300 && data.status === "success") resolve(data.data);
+        else reject(apiError(data));
       };
       xhr.onerror = () => reject({ detail: "Network error while uploading." });
       xhr.send(fd);
@@ -217,8 +226,8 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
       if (state.rows.length) return true;
       showError("Please choose at least one lab report."); return false;
     }
-    if (![...state.queue, ...state.uploaded].some((f) => f.is_current)) { showError("Mark one file as the current report."); return false; }
-    const missingDate = state.queue.find((q) => !q.is_current && !q.sample_date);
+    if (![...state.queue, ...state.uploaded].some((f) => f.isCurrent)) { showError("Mark one file as the current report."); return false; }
+    const missingDate = state.queue.find((q) => !q.isCurrent && !q.sampleDate);
     if (missingDate) { showError(`${missingDate.file.name}: add the sample date for previous reports so trends are in the right order.`); return false; }
     const box = $("#extract-messages");
     try {
@@ -227,7 +236,7 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
         try {
           const res = await uploadOne(q);
           state.rows = res.rows;
-          state.uploaded.push({ name: res.name, found: res.found, is_current: q.is_current, sample_date: q.sample_date || null });
+          state.uploaded.push({ name: res.name, found: res.found, isCurrent: q.isCurrent, sampleDate: q.sampleDate || null });
           state.queue.splice(state.queue.indexOf(q), 1);
           box.append(...(res.messages || []).map((m) => h("p", { class: "notice", text: m })));
         } catch (e) { q.error = e.detail; renderFiles(); showError(e); return false; }
@@ -240,14 +249,14 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
 
   // ───────── Step 4: review table ─────────
   function catalogSelect(row) {
-    const sel = h("select", { class: "input !py-1 min-w-48", "aria-label": "Matched test", onchange: (e) => { row.analyte_code = e.target.value || null; row.warnings = (row.warnings || []).filter((w) => w !== "unrecognised"); renderRows(); } },
+    const sel = h("select", { class: "input !py-1 min-w-48", "aria-label": "Matched test", onchange: (e) => { row.analyteCode = e.target.value || null; row.warnings = (row.warnings || []).filter((w) => w !== "unrecognised"); renderRows(); } },
       h("option", { value: "", text: "— Not recognised —" }));
     let group = null, og = null;
     for (const a of state.catalog) {
       if (a.group !== group) { group = a.group; og = h("optgroup", { label: group.replace(/_/g, " ").toUpperCase() }); sel.append(og); }
       og.append(h("option", { value: a.code, text: `${a.name}${a.unit ? " (" + a.unit + ")" : ""}` }));
     }
-    sel.value = row.analyte_code || "";
+    sel.value = row.analyteCode || "";
     return sel;
   }
 
@@ -264,44 +273,44 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
       return;
     }
     state.rows.forEach((row, i) => {
-      const warns = (row.warnings || []).filter((w) => WARN_TEXT[w]).concat(row.low_confidence ? ["low_confidence"] : []);
+      const warns = (row.warnings || []).filter((w) => WARN_TEXT[w]).concat(row.lowConfidence ? ["low_confidence"] : []);
       const nameCell = h("td", {},
-        h("input", { class: "input !py-1 min-w-40", "aria-label": "Test name", value: row.raw_name, onchange: (e) => { row.raw_name = e.target.value; } }),
+        h("input", { class: "input !py-1 min-w-40", "aria-label": "Test name", value: row.rawName, onchange: (e) => { row.rawName = e.target.value; } }),
         h("div", { class: "mt-1 flex flex-wrap gap-1" }, [...new Set(warns)].map((w) => h("span", { class: "pill-BORDERLINE", text: WARN_TEXT[w] }))));
-      const valInput = h("input", { class: "input !py-1 w-24", "aria-label": "Value", value: row.value ?? row.value_text ?? "",
+      const valInput = h("input", { class: "input !py-1 w-24", "aria-label": "Value", value: row.value ?? row.valueText ?? "",
         onchange: (e) => {
           const v = e.target.value.trim();
           const n = Number(v);
-          if (v !== "" && !Number.isNaN(n) && /^-?\d+(\.\d+)?$/.test(v)) { row.value = n; row.value_text = null; }
-          else { row.value = null; row.value_text = v || null; const m = v.match(/^[<>]=?\s*(\d+(\.\d+)?)$/); if (m) row.value_text = v; }
+          if (v !== "" && !Number.isNaN(n) && /^-?\d+(\.\d+)?$/.test(v)) { row.value = n; row.valueText = null; }
+          else { row.value = null; row.valueText = v || null; const m = v.match(/^[<>]=?\s*(\d+(\.\d+)?)$/); if (m) row.valueText = v; }
         } });
       const unit = h("input", { class: "input !py-1 w-28", "aria-label": "Unit", value: row.unit ?? "", onchange: (e) => { row.unit = e.target.value.trim() || null; } });
-      const date = h("input", { type: "date", class: "input !py-1", "aria-label": "Sample date", value: row.sample_date || "", onchange: (e) => { row.sample_date = e.target.value || null; } });
-      const cur = h("select", { class: "input !py-1", "aria-label": "Current or previous", onchange: (e) => { row.is_current = e.target.value === "1"; } },
+      const date = h("input", { type: "date", class: "input !py-1", "aria-label": "Sample date", value: row.sampleDate || "", onchange: (e) => { row.sampleDate = e.target.value || null; } });
+      const cur = h("select", { class: "input !py-1", "aria-label": "Current or previous", onchange: (e) => { row.isCurrent = e.target.value === "1"; } },
         h("option", { value: "1", text: "Current" }), h("option", { value: "0", text: "Previous" }));
-      cur.value = row.is_current ? "1" : "0";
-      const del = h("button", { type: "button", class: "text-sm text-red-700 hover:underline", "aria-label": `Remove ${row.raw_name}`, text: "✕",
+      cur.value = row.isCurrent ? "1" : "0";
+      const del = h("button", { type: "button", class: "text-sm text-red-700 hover:underline", "aria-label": `Remove ${row.rawName}`, text: "✕",
         onclick: () => { state.rows.splice(i, 1); renderRows(); } });
-      tb.append(h("tr", { class: row.analyte_code ? "" : "bg-amber/5" }, nameCell, h("td", {}, catalogSelect(row)), h("td", {}, valInput), h("td", {}, unit),
-        h("td", {}, numInput(row, "ref_low", "Range low")), h("td", {}, numInput(row, "ref_high", "Range high")), h("td", {}, date), h("td", {}, cur), h("td", {}, del)));
+      tb.append(h("tr", { class: row.analyteCode ? "" : "bg-amber/5" }, nameCell, h("td", {}, catalogSelect(row)), h("td", {}, valInput), h("td", {}, unit),
+        h("td", {}, numInput(row, "refLow", "Range low")), h("td", {}, numInput(row, "refHigh", "Range high")), h("td", {}, date), h("td", {}, cur), h("td", {}, del)));
     });
   }
 
   async function generate() {
-    const usable = state.rows.filter((r) => r.analyte_code && (r.value !== null || r.value_text));
-    if (!usable.some((r) => r.is_current)) { showError("Add at least one current test value with a matched test."); return; }
-    const unmatched = state.rows.filter((r) => !r.analyte_code).length;
+    const usable = state.rows.filter((r) => r.analyteCode && (r.value !== null || r.valueText));
+    if (!usable.some((r) => r.isCurrent)) { showError("Add at least one current test value with a matched test."); return; }
+    const unmatched = state.rows.filter((r) => !r.analyteCode).length;
     if (unmatched && !window.confirm(`${unmatched} row(s) have no matched test and will not be used. Continue?`)) return;
     busy(true, "Saving your values…");
     try {
-      const rows = state.rows.filter((r) => r.value !== null || r.value_text).map((r) => ({
-        id: r.id || null, analyte_code: r.analyte_code || null, raw_name: r.raw_name || "Unnamed test",
-        value: r.value, value_text: r.value === null ? r.value_text : null, unit: r.unit || null, ref_low: r.ref_low, ref_high: r.ref_high,
-        sample_date: r.sample_date || null, is_current: !!r.is_current, source: r.source || "manual",
+      const rows = state.rows.filter((r) => r.value !== null || r.valueText).map((r) => ({
+        id: r.id || null, analyteCode: r.analyteCode || null, rawName: r.rawName || "Unnamed test",
+        value: r.value, valueText: r.value === null ? r.valueText : null, unit: r.unit || null, refLow: r.refLow, refHigh: r.refHigh,
+        sampleDate: r.sampleDate || null, isCurrent: !!r.isCurrent, source: r.source || "manual",
       }));
-      await api("PUT", `/api/reports/${state.reportId}/results`, { rows });
+      await api("PUT", `/api/v1/reports/${state.reportId}/results`, { rows });
       busy(true, "Building your Smart Report…");
-      const res = await api("POST", `/api/reports/${state.reportId}/generate`);
+      const res = await api("POST", `/api/v1/reports/${state.reportId}/generate`);
       window.location.assign(res.url);
     } catch (e) { showError(e); busy(false); }
   }
@@ -341,17 +350,17 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
     dz.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
     $("#file-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
     $("#add-row").addEventListener("click", () => {
-      const current = state.uploaded.find((f) => f.is_current);
-      state.rows.push({ raw_name: "", analyte_code: null, value: null, value_text: null, unit: null, ref_low: null, ref_high: null,
-        sample_date: current ? current.sample_date : null, is_current: true, source: "manual", warnings: [] });
+      const current = state.uploaded.find((f) => f.isCurrent);
+      state.rows.push({ rawName: "", analyteCode: null, value: null, valueText: null, unit: null, refLow: null, refHigh: null,
+        sampleDate: current ? current.sampleDate : null, isCurrent: true, source: "manual", warnings: [] });
       renderRows();
     });
 
-    try { state.catalog = await api("GET", "/api/catalog"); } catch (_) { state.catalog = []; }
+    try { state.catalog = (await api("GET", "/api/v1/catalog")).analytes; } catch (_) { state.catalog = []; }
     const resume = $("#wizard").dataset.resume;
     if (resume) {
       try {
-        const r = await api("GET", `/api/reports/${resume}`);
+        const r = await api("GET", `/api/v1/reports/${resume}`);
         state.reportId = r.id; state.uploaded = []; state.rows = r.rows;
         fillDetails(r.details);
         renderFiles(); renderRows();

@@ -26,9 +26,9 @@ def test_off_by_default_and_switchable() -> None:
 def test_json_untouched_and_no_open_redirect() -> None:
     c = TestClient(app)
     c.get("/theme-preview")
-    plain = TestClient(app).get("/healthz")
     r = c.get("/healthz")  # preview cookie set: non-HTML responses are passed through as they are
-    assert r.headers["content-type"].startswith("application/json") and r.content == plain.content
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.json()["data"] == {"healthy": True}
     r = c.get("/theme-preview?next=//evil.example", follow_redirects=False)
     assert r.headers["location"] == "/reports"
 
@@ -36,9 +36,10 @@ def test_json_untouched_and_no_open_redirect() -> None:
 def test_not_available_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "app_env", "production")
     c = TestClient(app)
-    assert c.get("/theme-preview", follow_redirects=False).status_code == 404
+    tls = {"X-Forwarded-Proto": "https"}
+    assert c.get("/theme-preview", headers=tls, follow_redirects=False).status_code == 404
     c.cookies.set("theme_preview", "1")
-    assert SHEET not in c.get("/login").text
+    assert SHEET not in c.get("/login", headers=tls).text
 
 
 def test_pdf_html_never_gets_the_preview() -> None:

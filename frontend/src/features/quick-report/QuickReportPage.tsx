@@ -88,9 +88,9 @@ export function QuickReportPage({ csrf, aiOn, maxUploadMb, problems }: QuickRepo
                 <TextField label="Name" name="name" maxLength={120} autoComplete="name" placeholder="From your report" />
                 <TextField label="Age" name="age" type="number" inputMode="numeric" min={1} max={120} placeholder="From your report" />
                 <SelectField label="Gender" name="gender" options={GENDERS} />
-                <TextField label="Height (cm)" name="height_cm" type="number" inputMode="decimal" step="0.1" min={50} max={250} placeholder="For BMI" />
-                <TextField label="Weight (kg)" name="weight_kg" type="number" inputMode="decimal" step="0.1" min={10} max={300} placeholder="For BMI" />
-                <SelectField label="Diet" name="diet_preference" options={DIETS} />
+                <TextField label="Height (cm)" name="heightCm" type="number" inputMode="decimal" step="0.1" min={50} max={250} placeholder="For BMI" />
+                <TextField label="Weight (kg)" name="weightKg" type="number" inputMode="decimal" step="0.1" min={10} max={300} placeholder="For BMI" />
+                <SelectField label="Diet" name="dietPreference" options={DIETS} />
               </div>
               <div className="mt-5">
                 <ChipGroup legend="Health problems" options={options} selected={selected} onChange={setSelected} />

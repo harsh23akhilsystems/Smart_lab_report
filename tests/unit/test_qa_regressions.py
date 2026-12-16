@@ -192,8 +192,8 @@ def test_deidentify_header_ids_and_addresses() -> None:
 def test_results_api_rejects_nan_inf_and_control_chars() -> None:
     for bad in ("Infinity", "NaN"):
         with pytest.raises(ValueError):
-            ResultRowIn(raw_name="LDL", value=bad)  # type: ignore[arg-type]
-    assert ResultRowIn(raw_name="\x00TSH", value=3).raw_name == "TSH"
+            ResultRowIn.model_validate({"rawName": "LDL", "value": bad})
+    assert ResultRowIn.model_validate({"rawName": "\x00TSH", "value": 3}).raw_name == "TSH"
 
 
 def test_typed_lines_unchanged() -> None:

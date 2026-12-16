@@ -10,6 +10,7 @@ from app.config import BASE_DIR, get_settings
 from app.i18n import LANGS
 from app.limiter import limiter
 from app.models import Report, Role, User
+from app.routers.reports_api import regenerate
 from app.schemas import PROBLEMS
 from app.security import (
     CSRF,
@@ -19,6 +20,7 @@ from app.security import (
     get_report_for,
     optional_user,
     read_token,
+    require_role,
     sign_token,
     visible_reports,
 )
@@ -28,7 +30,7 @@ from app.services.bodymap.categories import category_states
 from app.services.demo import DEMO_PATIENT, create_sample_report
 from app.services.latency_trace import collect
 from app.services.pdf.export import export_pdf, inline_css
-from app.services.report.generate import render_context
+from app.services.report.generate import delete_report, render_context
 from app.services.rules.models import RulesResult
 from app.services.timing import stage
 from app.web import templates
@@ -71,7 +73,6 @@ def home(
             {
                 "demo_patient": DEMO_PATIENT,
                 "ai_on": get_settings().ai_enabled,
-                "ai_model": get_settings().ai_model,
                 "problems": PROBLEMS,
                 "max_upload_mb": get_settings().max_upload_mb,
                 "react_ui": REACT_HOME.is_file(),
@@ -125,6 +126,31 @@ def report_web(request: Request, report_id: str, user: CurrentUser, db: DB) -> R
         ai_inspector_url=(f"/report/{report.id}/ai-calls" if _may_inspect(user) else None),
     )
     return templates.TemplateResponse(request, "report/web.html", ctx)
+
+
+# The report page's two buttons are plain browser forms (no JavaScript), so they answer with a redirect. The
+# JSON versions are POST /api/v1/reports/{id}/regenerate-advice and DELETE /api/v1/reports/{id}. The paths
+# stay as they are because report/web.html is design-locked.
+@router.post("/api/reports/{report_id}/regenerate-advice", dependencies=[CSRF], include_in_schema=False)
+@limiter.limit(lambda: get_settings().rate_limit_generate)
+def regenerate_form(
+    request: Request,
+    report_id: str,
+    user: Annotated[User, Depends(require_role(Role.STAFF, Role.DOCTOR, Role.ADMIN))],
+    db: DB,
+) -> Response:
+    report = get_report_for(db, report_id, user)
+    regenerate(db, report)
+    from_doctor = "/doctor/" in (request.headers.get("referer") or "")
+    target = f"/doctor/reports/{report.id}" if from_doctor else f"/report/{report.id}"
+    return RedirectResponse(f"{target}?msg=New+advice+generated", status_code=303)
+
+
+@router.post("/api/reports/{report_id}/delete", dependencies=[CSRF], include_in_schema=False)
+def delete_form(report_id: str, user: CurrentUser, db: DB) -> Response:
+    delete_report(db, get_report_for(db, report_id, user, edit=True))
+    db.commit()
+    return RedirectResponse("/reports?deleted=1", status_code=303)
 
 
 @router.get("/report/{report_id}/ai-calls")

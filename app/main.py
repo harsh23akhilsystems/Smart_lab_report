@@ -5,13 +5,15 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from slowapi.errors import RateLimitExceeded
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.api import errors
+from app.api.envelope import ErrorCode, Success, ok
+from app.api.middleware import IdempotencyMiddleware, RequestContextMiddleware
+from app.api.schemas import Health
 from app.config import BASE_DIR, get_settings
 from app.db import SessionLocal, ensure_indexes
 from app.limiter import limiter
@@ -20,7 +22,6 @@ from app.routers import admin, auth, doctor, lis, pages, reports_api
 from app.services.rules.catalog import load_catalog
 from app.theme_preview import router as theme_preview_router
 from app.theme_preview import theme_preview_middleware
-from app.web import templates
 
 settings = get_settings()
 setup_logging(logging.INFO)
@@ -31,6 +32,7 @@ CSP = (
     "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 )
+INSPECTOR_JS = "/static/js/ai-inspector.js"
 
 
 @asynccontextmanager
@@ -58,6 +60,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.limiter = limiter
+errors.install(app)
+app.add_middleware(IdempotencyMiddleware)  # added before the session middleware = runs inside it
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key.get_secret_value(),
@@ -70,7 +74,10 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-    resp = await call_next(request)
+    if request.url.path == INSPECTOR_JS and not settings.inspector_on:  # dev tool: not served otherwise
+        resp = errors.respond(request, ErrorCode.NOT_FOUND)
+    else:
+        resp = await call_next(request)
     resp.headers.setdefault("Content-Security-Policy", CSP)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
@@ -93,39 +100,16 @@ app.include_router(lis.router)
 # EXPERIMENTAL colour-theme preview (dev only, opt-in per browser): see app/theme_preview.py
 app.include_router(theme_preview_router)
 app.middleware("http")(theme_preview_middleware)
-
-
-def _wants_html(request: Request) -> bool:
-    return not request.url.path.startswith("/api") and "text/html" in request.headers.get("accept", "")
-
-
-@app.exception_handler(StarletteHTTPException)
-async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
-    if _wants_html(request):
-        if exc.status_code == 401:
-            return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
-        return templates.TemplateResponse(
-            request,
-            "error.html",
-            {"code": exc.status_code, "message": exc.detail},
-            status_code=exc.status_code,
-        )
-    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_error(request: Request, exc: RequestValidationError) -> Response:
-    errors = []
-    for e in exc.errors():
-        loc = ".".join(str(x) for x in e.get("loc", []) if x not in ("body",))
-        msg = str(e.get("msg", "Invalid value")).removeprefix("Value error, ")
-        errors.append({"field": loc, "message": msg})
-    return JSONResponse({"detail": "Please check the highlighted fields.", "errors": errors}, status_code=422)
-
-
-@app.exception_handler(RateLimitExceeded)
-async def rate_limited(request: Request, exc: RateLimitExceeded) -> Response:
-    return JSONResponse({"detail": "Too many requests. Please wait a minute and try again."}, status_code=429)
+if settings.cors_origin_list:  # no CORS headers at all unless origins are listed
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=False,  # other sites use an API key, never our session cookie
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "X-API-Key", "Idempotency-Key"],
+        expose_headers=["X-Request-Id", "Idempotent-Replay"],
+    )
+app.add_middleware(RequestContextMiddleware)  # last added = outermost
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -135,5 +119,5 @@ def favicon() -> Response:
 
 
 @app.get("/healthz")
-def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+def healthz() -> Success[Health]:
+    return ok(Health(healthy=True))

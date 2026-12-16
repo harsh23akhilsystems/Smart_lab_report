@@ -457,19 +457,22 @@ def test_staff_review_and_generate_an_imported_report_through_the_api(org: MockO
     _user("orgstaff@test.local", Role.STAFF)
     _user("orgpatient@test.local", Role.PATIENT)
     patient, _ = _client("orgpatient@test.local")
-    assert patient.get(f"/api/reports/{rid}").status_code in (403, 404)  # no owner account: not a patient's
+    assert patient.get(f"/api/v1/reports/{rid}").status_code in (
+        403,
+        404,
+    )  # no owner account: not a patient's
 
     c, tok = _client("orgstaff@test.local")
-    got = c.get(f"/api/reports/{rid}")
+    got = c.get(f"/api/v1/reports/{rid}")
     assert got.status_code == 200, got.text
-    rows = got.json()["rows"]
+    rows = got.json()["data"]["rows"]
     assert rows and {r["source"] for r in rows} == {"org_import"}
-    editable = {"id", "analyte_code", "raw_name", "value", "value_text", "unit", "ref_low",
-                "ref_high", "sample_date", "is_current", "source"}  # fmt: skip
+    editable = {"id", "analyteCode", "rawName", "value", "valueText", "unit", "refLow",
+                "refHigh", "sampleDate", "isCurrent", "source"}  # fmt: skip
     body = {"rows": [{k: v for k, v in r.items() if k in editable} for r in rows]}
     h = {"X-CSRF-Token": tok}
-    assert c.put(f"/api/reports/{rid}/results", json=body, headers=h).status_code == 200
-    g = c.post(f"/api/reports/{rid}/generate", headers=h)
+    assert c.put(f"/api/v1/reports/{rid}/results", json=body, headers=h).status_code == 200
+    g = c.post(f"/api/v1/reports/{rid}/generate", headers=h)
     assert g.status_code == 200, g.text
     page = c.get(f"/report/{rid}")
     assert page.status_code == 200 and "Patient ASNR0000000000" in page.text

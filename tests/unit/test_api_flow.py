@@ -22,21 +22,21 @@ DETAILS: dict[str, Any] = {
     "name": "Sample Patient A",
     "age": 70,
     "gender": "female",
-    "height_cm": 152,
-    "weight_kg": 62.6,
-    "waist_cm": 92,
+    "heightCm": 152,
+    "weightKg": 62.6,
+    "waistCm": 92,
     "phone": "9000000000",
     "email": "sample@example.com",
-    "diet_preference": "veg",
+    "dietPreference": "veg",
     "region": "North Indian",
     "allergies": [],
-    "is_pregnant": False,
+    "isPregnant": False,
     "consent": True,
     "language": "en",
-    "package_name": "Full Body Checkup",
+    "packageName": "Full Body Checkup",
     "problems": ["thyroid", "high_cholesterol"],
-    "problems_other": "",
-    "current_medicines": "SECRET-MED-LIST thyroid tablet",
+    "problemsOther": "",
+    "currentMedicines": "SECRET-MED-LIST thyroid tablet",
     "activity": "light",
 }
 
@@ -79,66 +79,67 @@ def users() -> None:
 def generated(users: None) -> dict[str, Any]:
     c, tok = _client("p1@test.local")
     h = {"X-CSRF-Token": tok}
-    rid = c.post("/api/reports", json=DETAILS, headers=h).json()["id"]
+    rid = c.post("/api/v1/reports", json=DETAILS, headers=h).json()["data"]["id"]
     with (REPORTS / "sample-lab.pdf").open("rb") as f:
         r = c.post(
-            f"/api/reports/{rid}/upload",
+            f"/api/v1/reports/{rid}/upload",
             files={"file": ("lab.pdf", f, "application/pdf")},
-            data={"is_current": "true"},
+            data={"isCurrent": "true"},
             headers=h,
         )
     assert r.status_code == 201, r.text
     with (REPORTS / "sample-lab-previous.pdf").open("rb") as f:
         r = c.post(
-            f"/api/reports/{rid}/upload",
+            f"/api/v1/reports/{rid}/upload",
             files={"file": ("prev.pdf", f, "application/pdf")},
-            data={"is_current": "false", "sample_date": "2026-05-18"},
+            data={"isCurrent": "false", "sampleDate": "2026-05-18"},
             headers=h,
         )
     assert r.status_code == 201, r.text
-    rows = r.json()["rows"]  # the rows of both files so far
-    assert len([r for r in rows if r["is_current"]]) >= 17
-    assert len([r for r in rows if not r["is_current"]]) == 5
+    rows = r.json()["data"]["rows"]  # the rows of both files so far
+    assert len([r for r in rows if r["isCurrent"]]) >= 17
+    assert len([r for r in rows if not r["isCurrent"]]) == 5
     editable = {
         "id",
-        "analyte_code",
-        "raw_name",
+        "analyteCode",
+        "rawName",
         "value",
-        "value_text",
+        "valueText",
         "unit",
-        "ref_low",
-        "ref_high",
-        "sample_date",
-        "is_current",
+        "refLow",
+        "refHigh",
+        "sampleDate",
+        "isCurrent",
         "source",
     }  # what wizard.js sends back
     rows = [{k: v for k, v in r.items() if k in editable} for r in rows]
-    saved = c.put(f"/api/reports/{rid}/results", json={"rows": rows}, headers=h)
+    saved = c.put(f"/api/v1/reports/{rid}/results", json={"rows": rows}, headers=h)
     assert saved.status_code == 200, saved.text
-    g = c.post(f"/api/reports/{rid}/generate", headers=h)
+    g = c.post(f"/api/v1/reports/{rid}/generate", headers=h)
     assert g.status_code == 200, g.text
     return {"client": c, "tok": tok, "id": rid}
 
 
 def test_csrf_required(users: None) -> None:
     c, _ = _client("p1@test.local")
-    assert c.post("/api/reports", json=DETAILS).status_code == 403
+    assert c.post("/api/v1/reports", json=DETAILS).status_code == 403
 
 
 def test_consent_required(users: None) -> None:
     c, tok = _client("p1@test.local")
-    r = c.post("/api/reports", json={**DETAILS, "consent": False}, headers={"X-CSRF-Token": tok})
-    assert r.status_code == 422
+    r = c.post("/api/v1/reports", json={**DETAILS, "consent": False}, headers={"X-CSRF-Token": tok})
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_upload_rejects_non_report_files(generated: dict[str, Any]) -> None:
     c, h = generated["client"], {"X-CSRF-Token": generated["tok"]}
     r = c.post(
-        f"/api/reports/{generated['id']}/upload",
+        f"/api/v1/reports/{generated['id']}/upload",
         files={"file": ("x.pdf", b"MZ-not-a-pdf", "application/pdf")},
         headers=h,
     )
-    assert r.status_code == 415
+    assert r.status_code == 400
 
 
 def test_report_has_18_sections_in_order(generated: dict[str, Any]) -> None:
@@ -178,7 +179,7 @@ def test_same_input_same_report(generated: dict[str, Any]) -> None:
     with SessionLocal() as db:
         before = db.get(Report, generated["id"]).rules_snapshot  # type: ignore[union-attr]
         n_cons = len(db.find(Consultation, report_id=generated["id"]))
-    assert c.post(f"/api/reports/{generated['id']}/generate", headers=h).status_code == 200
+    assert c.post(f"/api/v1/reports/{generated['id']}/generate", headers=h).status_code == 200
     with SessionLocal() as db:
         assert db.get(Report, generated["id"]).rules_snapshot == before  # type: ignore[union-attr]
         n_after = len(db.find(Consultation, report_id=generated["id"]))
@@ -188,7 +189,7 @@ def test_same_input_same_report(generated: dict[str, Any]) -> None:
 def test_other_patient_cannot_see_report(generated: dict[str, Any]) -> None:
     c, _ = _client("p2@test.local")
     assert c.get(f"/report/{generated['id']}", headers={"accept": "application/json"}).status_code == 404
-    assert c.get(f"/api/reports/{generated['id']}").status_code == 404
+    assert c.get(f"/api/v1/reports/{generated['id']}").status_code == 404
 
 
 def test_body_map_style_switch(generated: dict[str, Any]) -> None:
@@ -265,12 +266,12 @@ def test_security_headers(users: None) -> None:
 def test_delete_report_removes_results(users: None) -> None:
     c, tok = _client("p1@test.local")
     h = {"X-CSRF-Token": tok}
-    rid = c.post("/api/reports", json=DETAILS, headers=h).json()["id"]
+    rid = c.post("/api/v1/reports", json=DETAILS, headers=h).json()["data"]["id"]
     with (REPORTS / "sample-lab.pdf").open("rb") as f:
         up = c.post(
-            f"/api/reports/{rid}/upload", files={"file": ("lab.pdf", f, "application/pdf")}, headers=h
+            f"/api/v1/reports/{rid}/upload", files={"file": ("lab.pdf", f, "application/pdf")}, headers=h
         )
-    assert up.status_code == 201 and up.json()["rows"]
+    assert up.status_code == 201 and up.json()["data"]["rows"]
     r = c.post(f"/api/reports/{rid}/delete", data={"csrf_token": tok}, follow_redirects=False)
     assert r.status_code == 303
     with SessionLocal() as db:

@@ -13,6 +13,7 @@ from typing import Any
 
 from app.db import Session
 from app.models import LabResult, Patient, Report, ResultSource, User
+from app.request_context import keep_private
 from app.services.ai import usage
 from app.services.ai.client import ChatClient
 from app.services.ai.extract_values import ai_extract
@@ -130,6 +131,7 @@ def _collect_input(raw_file: ReadFile | None, text: str | None) -> _Input:
 
 
 def _create_report(db: Session, user: User, d: dict[str, Any]) -> Report:
+    keep_private(d["name"])
     patient = Patient(
         owner_user_id=user.id,
         name=d["name"],

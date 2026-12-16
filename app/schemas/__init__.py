@@ -5,6 +5,7 @@ from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.alias_generators import to_camel
 
 PROBLEMS: dict[str, str] = {
     "thyroid": "Thyroid",
@@ -31,7 +32,10 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class _In(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    """camelCase in JSON. Unknown fields are refused, so a client cannot send a status or a flag: the rules
+    engine calculates them."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, alias_generator=to_camel)
 
 
 class WizardDetails(_In):
@@ -95,7 +99,7 @@ class WizardDetails(_In):
     def _problems(cls, v: list[str]) -> list[str]:
         bad = [p for p in v if p not in PROBLEMS]
         if bad:
-            raise ValueError(f"Unknown problems: {bad}")
+            raise ValueError("contains an unknown problem")
         return sorted(set(v))
 
     @model_validator(mode="after")

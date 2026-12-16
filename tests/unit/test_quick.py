@@ -159,13 +159,13 @@ def test_quick_api_with_uploaded_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
     tok = re.search(r'name="csrf-token" content="([^"]+)"', home.text).group(1)  # type: ignore[union-attr]
     with (REPORTS / "sample-lab.pdf").open("rb") as f:
         r = c.post(
-            "/api/quick-report",
+            "/api/v1/quick-report",
             files={"file": ("lab.pdf", f, "application/pdf")},
             data={"text": "", "age": "45", "gender": "male"},
             headers={"X-CSRF-Token": tok},
         )
     assert r.status_code == 200, r.text
-    body = r.json()
+    body = r.json()["data"]
     assert body["found"] >= 15
     page = c.get(body["url"])
     assert page.text.count('data-section="') == 16  # no height/weight → no weight section
@@ -175,7 +175,7 @@ def test_quick_api_with_uploaded_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
         assert rep is not None and rep.patient.age == 45 and rep.patient.gender == "male"  # typed wins
         assert rep.patient.name == "Sample Patient A"  # read from the uploaded report
     assert body["patient"] == {"name": "Sample Patient A", "age": 45, "gender": "male"}
-    bad = c.post("/api/quick-report", data={"text": ""}, headers={"X-CSRF-Token": tok})
+    bad = c.post("/api/v1/quick-report", data={"text": ""}, headers={"X-CSRF-Token": tok})
     assert bad.status_code == 400
 
 

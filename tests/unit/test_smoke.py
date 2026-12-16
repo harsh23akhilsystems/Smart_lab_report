@@ -4,7 +4,7 @@ from app.main import app
 
 
 def test_healthz() -> None:
-    assert TestClient(app).get("/healthz").json() == {"status": "ok"}
+    assert TestClient(app).get("/healthz").json()["data"] == {"healthy": True}
 
 
 def test_home_renders_brand_and_no_secrets() -> None:

@@ -37,7 +37,7 @@
       const fd = new FormData();
       if (file) fd.append("file", file);
       fd.append("text", text);
-      for (const [id, key] of [["q-name", "name"], ["q-age", "age"], ["q-gender", "gender"], ["q-height", "height_cm"], ["q-weight", "weight_kg"], ["q-diet", "diet_preference"]]) {
+      for (const [id, key] of [["q-name", "name"], ["q-age", "age"], ["q-gender", "gender"], ["q-height", "heightCm"], ["q-weight", "weightKg"], ["q-diet", "dietPreference"]]) {
         const v = document.getElementById(id).value.trim();
         if (v) fd.append(key, v);
       }
@@ -48,12 +48,13 @@
       status.textContent = STEPS[0];
       const tick = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); status.textContent = STEPS[i]; }, 1800);
       try {
-        const res = await fetch("/api/quick-report", { method: "POST", body: fd, headers: { "X-CSRF-Token": csrf, Accept: "application/json" } });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+        const res = await fetch("/api/v1/quick-report", { method: "POST", body: fd, headers: { "X-CSRF-Token": csrf, Accept: "application/json" } });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.status !== "success") throw new Error((body.error && body.error.message) || "Something went wrong. Please try again.");
+        const data = body.data;
         const pt = data.patient || {};
         const who = [pt.name, pt.age, pt.gender && pt.gender !== "unknown" ? pt.gender : null].filter(Boolean).join(", ");
-        status.textContent = `Found ${data.found} test values${data.by_ai ? ` (${data.by_ai} read by AI)` : ""}${who ? ` · Patient: ${who}` : ""}. Opening your report…`;
+        status.textContent = `Found ${data.found} test values${data.readByAi ? ` (${data.readByAi} read by AI)` : ""}${who ? ` · Patient: ${who}` : ""}. Opening your report…`;
         window.location.assign(data.url);
       } catch (ex) {
         showErr(ex.message);
