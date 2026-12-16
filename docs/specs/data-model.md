@@ -68,7 +68,8 @@ is_fallback, guard_triggered, doctor_edited, is_active, created_at. At most one 
 ### `ai_usage`
 id, report_id? (kept after the report is deleted, so tokens stay counted),
 purpose (`consultation|extract|structure`), part?, provider, model, outcome, requests, input_tokens,
-output_tokens, cached_input_tokens, latency_ms, created_at. Counts only, no prompts or output.
+output_tokens, cached_input_tokens, latency_ms, created_at, request_id? (the `requestId` the client saw), provider_ids,
+prompt_version?. Server-side only, never in a response. Counts only, no prompts or output.
 See `docs/specs/ai-consultation.md` §9.
 
 ### `report_trace` (derived view)

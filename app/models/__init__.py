@@ -183,4 +183,7 @@ class AIUsage(Base):
     output_tokens: int = 0  # includes thinking/reasoning tokens
     cached_input_tokens: int = 0  # part of input_tokens
     latency_ms: int = 0
+    request_id: str | None = None  # the requestId the client saw (None: CLI or scheduler)
+    provider_ids: list[str] = field(default_factory=list)  # the provider's message ids
+    prompt_version: str | None = None
     created_at: datetime = field(default_factory=_now)

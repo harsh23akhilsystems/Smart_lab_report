@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from app.config import get_settings
 from app.db import Session
+from app.request_context import request_id
 from app.services.timing import note
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ class Tokens:
     cached_input: int = 0  # part of `input` served from the provider's prompt cache
     requests: int = 0  # API responses received (first call + retries)
     model: str = ""  # the model that answered (may differ from the configured one after a fallback)
+    ids: tuple[str, ...] = ()  # the provider's message ids, for support questions (stored, never shown)
 
     def __add__(self, other: "Tokens") -> "Tokens":
         return Tokens(
@@ -44,6 +46,7 @@ class Tokens:
             self.cached_input + other.cached_input,
             self.requests + other.requests,
             other.model or self.model,
+            self.ids + other.ids,
         )
 
     @property
@@ -66,6 +69,7 @@ def anthropic_tokens(resp: Any) -> Tokens:
         cached_input=cached,
         requests=1,
         model=str(getattr(resp, "model", "") or ""),
+        ids=(rid,) if isinstance(rid := getattr(resp, "id", None), str) else (),
     )
 
 
@@ -134,6 +138,19 @@ def record(purpose: UsagePurpose, part: str | None, result: Any) -> None:
         )  # fmt: skip
 
 
+def _prompt_version(purpose: str) -> str | None:
+    from app.ai_evaluation.llm_judge import JUDGE_PROMPT_VERSION
+    from app.services.ai.extract_values import EXTRACT_PROMPT_VERSION
+    from app.services.ai.prompts.consultation import PROMPT_VERSION
+
+    versions = {
+        "consultation": PROMPT_VERSION,
+        "judge": JUDGE_PROMPT_VERSION,
+        "extract": EXTRACT_PROMPT_VERSION,
+    }
+    return versions.get(purpose)
+
+
 def save(db: Session, report_id: str | None, records: list[UsageRecord]) -> None:
     """One `ai_usage` row per call, plus the totals on the latency trace (MongoDB report_trace)."""
     if not records:
@@ -167,6 +184,9 @@ def save(db: Session, report_id: str | None, records: list[UsageRecord]) -> None
                 output_tokens=r.tokens.output,
                 cached_input_tokens=r.tokens.cached_input,
                 latency_ms=r.latency_ms,
+                request_id=request_id(),
+                provider_ids=list(r.tokens.ids),
+                prompt_version=_prompt_version(r.purpose),
             )
         )
     for purpose in dict.fromkeys(r.purpose for r in records):
