@@ -40,6 +40,9 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
     read through the SDK's raw response). Kept in process memory only (last 30 reports, 2 hours), never logged or
     stored. With real sign-in only staff, doctors and admins see it (a response can hold doctor-only notes).
     Production refuses to start with it on.
+12a. **"Request & Response" panel (all environments, staff and admin only):** a separate, allowlisted record of each AI
+    step (`app/services/ai/activity.py`). No provider, usage or instruction details; the patient's name, phone numbers and
+    emails are masked; a word that names our internals is shown as `[hidden]`. Deleted with the report.
 13. **Audit:** no audit log is kept (removed at the owner's request, 2026-12-08). Approval and advice changes are visible in the report's own fields.
 14. **Dependencies:** pinned in `uv.lock`, with `uv pip audit`/`pip-audit` in CI.
 

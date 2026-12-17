@@ -20,7 +20,7 @@ from app.models import LabResult, Patient, Report, ReportStatus, ResultSource, R
 from app.request_context import keep_private
 from app.schemas import PROBLEMS, ResultsIn, WizardDetails
 from app.security import CSRF, DB, CurrentUser, get_report_for, require_role, visible_reports
-from app.services.ai import usage
+from app.services.ai import activity, usage
 from app.services.ai.service import active_consultation, default_client
 from app.services.ai.structure import structure_lines
 from app.services.extraction.pipeline import ExtractionError, extract, sniff_kind
@@ -412,6 +412,15 @@ def report_review(report_id: str, user: Clinician, db: DB) -> Success[out.Review
     """The independent review stored with this report's current advice."""
     report = get_report_for(db, report_id, user)
     return ok(out.ReviewData(review=stored_review(active_consultation(db, report.id))))
+
+
+@router.get("/reports/{report_id}/activity")
+def report_activity(
+    report_id: str, user: Annotated[User, Depends(require_role(Role.STAFF, Role.ADMIN))], db: DB
+) -> Success[out.ActivityList]:
+    """Each AI step of this report: what was asked, the checked result and any problem. Oldest first."""
+    report = get_report_for(db, report_id, user)
+    return ok(out.ActivityList(activity=activity.records_for(db, report)))
 
 
 @router.post("/reviews", dependencies=[CSRF])

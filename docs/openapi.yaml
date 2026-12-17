@@ -975,6 +975,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/Failure'
           description: Service Unavailable
+  /api/v1/reports/{report_id}/activity:
+    get:
+      summary: Report Activity
+      description: 'Each AI step of this report: what was asked, the checked result and any problem. Oldest first.'
+      operationId: report_activity_api_v1_reports__report_id__activity_get
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_ActivityList_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Internal Server Error
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Service Unavailable
   /api/v1/reviews:
     post:
       summary: Review
@@ -1057,6 +1130,213 @@ paths:
           pattern: ^[A-Za-z0-9_-]{8,128}$
 components:
   schemas:
+    ActivityChecks:
+      properties:
+        formatValid:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Formatvalid
+        numbersMatchData:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Numbersmatchdata
+      additionalProperties: false
+      type: object
+      required:
+      - formatValid
+      - numbersMatchData
+      title: ActivityChecks
+      description: null = could not be checked (for example, no answer arrived).
+    ActivityError:
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          title: Message
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - message
+      title: ActivityError
+    ActivityLab:
+      properties:
+        code:
+          type: string
+          title: Code
+        value:
+          anyOf:
+          - type: number
+          - type: string
+          - type: 'null'
+          title: Value
+        unit:
+          type: string
+          title: Unit
+        range:
+          type: string
+          title: Range
+        status:
+          type: string
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - value
+      - unit
+      - range
+      - status
+      title: ActivityLab
+    ActivityList:
+      properties:
+        activity:
+          items:
+            $ref: '#/components/schemas/ActivityRecord'
+          type: array
+          title: Activity
+      additionalProperties: false
+      type: object
+      required:
+      - activity
+      title: ActivityList
+    ActivityPatient:
+      properties:
+        age:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Age
+        sex:
+          type: string
+          title: Sex
+        dietPreference:
+          type: string
+          title: Dietpreference
+        activity:
+          type: string
+          title: Activity
+        allergies:
+          items:
+            type: string
+          type: array
+          title: Allergies
+      additionalProperties: false
+      type: object
+      required:
+      - age
+      - sex
+      - dietPreference
+      - activity
+      - allergies
+      title: ActivityPatient
+      description: No name, contact or id.
+    ActivityRecord:
+      properties:
+        requestId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requestid
+        step:
+          type: string
+          enum:
+          - Advice generation
+          - Quality review
+          title: Step
+        status:
+          type: string
+          enum:
+          - success
+          - failed
+          title: Status
+        startedAt:
+          type: string
+          format: date-time
+          title: Startedat
+        durationMs:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Durationms
+        attempt:
+          type: integer
+          title: Attempt
+        request:
+          $ref: '#/components/schemas/ActivityRequest'
+        response:
+          $ref: '#/components/schemas/ActivityResponse'
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/ActivityError'
+          - type: 'null'
+        rebuilt:
+          type: boolean
+          title: Rebuilt
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - step
+      - status
+      - startedAt
+      - durationMs
+      - attempt
+      - request
+      - response
+      - error
+      title: ActivityRecord
+      description: One AI step of a report, in our own words. The stored records have exactly these fields.
+    ActivityRequest:
+      properties:
+        patient:
+          $ref: '#/components/schemas/ActivityPatient'
+        labs:
+          items:
+            $ref: '#/components/schemas/ActivityLab'
+          type: array
+          title: Labs
+        language:
+          type: string
+          title: Language
+        reportDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Reportdate
+        urgency:
+          type: string
+          title: Urgency
+      additionalProperties: false
+      type: object
+      required:
+      - patient
+      - labs
+      - language
+      - reportDate
+      - urgency
+      title: ActivityRequest
+    ActivityResponse:
+      properties:
+        result:
+          anyOf:
+          - $ref: '#/components/schemas/PatientAdvice'
+          - $ref: '#/components/schemas/Review'
+          - type: 'null'
+          title: Result
+        checks:
+          $ref: '#/components/schemas/ActivityChecks'
+      additionalProperties: false
+      type: object
+      required:
+      - result
+      - checks
+      title: ActivityResponse
     Analyte:
       properties:
         code:
@@ -1173,6 +1453,167 @@ components:
       required:
       - analytes
       title: Catalog
+    Diet:
+      properties:
+        principles:
+          items:
+            $ref: '#/components/schemas/DietPrinciple'
+          type: array
+          title: Principles
+        sampleDayPlan:
+          items:
+            $ref: '#/components/schemas/MealPlan'
+          type: array
+          title: Sampledayplan
+      additionalProperties: false
+      type: object
+      title: Diet
+    DietCard:
+      properties:
+        category:
+          type: string
+          enum:
+          - include
+          - produce
+          - protein
+          - fats
+          - swap
+          - limit
+          - hydration
+          title: Category
+        title:
+          type: string
+          title: Title
+        why:
+          type: string
+          title: Why
+        foods:
+          items:
+            type: string
+          type: array
+          title: Foods
+        swapFrom:
+          type: string
+          title: Swapfrom
+          default: ''
+        image:
+          type: string
+          enum:
+          - dal
+          - roti
+          - rice
+          - oats
+          - millet
+          - vegetables
+          - leafy_greens
+          - salad
+          - fruit_bowl
+          - apple
+          - banana
+          - citrus
+          - nuts
+          - seeds
+          - curd
+          - milk
+          - paneer
+          - egg
+          - fish
+          - chicken
+          - tofu
+          - legumes
+          - sprouts
+          - water
+          - tea
+          - oil
+          - sweets
+          - fried_snack
+          - sugary_drink
+          - salt
+          - plate
+          title: Image
+          default: plate
+        linkedTo:
+          items:
+            type: string
+          type: array
+          title: Linkedto
+      additionalProperties: false
+      type: object
+      required:
+      - category
+      - title
+      - why
+      title: DietCard
+      description: One visual recommendation card. Must be linked to a validated abnormal result or a stated problem.
+    DietPrinciple:
+      properties:
+        title:
+          type: string
+          title: Title
+        detail:
+          type: string
+          title: Detail
+        linkedTo:
+          items:
+            type: string
+          type: array
+          title: Linkedto
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - detail
+      title: DietPrinciple
+    Dish:
+      properties:
+        name:
+          type: string
+          title: Name
+        note:
+          type: string
+          title: Note
+          default: ''
+        image:
+          type: string
+          enum:
+          - dal
+          - roti
+          - rice
+          - oats
+          - millet
+          - vegetables
+          - leafy_greens
+          - salad
+          - fruit_bowl
+          - apple
+          - banana
+          - citrus
+          - nuts
+          - seeds
+          - curd
+          - milk
+          - paneer
+          - egg
+          - fish
+          - chicken
+          - tofu
+          - legumes
+          - sprouts
+          - water
+          - tea
+          - oil
+          - sweets
+          - fried_snack
+          - sugary_drink
+          - salt
+          - plate
+          title: Image
+          default: plate
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: Dish
     ErrorBody:
       properties:
         code:
@@ -1245,6 +1686,66 @@ components:
       - error
       - meta
       title: Failure
+    FoodItem:
+      properties:
+        item:
+          type: string
+          title: Item
+        reason:
+          type: string
+          title: Reason
+        linkedTo:
+          items:
+            type: string
+          type: array
+          title: Linkedto
+      additionalProperties: false
+      type: object
+      required:
+      - item
+      - reason
+      title: FoodItem
+    LifestyleTip:
+      properties:
+        category:
+          type: string
+          enum:
+          - activity
+          - sleep
+          - stress
+          - hydration
+          - sunlight
+          - habits
+          title: Category
+        tip:
+          type: string
+          title: Tip
+      additionalProperties: false
+      type: object
+      required:
+      - category
+      - tip
+      title: LifestyleTip
+    MealPlan:
+      properties:
+        meal:
+          type: string
+          title: Meal
+        items:
+          items:
+            type: string
+          type: array
+          title: Items
+        dishes:
+          items:
+            $ref: '#/components/schemas/Dish'
+          type: array
+          title: Dishes
+      additionalProperties: false
+      type: object
+      required:
+      - meal
+      title: MealPlan
     Meta:
       properties:
         apiVersion:
@@ -1262,6 +1763,101 @@ components:
       required:
       - timestamp
       title: Meta
+    Nutrient:
+      properties:
+        nutrient:
+          type: string
+          title: Nutrient
+        why:
+          type: string
+          title: Why
+        foodSources:
+          items:
+            type: string
+          type: array
+          title: Foodsources
+        linkedTo:
+          items:
+            type: string
+          type: array
+          title: Linkedto
+      additionalProperties: false
+      type: object
+      required:
+      - nutrient
+      - why
+      title: Nutrient
+    ParameterExplanation:
+      properties:
+        code:
+          type: string
+          title: Code
+        whatItIs:
+          type: string
+          title: Whatitis
+        impact:
+          type: string
+          title: Impact
+        commonCauses:
+          items:
+            type: string
+          type: array
+          title: Commoncauses
+        doctorQuestions:
+          items:
+            type: string
+          type: array
+          title: Doctorquestions
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - whatItIs
+      - impact
+      title: ParameterExplanation
+    PatientAdvice:
+      properties:
+        parameterExplanations:
+          items:
+            $ref: '#/components/schemas/ParameterExplanation'
+          type: array
+          title: Parameterexplanations
+        weightManagement:
+          $ref: '#/components/schemas/WeightManagement'
+        diet:
+          $ref: '#/components/schemas/Diet'
+        dietCards:
+          items:
+            $ref: '#/components/schemas/DietCard'
+          type: array
+          title: Dietcards
+        nutrients:
+          items:
+            $ref: '#/components/schemas/Nutrient'
+          type: array
+          title: Nutrients
+        eat:
+          items:
+            $ref: '#/components/schemas/FoodItem'
+          type: array
+          title: Eat
+        avoid:
+          items:
+            $ref: '#/components/schemas/FoodItem'
+          type: array
+          title: Avoid
+        lifestyle:
+          items:
+            $ref: '#/components/schemas/LifestyleTip'
+          type: array
+          title: Lifestyle
+      additionalProperties: false
+      type: object
+      required:
+      - weightManagement
+      - diet
+      title: PatientAdvice
+      description: Everything a patient may see. Built by dropping doctorOnlyConsiderations.
     PatientSummary:
       properties:
         name:
@@ -1957,6 +2553,29 @@ components:
       - patientSafety
       - clarity
       title: ReviewScores
+    Success_ActivityList_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/ActivityList'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[ActivityList]
     Success_Catalog_:
       properties:
         requestId:
@@ -2259,6 +2878,21 @@ components:
       - messages
       - rows
       title: UploadResult
+    WeightManagement:
+      properties:
+        summary:
+          type: string
+          title: Summary
+        tips:
+          items:
+            type: string
+          type: array
+          title: Tips
+      additionalProperties: false
+      type: object
+      required:
+      - summary
+      title: WeightManagement
     WizardDetails:
       properties:
         name:

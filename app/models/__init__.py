@@ -164,6 +164,17 @@ class Consultation(_InReport):
     created_at: datetime = field(default_factory=_now)
 
 
+@model("ai_activity")
+class AIActivity(_InReport):
+    """One AI step as staff may see it (app/services/ai/activity.py): an allowlisted record, never the
+    provider's request or answer. Deleted with its report."""
+
+    id: str = field(default_factory=_uuid)
+    report_id: str
+    record: dict[str, Any]  # app.api.schemas.ActivityRecord, camelCase
+    created_at: datetime = field(default_factory=_now)
+
+
 @model("ai_usage")
 class AIUsage(Base):
     """Tokens one AI request used (see app/services/ai/usage.py). Counts only: no prompts, no output.

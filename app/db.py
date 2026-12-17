@@ -349,7 +349,7 @@ def ensure_indexes() -> None:
     kc("reports").create_index([("patient_id", ASCENDING), ("created_at", DESCENDING)])
     kc("reports").create_index([("status", ASCENDING), ("generated_at", ASCENDING)])
     kc("reports").create_index("created_at")
-    for name in ("lab_results", "consultations"):
+    for name in ("lab_results", "consultations", "ai_activity"):
         kc(name).create_index([("report_id", ASCENDING), ("_seq", ASCENDING)])
     kc("consultations").create_index("input_hash")
     kc("ai_usage").create_index("report_id")

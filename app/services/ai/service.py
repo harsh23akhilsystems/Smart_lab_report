@@ -19,7 +19,7 @@ from app.ai_evaluation.schemas import EvaluationDecision, JudgeOutput
 from app.config import get_settings
 from app.db import Session
 from app.models import Consultation, Report
-from app.services.ai import usage
+from app.services.ai import activity, usage
 from app.services.ai.client import CallResult, ChatClient, call_json
 from app.services.ai.fallback import build_fallback
 from app.services.ai.guard import guard_advice
@@ -178,10 +178,12 @@ def review_output(
 
     # 2. judge and gate
     while True:
+        started = activity.now()
         result = evaluate_output(
             inp, output, judge=judge, report_key=report_key, generator_model=generator_model,
             input_hash=input_hash_value, cfg=cfg, trusted=trusted,
         )  # fmt: skip
+        activity.review(started, result)
         if result.judge_call is not None:
             usage.record("judge", None, result.judge_call)
         trace["attempts"].append(_judge_attempt(result))
@@ -251,7 +253,9 @@ def regenerate_output(
     parts = {precheck.SECTION_PART[s] for s in sections if s in precheck.SECTION_PART}
     jobs = [j for j in _advice_jobs(inp) if "general" in sections or not parts or j[0].__name__ in parts]
     log.info("ai.consultation.regenerate", extra={"parts": sorted({j[0].__name__ for j in jobs})})
+    started = activity.now()
     results = _run_parts(client, inp, jobs, notes)
+    activity.advice(started, results)
     for (part, _codes), r in zip(jobs, results, strict=True):
         usage.record("consultation", f"{part.__name__}:regen", r)
     if any(r.value is None for r in results):
@@ -297,7 +301,9 @@ def _ai_advice(client: ChatClient, inp: ConsultationInput) -> tuple[Consultation
     jobs = _advice_jobs(inp)
     # httpx logs a request only when its response arrives; log the start so the timeline is readable.
     log.info("ai.consultation.start", extra={"parallel_requests": len(jobs)})
+    started = activity.now()
     results = _run_parts(client, inp, jobs)
+    activity.advice(started, results)
     for (part, _codes), r in zip(jobs, results, strict=True):
         usage.record("consultation", part.__name__, r)  # here, not in the workers: they lack the ledger
     outcomes = [r.outcome for r in results]
@@ -501,7 +507,7 @@ def get_or_create_consultation(
         judge_client = judge
         if evaluated and judge_client is None and use_default_client:
             judge_client = default_client("judge")
-        with usage.track(report.id) as ai_calls:
+        with activity.collect() as steps, usage.track(report.id) as ai_calls:
             output, is_fallback, hits, _ = generate_output(inp, goal, client)
             if evaluated:
                 output, is_fallback, hits, result = review_output(
@@ -523,6 +529,7 @@ def get_or_create_consultation(
                         evaluation["gate"] = result.trace
                     decision = result.decision.decision
         usage.save(db, report.id, ai_calls)
+        activity.save(db, report, rules, inp, output, is_fallback, evaluation, steps)
     for c in db.find(Consultation, report_id=report.id, is_active=True):
         c.is_active = False
     cons = Consultation(

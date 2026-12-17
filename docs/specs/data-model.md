@@ -65,6 +65,12 @@ low_confidence, warnings (JSON list), row_order.
 id, report_id, output (JSON `ConsultationOutput`), input_hash (sha256 of de-identified input), model, prompt_version,
 is_fallback, guard_triggered, doctor_edited, is_active, created_at. At most one active row per report.
 
+### `ai_activity`
+id, report_id, record (JSON `ActivityRecord`, `app/api/schemas.py`), created_at. One row per AI step (advice
+generation, quality review) for the staff "Request & Response" panel: our own typed input, the checked result, two
+checks and a simple error. Built field by field, never from the provider's request or answer. Blocked advice is not
+stored. Deleted with the report. Reports without rows get them rebuilt on reading (`app/services/ai/activity.py`).
+
 ### `ai_usage`
 id, report_id? (kept after the report is deleted, so tokens stay counted),
 purpose (`consultation|extract|structure`), part?, provider, model, outcome, requests, input_tokens,
@@ -78,7 +84,7 @@ kinds above, plus latency entries written live by the app. Never holds password 
 
 ## Deletion
 
-Deleting a report hard-deletes its lab results and consultations. `ai_usage` rows stay. Deleting a patient cascades
+Deleting a report hard-deletes its lab results, consultations and activity records. `ai_usage` rows stay. Deleting a patient cascades
 to all their reports.
 
 ## Schema changes

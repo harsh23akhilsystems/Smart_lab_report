@@ -8,6 +8,7 @@ KINDS = {
     "reports",
     "lab_results",
     "consultations",
+    "ai_activity",  # "Request & Response" panel records
     "ai_usage",
     "report_trace",
     "etl_imports",  # organization import ledger (restored ETL)

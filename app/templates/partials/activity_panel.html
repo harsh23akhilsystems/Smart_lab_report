@@ -1,0 +1,23 @@
+{# "Request & Response" panel for staff and admins: each AI step of this report, from
+   GET /api/v1/reports/{id}/activity. A drawer over the page: the report layout is untouched, and it never
+   appears in print or the PDF. Filled by static/js/activity.js. #}
+<aside id="activity" data-url="{{ activity_url }}" aria-label="Request &amp; Response" class="print:hidden">
+  <button type="button" data-act-toggle data-act-launcher aria-controls="activity-panel" aria-expanded="false"
+          class="fixed right-0 top-1/4 z-40 flex -translate-y-1/2 items-center gap-2 rounded-l-xl bg-royal px-2 py-4 text-xs font-semibold tracking-wide text-white shadow-lg [writing-mode:vertical-rl] hover:bg-navy">
+    Request &amp; Response
+  </button>
+  <div id="activity-panel" data-act-panel hidden role="region" aria-label="Request &amp; Response"
+       class="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-canvas text-ink shadow-2xl sm:w-[min(600px,94vw)]">
+    <header class="flex items-center gap-2 bg-navy px-4 py-3 text-white">
+      <div class="min-w-0 flex-1">
+        <h2 class="font-heading text-sm font-bold text-white">Request &amp; Response</h2>
+        <p class="text-[11px] text-white/70">Staff only · patient name and phone are never shown</p>
+      </div>
+      <button type="button" data-act-refresh class="rounded border border-white/30 px-2 py-1 text-xs hover:bg-white/10">Refresh</button>
+      <button type="button" data-act-toggle class="rounded border border-white/30 px-2 py-1 text-xs hover:bg-white/10" aria-label="Close">✕</button>
+    </header>
+    <p data-act-status role="status" aria-live="polite" class="px-4 pt-3 text-sm text-slate-600"></p>
+    <div data-act-list class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"></div>
+  </div>
+</aside>
+<script src="{{ static_url('js/activity.js') }}" defer></script>

@@ -20,6 +20,7 @@
   </main>
   {% endblock %}
   {% block scripts %}{% endblock %}
+  {% if activity_url %}{% include "partials/activity_panel.html" %}{% endif %}
   {% if ai_inspector_url %}{% include "partials/ai_inspector.html" %}{% endif %}
 </body>
 </html>

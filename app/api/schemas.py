@@ -4,12 +4,13 @@ Never add: model, provider, usage, cost, prompt version, upstream ids, internal 
 The wizard's request models are in app/schemas.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field, field_validator
 
-from app.api.envelope import CamelModel
+from app.api.envelope import CamelModel, ErrorCode
+from app.services.ai.schemas import PatientAdvice
 
 # ───────────── reports ─────────────
 
@@ -210,3 +211,68 @@ class ReviewRequest(CamelModel):
     patient: ReviewPatient
     labs: list[ReviewLab] = Field(min_length=1, max_length=200)
     options: ReviewOptions = Field(default_factory=ReviewOptions)
+
+
+# ───────────── activity ("Request & Response" panel, staff and admin only) ─────────────
+
+
+class ActivityPatient(CamelModel):
+    """No name, contact or id."""
+
+    age: int | None
+    sex: str
+    diet_preference: str
+    activity: str
+    allergies: list[str]
+
+
+class ActivityLab(CamelModel):
+    code: str
+    value: float | str | None
+    unit: str
+    range: str
+    status: str
+
+
+class ActivityRequest(CamelModel):
+    patient: ActivityPatient
+    labs: list[ActivityLab]
+    language: str
+    report_date: date | None
+    urgency: str
+
+
+class ActivityChecks(CamelModel):
+    """null = could not be checked (for example, no answer arrived)."""
+
+    format_valid: bool | None
+    numbers_match_data: bool | None
+
+
+class ActivityResponse(CamelModel):
+    result: PatientAdvice | Review | None
+    checks: ActivityChecks
+
+
+class ActivityError(CamelModel):
+    code: ErrorCode
+    message: str
+
+
+class ActivityRecord(CamelModel):
+    """One AI step of a report, in our own words. The stored records have exactly these fields."""
+
+    request_id: str | None
+    step: Literal["Advice generation", "Quality review"]
+    status: Literal["success", "failed"]
+    started_at: datetime
+    duration_ms: int | None
+    attempt: int
+    request: ActivityRequest
+    response: ActivityResponse
+    error: ActivityError | None
+    rebuilt: bool = False  # made later from the saved report: time and attempts were not recorded
+
+
+class ActivityList(CamelModel):
+    activity: list[ActivityRecord]

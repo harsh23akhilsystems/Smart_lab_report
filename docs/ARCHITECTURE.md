@@ -73,6 +73,7 @@ See `docs/specs/data-model.md`.
 | `/api/v1/quick-report` | POST | patient/staff | One-step report from a file and/or typed values |
 | `/api/v1/reviews` | POST | staff/doctor/admin | Values → advice → independent review (paid AI calls; nothing about the patient saved) |
 | `/api/v1/reports/{id}/review` | GET | staff/doctor/admin | The review stored with a report's advice |
+| `/api/v1/reports/{id}/activity` | GET | staff/admin | Sanitised record of each AI step (the report page's "Request & Response" panel) |
 | `/api/reports/{id}/regenerate-advice`, `/api/reports/{id}/delete` | POST | as above | Browser form versions for the report page's buttons (redirect; `report/web.html` is design-locked) |
 
 ### API format (`app/api/`)

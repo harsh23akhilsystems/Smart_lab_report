@@ -123,6 +123,9 @@ def report_web(request: Request, report_id: str, user: CurrentUser, db: DB) -> R
         can_delete=user.role in (Role.ADMIN, Role.STAFF)
         or (user.role == Role.PATIENT and report.patient.owner_user_id == user.id),
         flash=request.query_params.get("msg"),
+        activity_url=(
+            f"/api/v1/reports/{report.id}/activity" if user.role in (Role.STAFF, Role.ADMIN) else None
+        ),
         ai_inspector_url=(f"/report/{report.id}/ai-calls" if _may_inspect(user) else None),
     )
     return templates.TemplateResponse(request, "report/web.html", ctx)

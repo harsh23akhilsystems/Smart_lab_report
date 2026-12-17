@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from app.db import Session
-from app.models import Consultation, LabResult, Report, ReportStatus
+from app.models import AIActivity, Consultation, LabResult, Report, ReportStatus
 from app.services.ai.client import ChatClient
 from app.services.ai.service import active_consultation, get_or_create_consultation
 from app.services.report.context import build_patient_context
@@ -127,7 +127,11 @@ def render_context(
 
 
 def delete_report(db: Session, report: Report) -> None:
-    children: list[LabResult | Consultation] = [*report.results, *report.consultations]
+    children: list[LabResult | Consultation | AIActivity] = [
+        *report.results,
+        *report.consultations,
+        *db.find(AIActivity, report_id=report.id),
+    ]
     for row in children:
         db.delete(row)
     patient = report.patient

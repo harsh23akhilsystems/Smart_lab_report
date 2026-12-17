@@ -165,7 +165,16 @@ def build_traces(t: dict[str, Rows], latency: dict[str, Rows] | None = None) -> 
 
 
 COLLECTION = "report_trace"
-KINDS = ["users", "patients", "reports", "lab_results", "consultations", "ai_usage", "report_trace"]
+KINDS = [
+    "users",
+    "patients",
+    "reports",
+    "lab_results",
+    "consultations",
+    "ai_activity",
+    "ai_usage",
+    "report_trace",
+]
 NO_REPORT_ID = "requests-without-report"  # written by the app for requests that never made a report
 _LIVE_FIELDS = ("latency", "slowest_request_s")  # owned by the app's live writer
 
