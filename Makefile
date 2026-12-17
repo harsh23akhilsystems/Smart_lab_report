@@ -18,8 +18,11 @@ css-watch:
 	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --watch
 
 # MongoDB (MONGODB_URL / MONGODB_DB) is the only database; indexes are created on start-up.
+# Closes an older copy of this server first, so the port is free.
+PORT ?= 8000
 dev: css
-	uv run uvicorn app.main:app --reload --port 8000 --no-server-header
+	@sh scripts/free_port.sh $(PORT)
+	uv run uvicorn app.main:app --reload --port $(PORT) --no-server-header
 
 test:
 	uv run pytest tests/unit
