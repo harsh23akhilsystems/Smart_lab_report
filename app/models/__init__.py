@@ -52,6 +52,8 @@ class User(Base):
     name: str
     role: Role = Role.PATIENT
     registration_no: str | None = None  # doctors only
+    # Hospitals this staff member / doctor works for (docs/specs/hospitals.md). Admins see every hospital.
+    hospital_ids: list[str] = field(default_factory=list)
     created_at: datetime = field(default_factory=_now)
 
 
@@ -95,6 +97,13 @@ class Report(Base):
     generated_at: datetime | None = None
     approved_at: datetime | None = None  # set when the doctor approves: the report shows "Consultation: yes"
     downloaded_at: datetime | None = None  # first PDF download: the report shows "Downloaded: yes"
+    # Hospital the report is generated for (None = no hospital: the standard Smart Lab branding).
+    hospital_id: str | None = None
+    branding_snapshot: dict[str, Any] | None = None  # the hospital's details, frozen at generation
+    print_template: dict[str, Any] | None = (
+        None  # PrintTemplate of the last PDF made (app/services/hospitals)
+    )
+    print_template_at: datetime | None = None
     created_at: datetime = field(default_factory=_now)
     updated_at: datetime = field(default_factory=_now)  # set on every saved change
 
@@ -198,3 +207,110 @@ class AIUsage(Base):
     provider_ids: list[str] = field(default_factory=list)  # the provider's message ids
     prompt_version: str | None = None
     created_at: datetime = field(default_factory=_now)
+
+
+# ───────────── hospitals (docs/specs/hospitals.md) ─────────────
+
+
+class AccreditationKind(enum.StrEnum):
+    NABL = "NABL"
+    NABH = "NABH"
+    ISO = "ISO"
+    OTHER = "OTHER"
+
+
+class AccreditationStatus(enum.StrEnum):
+    SELF_DECLARED = "SELF_DECLARED"  # entered by the hospital: never printed on a report
+    VERIFIED = "VERIFIED"  # checked by an admin: printed while valid
+    REJECTED = "REJECTED"
+
+
+class AssetKind(enum.StrEnum):
+    HOSPITAL_LOGO = "hospital_logo"
+    LAB_LOGO = "lab_logo"
+    CERTIFICATE = "certificate"
+
+
+@model("hospitals")
+class Hospital(Base):
+    id: str = field(default_factory=_uuid)
+    slug: str  # unique
+    name: str
+    address: str
+    phone: str
+    email: str
+    website: str | None = None
+    is_demo: bool = False  # fictional demo hospital (make seed)
+    created_by: str | None = None  # user id
+    created_at: datetime = field(default_factory=_now)
+    updated_at: datetime = field(default_factory=_now)
+
+
+class _InHospital(Base):
+    hospital_id: str
+
+
+@model("hospital_labs")
+class HospitalLab(_InHospital):
+    id: str = field(default_factory=_uuid)
+    hospital_id: str
+    name: str
+    address: str | None = None  # None = same as the hospital
+    phone: str | None = None
+    email: str | None = None
+    logo_asset_id: str | None = None
+    is_primary: bool = True
+    created_at: datetime = field(default_factory=_now)
+    updated_at: datetime = field(default_factory=_now)
+
+
+@model("hospital_branding")
+class HospitalBranding(_InHospital):
+    id: str = field(default_factory=_uuid)
+    hospital_id: str  # unique: one branding per hospital
+    logo_asset_id: str | None = None
+    brand_color: str = "#0B1F4D"  # validated #RRGGBB; used for the hospital name and header rule
+    updated_at: datetime = field(default_factory=_now)
+
+
+@model("hospital_accreditations")
+class HospitalAccreditation(_InHospital):
+    id: str = field(default_factory=_uuid)
+    hospital_id: str
+    kind: AccreditationKind
+    name: str  # e.g. "NABL Accredited"
+    certificate_no: str
+    valid_until: date | None = None
+    certificate_asset_id: str | None = None
+    status: AccreditationStatus = AccreditationStatus.SELF_DECLARED
+    verified_by: str | None = None  # admin user id
+    verified_at: datetime | None = None
+    created_by: str | None = None
+    created_at: datetime = field(default_factory=_now)
+    updated_at: datetime = field(default_factory=_now)
+
+
+@model("hospital_assets")
+class HospitalAsset(_InHospital):
+    """A logo (re-encoded PNG) or an accreditation certificate. Never changed: a new upload is a new asset."""
+
+    id: str = field(default_factory=_uuid)
+    hospital_id: str
+    kind: AssetKind
+    content_type: str  # image/png | image/jpeg | application/pdf
+    data: bytes
+    sha256: str
+    created_at: datetime = field(default_factory=_now)
+
+
+@model("report_templates")
+class ReportTemplate(_InHospital):
+    """A hospital's saved PDF printing format (PrintTemplate). `is_preferred` = used by default."""
+
+    id: str = field(default_factory=_uuid)
+    hospital_id: str
+    name: str
+    settings: dict[str, Any]  # PrintTemplate, validated on every read
+    is_preferred: bool = True
+    updated_by: str | None = None
+    updated_at: datetime = field(default_factory=_now)

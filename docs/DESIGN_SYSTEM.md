@@ -1,8 +1,9 @@
 # Design System — Smart Lab Intelligence
 
 Product name: **Smart Lab Intelligence — Your Personal Health Intelligence Platform** (by Augastam).
-Look: premium health-tech. Glass surfaces on a soft cyan/violet gradient canvas, layered depth, 3D-lit SVG
-visuals, gentle motion. Visual first, numbers one tap away (progressive disclosure).
+Report look (web and PDF): **clean clinical**, approved by the owner on 2026-12-17. White cards with a thin border,
+flat charts, one flat colour for every icon badge, no gradients, gloss or shadows. Strong colour means status only.
+The body map (medical illustration, web and PDF) keeps its dark stage. Other pages (upload, wizard, doctor) keep the glass style. Visual first, numbers one tap away (progressive disclosure).
 
 ## Visual-honesty rules (medical)
 
@@ -18,7 +19,7 @@ visuals, gentle motion. Visual first, numbers one tap away (progressive disclosu
 
 | Component | Used for |
 |---|---|
-| `zone_scale` | Any single biomarker: low · borderline · normal · borderline · high, with a 3D pin at the value |
+| `zone_scale` | Any single biomarker: low · borderline · normal · borderline · high, with a marker at the value |
 | `nutrient_tank` | Vitamin D, B12, folate, ferritin, iron: filled to the level, dashed line at the minimum healthy level |
 | `lipid_profile` | Lipid panel: each lipid against its own limit (HDL shows its minimum) |
 | `vertical_gauge` ×2 | Thyroid axis: TSH (signal from the brain) next to Free T4 (hormone from the thyroid) |
@@ -27,9 +28,9 @@ visuals, gentle motion. Visual first, numbers one tap away (progressive disclosu
 | `range_ring` | Overview: in range / borderline / outside counts |
 | `trend_line` | Previous results, with the normal band shaded |
 | `bmi_gauge` | Semicircle with Asian-Indian BMI bands |
-| Body map (`bodymap/render.py`) | Lit 3D silhouette; organs shaded by status; glossy pulsing markers; callout cards |
+| Body map (`bodymap/illustrated.py`) | Medical illustration of real anatomy; organs shaded by status only when tested; category icons with labels |
 
-Icons: an inline SVG set in `report/icons.py`, with a gradient identity per body system and per section.
+Icons: an inline SVG set in `report/icons.py`, one icon per body system and per section, all in the same flat royal tint.
 
 
 Tokens are defined once in `app/static/css/input.css` (`@theme`) and used through Tailwind classes.
@@ -82,10 +83,11 @@ Playwright waits for `document.fonts.ready`.
 
 ## Components (Jinja macros, `templates/partials/`)
 
-- **Card:** `.card` = `glass` utility (translucent white, blur, inset highlight, soft layered shadow), `rounded-3xl`.
+- **Report card:** inside `.report-section`, `.card` is white with a 1 px slate border, 10 px corners and no shadow.
+- **Card (other pages):** `.card` = `glass` utility (translucent white, blur, inset highlight, soft layered shadow), `rounded-3xl`.
   Status accents: `tone-{STATUS}` with `tone-bar` (left stripe), `tone-soft` (tinted surface) and `tone-glow` (coloured glow).
   Hover lift: `.lift`. Entrance: `.reveal` (played on scroll). Print turns glass into plain white with a border.
-- **Section header:** gold 4 px left rule + H1 + one-line subtitle
+- **Section header:** flat icon badge + number + H1 + thin rule below
 - **Status pill**, **trend arrow**, **analyte chip** (linkedTo codes, small royal outline)
 - **Print scale:** print pages use a 14 px root size (`.print-root`) so two detail cards fit per A4 page
 - **Range bar** (SVG): grey track, green normal zone, amber borderline zones, marker triangle + value label
@@ -103,7 +105,8 @@ Playwright waits for `document.fonts.ready`.
 - Web: max width 1040 px (`max-w-5xl`), 16 px mobile gutters, cards stack on mobile, sections as `<section id="s-{key}">`.
 - Print: A4, body margins 22 mm top / 18 mm bottom (header and footer are stamped into those margins), 14 mm side padding,
   each section starts a new page, `break-inside: avoid` on cards and table rows, table headers repeat.
-- Cover and back cover: full-bleed navy with a gold accent line and the logo.
+- Cover and back cover: full-bleed flat navy with a gold accent line and the logo.
+- PDF small text is at least 11.5 px (about 8.5 pt); chart labels may be slightly smaller.
 
 ## Motion
 

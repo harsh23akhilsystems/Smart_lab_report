@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from app.config import BASE_DIR, get_settings
@@ -25,13 +25,21 @@ from app.security import (
     visible_reports,
 )
 from app.services.ai import inspector
-from app.services.bodymap import styles as body_styles
-from app.services.bodymap.categories import category_states
 from app.services.demo import DEMO_PATIENT, create_sample_report
+from app.services.hospitals import printing
+from app.services.hospitals.print_template import PrintTemplate
+from app.services.hospitals.service import (
+    HospitalNotFound,
+    hospital_for_new_report,
+    hospitals_for,
+    preferred_template,
+)
+from app.services.hospitals.service import (
+    get_for as get_hospital_for,
+)
 from app.services.latency_trace import collect
-from app.services.pdf.export import export_pdf, inline_css
+from app.services.pdf.export import inline_css
 from app.services.report.generate import delete_report, render_context
-from app.services.rules.models import RulesResult
 from app.services.timing import stage
 from app.web import templates
 
@@ -48,7 +56,8 @@ def _may_inspect(user: User) -> bool:
     return get_settings().auth_disabled or user.role in INSPECTOR_ROLES
 
 
-# Built by `make ui` from frontend/. When it is missing, quick.html shows the plain HTML form instead.
+# Built by `make ui` from frontend/ (and by the Dockerfile). `/` shows this React screen whenever it is built;
+# without it, DEMO_MODE shows quick.html's plain HTML form and otherwise the wizard.
 REACT_HOME = BASE_DIR / "app" / "static" / "react" / "home.js"
 
 PDF_SALT = "report-pdf"
@@ -59,14 +68,16 @@ PDF_TTL_S = 300
 def home(
     request: Request,
     user: Annotated[User | None, Depends(optional_user)],
+    db: DB,
     report: str | None = None,
     mode: str | None = None,
 ) -> Response:
-    if user is None:
-        return templates.TemplateResponse(request, "home.html", {})
+    if user is None:  # no landing page: sign in, then back here (the React screen)
+        return RedirectResponse("/login", status_code=303)
     if user.role == Role.DOCTOR:
         return RedirectResponse("/doctor", status_code=303)
-    if get_settings().demo_mode and not report and mode != "wizard":
+    demo = get_settings().demo_mode
+    if (demo or REACT_HOME.is_file()) and not report and mode != "wizard":
         return templates.TemplateResponse(
             request,
             "quick.html",
@@ -76,6 +87,10 @@ def home(
                 "problems": PROBLEMS,
                 "max_upload_mb": get_settings().max_upload_mb,
                 "react_ui": REACT_HOME.is_file(),
+                "demo": demo,  # the "See a sample report" button works only in DEMO_MODE
+                # Staff and admins choose the hospital the report is printed for.
+                "pick_hospital": user.role in (Role.STAFF, Role.ADMIN),
+                "hospitals": hospitals_for(db, user) if user.role in (Role.STAFF, Role.ADMIN) else [],
             },
         )
     # The wizard always starts empty: pre-filling it with the demo patient (DEMO_MODE) saved the demo's
@@ -84,16 +99,27 @@ def home(
     return templates.TemplateResponse(
         request,
         "wizard/wizard.html",
-        {"problems": PROBLEMS, "resume_id": report or "", "demo_patient": None},
+        {
+            "problems": PROBLEMS,
+            "resume_id": report or "",
+            "demo_patient": None,
+            "hospitals": hospitals_for(db, user) if user.role in (Role.STAFF, Role.ADMIN) else [],
+        },
     )
 
 
 @router.post("/demo/sample-report", dependencies=[CSRF])
-def demo_sample_report(user: CurrentUser, db: DB) -> Response:
+def demo_sample_report(
+    user: CurrentUser, db: DB, hospital_id: Annotated[str, Form(alias="hospitalId", max_length=32)] = ""
+) -> Response:
     """One click: build a full Smart Report from the bundled sample lab PDF."""
     if not get_settings().demo_mode:
         return RedirectResponse("/", status_code=303)
-    report = create_sample_report(db, user)
+    try:
+        hospital = hospital_for_new_report(db, user, hospital_id or None)
+    except HospitalNotFound:
+        raise HTTPException(404, "This hospital was not found.") from None
+    report = create_sample_report(db, user, hospital)
     db.commit()
     return RedirectResponse(f"/report/{report.id}", status_code=303)
 
@@ -127,8 +153,21 @@ def report_web(request: Request, report_id: str, user: CurrentUser, db: DB) -> R
             f"/api/v1/reports/{report.id}/activity" if user.role in (Role.STAFF, Role.ADMIN) else None
         ),
         ai_inspector_url=(f"/report/{report.id}/ai-calls" if _may_inspect(user) else None),
+        print_prefs=preferred_template(db, report.hospital_id),
+        can_save_print=_can_save_print(db, user, report),
     )
     return templates.TemplateResponse(request, "report/web.html", ctx)
+
+
+def _can_save_print(db: DB, user: User, report: Report) -> bool:
+    """Staff of the report's hospital (and admins) may save its default printing format."""
+    if report.hospital_id is None:
+        return False
+    try:
+        get_hospital_for(db, user, report.hospital_id, edit=True)
+    except HospitalNotFound:
+        return False
+    return True
 
 
 # The report page's two buttons are plain browser forms (no JavaScript), so they answer with a redirect. The
@@ -178,21 +217,6 @@ def report_ai_calls(report_id: str, user: CurrentUser, db: DB) -> Response:
     )
 
 
-@router.get("/report/{report_id}/body-map", response_class=HTMLResponse)
-@limiter.limit("30/minute")  # 3D styles render on the server (cached after the first view)
-def report_body_map(
-    request: Request, report_id: str, user: CurrentUser, db: DB, style: str = "hologram"
-) -> Response:
-    """The report's body map in another style (web switch). Same data, only the figure differs."""
-    report = get_report_for(db, report_id, user)
-    if report.rules_snapshot is None or style not in body_styles.KEYS:
-        raise HTTPException(404, "Not found.")
-    states = category_states(RulesResult.model_validate(report.rules_snapshot).results)
-    with stage(f"report.body_map.{style}"):
-        svg = body_styles.render(style, states, report.patient.gender)
-    return HTMLResponse(svg, headers={"Cache-Control": "private, no-store"})
-
-
 @router.get("/report/{report_id}/print", response_class=HTMLResponse)
 def report_print_preview(request: Request, report_id: str, user: CurrentUser, db: DB) -> Response:
     """The exact HTML Playwright prints (body pages), for checking layout in a browser."""
@@ -205,9 +229,17 @@ def report_print_preview(request: Request, report_id: str, user: CurrentUser, db
 
 @router.get("/report/{report_id}/download")
 def report_download(request: Request, report_id: str, user: CurrentUser, db: DB) -> Response:
+    """Without the format dialog (no JS, old links): the hospital's preferred format, else plain paper."""
     report = get_report_for(db, report_id, user)
-    token = sign_token({"r": report.id, "u": user.id, "l": _lang(request, report)}, PDF_SALT)
-    return RedirectResponse(f"/files/report/{token}", status_code=303)
+    return RedirectResponse(pdf_link(report, user, _lang(request, report), None), status_code=303)
+
+
+def pdf_link(report: Report, user: User, lang: str, template: PrintTemplate | None) -> str:
+    """Signed, 5-minute download link for this user; carries the printing format when one was chosen."""
+    payload = {"r": report.id, "u": user.id, "l": lang}
+    if template is not None:
+        payload["t"] = printing.template_json(template)
+    return f"/files/report/{sign_token(payload, PDF_SALT)}"
 
 
 @router.get("/files/report/{token}")
@@ -220,15 +252,14 @@ async def report_pdf(request: Request, token: str, user: CurrentUser, db: DB) ->
     if report.rules_snapshot is None:
         return Response("Report not generated yet.", status_code=409)
     lang = data.get("l", "en")
-    if report.downloaded_at is None:  # the PDF being downloaded now shows "Downloaded: yes"
-        report.downloaded_at = datetime.now(UTC)
-
-    def build(page_map: dict[str, int] | None) -> dict[str, Any]:
-        return render_context(db, report, lang=lang, mode="print", page_map=page_map)
-
+    template = printing.template_from_json(data.get("t")) or preferred_template(db, report.hospital_id)
     with collect("pdf_export") as trace, stage("pdf.export"):
         trace.set_report(report)
-        pdf = await export_pdf(build)
+        pdf = await printing.build_pdf(db, report, user.id, lang, template)
+    if report.downloaded_at is None:  # the PDF shows "Downloaded: yes"
+        report.downloaded_at = datetime.now(UTC)
+    report.print_template = template.model_dump(mode="json")  # the format this report was last printed in
+    report.print_template_at = datetime.now(UTC)
     db.commit()
     return Response(
         pdf,

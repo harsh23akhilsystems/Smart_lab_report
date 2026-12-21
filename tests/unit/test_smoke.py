@@ -8,6 +8,6 @@ def test_healthz() -> None:
 
 
 def test_home_renders_brand_and_no_secrets() -> None:
-    html = TestClient(app).get("/").text
-    assert "Smart Lab Intelligence" in html
+    html = TestClient(app).get("/").text  # signed out: the sign-in page (there is no landing page)
+    assert "Augastam" in html
     assert "sk-ant-" not in html  # Anthropic keys start with sk-ant- and must never reach the browser

@@ -54,6 +54,13 @@
             <form method="post" action="/lis/orders/{{ r.order_id | urlencode }}/generate">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="q" value="{{ data.query }}"><input type="hidden" name="page" value="{{ data.page }}">
+              {% if hospitals %}
+              <label class="sr-only" for="h-{{ r.order_id }}">Hospital for this report</label>
+              <select class="input mb-2 !py-1.5 text-sm" id="h-{{ r.order_id }}" name="hospitalId" required>
+                {% if hospitals | length > 1 %}<option value="">Select hospital…</option>{% endif %}
+                {% for h in hospitals %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}
+              </select>
+              {% endif %}
               <button class="btn-primary">Generate Smart Report</button>
             </form>
             <span class="mt-1 block text-xs text-slate-500">Whole order {{ r.order_id[:8] }}…</span>

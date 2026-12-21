@@ -11,6 +11,8 @@ from app.db import Session
 from app.models import AIActivity, Consultation, LabResult, Report, ReportStatus
 from app.services.ai.client import ChatClient
 from app.services.ai.service import active_consultation, get_or_create_consultation
+from app.services.hospitals.print_template import PrintTemplate
+from app.services.hospitals.service import brand_for, stamp_report
 from app.services.report.context import build_patient_context
 from app.services.rules.engine import run_rules
 from app.services.rules.models import PatientInput, ResultInput, RulesInput, RulesResult
@@ -77,6 +79,7 @@ def generate_report(
     values_changed = report.rules_snapshot is not None and report.rules_snapshot != snapshot
 
     report.rules_snapshot = snapshot
+    stamp_report(db, report)  # the hospital's details as they are now (None: standard branding)
     report.status = ReportStatus.GENERATED
     report.generated_at = report.generated_at or datetime.now(UTC)
     before = active_consultation(db, report.id)
@@ -104,6 +107,7 @@ def render_context(
     lang: str,
     mode: Literal["web", "print"],
     page_map: dict[str, int] | None = None,
+    template: PrintTemplate | None = None,
 ) -> dict[str, Any]:
     """The report's template context, built from the report itself: its stored results (`rules_snapshot`),
     its patient and its active advice. The patient template is an allow-list (no doctor-only data)."""
@@ -123,6 +127,8 @@ def render_context(
         lang=lang,
         mode=mode,
         page_map=page_map,
+        brand=brand_for(db, report),
+        template=template,
     )
 
 

@@ -31,7 +31,7 @@ owner's request; readers see consecutive numbers per report (`sections.sections_
 | 2 | `contents` | Template + rules | **Right after the cover.** Fixed section list, adapted to this report: per-section notes (e.g. "4 of 14 values in range", "Awaiting doctor review"), sub-entries for every out-of-range finding (section 7) and every tested panel (section 8), and print page numbers for each, from hidden markers `[[Snn]]`, `[[B:CODE]]`, `[[G:group]]` | n/a |
 | 3 | `how_to_read` | Static (i18n) | Colour legend: Green = normal, Amber = borderline, Red = needs attention, Dark red = critical. One line per section explaining it | n/a |
 | 4 | `overview` | Rules | "Your Health Overview": in-range ring (counts within / borderline / outside), a templated summary sentence, up to 4 important findings (one-line interpretation each), and body-system cards with icons, most serious first (worst status + counts, or "Test not part of the package"). **No 0–100 score**, which is doctor-only (see `health-score.md`) | All-good summary + empty findings state |
-| 5 | `body_map` | Rules | Holographic test-category map with clickable panels and 3-result comparison (see `body-map.md`) | All dots green/grey + "All good here" banner |
+| 5 | `body_map` | Rules | Medical illustration test-category map (web and PDF) with clickable panels and 3-result comparison (see `body-map.md`) | All dots green/grey + "All good here" banner |
 | 6 | `oor_summary` | Rules | Table: analyte · current · prev 1 · prev 2 · unit · reference range · trend arrow (↑ ↓ →) · status pill. Sorted most serious first (`rules/severity.py`): status (critical › high/low), then how far outside the range (value ÷ limit), then catalog order. Same order in sections 4 (findings) and 7 | "All your tested values are within range." |
 | 7 | `oor_details` | Rules + AI | One card per abnormal analyte (see below) | "Nothing needs a closer look." |
 | 8 | `detailed_results` | Rules | One panel per catalog group with a panel-specific visual (lipid profile, thyroid axis, nutrient tanks, dot plot, word chips) and a collapsible exact-values table (open in the PDF). Panels are ordered most serious first (worst status, then number out of range, then distance from range); rows inside a panel keep the usual lab order. Groups: (CBC, Diabetes, Lipid, Liver, Kidney, Electrolytes, Thyroid, Vitamins, Iron, Inflammation, Cardiac risk, Urine, Other). Each value is coloured by status with a word under it: normal **green** + "✓ Normal", high/low/critical **red** + "↑/↓/‼ Needs attention", borderline **amber** + "⚠ Borderline"; normal range in its own column. Shows which range was used (report/catalog) | Group omitted if no results; at least one group always exists |
@@ -61,7 +61,7 @@ questions. The table below lists where each slot's text comes from.
 | "Your result" big number + unit | Rules (confirmed value) |
 | Normal range + "range source" | Rules |
 | Horizontal range bar with marker | `svg_charts.range_bar()` |
-| Trend chart (≥ 2 points) | `svg_charts.trend_line()`; with 1 point show "First result — no trend yet" |
+| Trend chart (≥ 2 points) | `svg_charts.trend_line()`; with 1 point show "First result, so there is no trend yet." |
 | Possible common causes | AI `.commonCauses` → fallback |
 | Discuss with your doctor | AI `.doctorQuestions` → fallback |
 
@@ -85,4 +85,11 @@ Implemented in `app/services/pdf/export.py`:
 4. A header/footer overlay (logo, patient + report ID, "Page X of Y") is rendered as its own PDF and stamped onto
    each body page. Numbers count the cover, so the first body page is page 2 and Y includes both covers.
 5. cover + stamped body + back cover are merged.
+
+Printing formats (`docs/specs/hospitals.md`): the chosen `PrintTemplate` sets the body margins (blank
+top and bottom areas for a pre-printed letterhead), the side margin, the cover style (coloured, white title
+page inside the margins, or none) and whether the back page prints. With no cover, the first body page is
+page 1. A report made for a hospital shows that hospital's name, logo, lab, contact and verified
+accreditation on the cover, the running header and footer, and the back page. A report without a hospital
+looks exactly as before.
 The web view uses the same section partials; only interaction (links, popovers) differs.

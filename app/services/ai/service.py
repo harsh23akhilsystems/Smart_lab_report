@@ -12,7 +12,15 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from app.ai_evaluation import EvaluationResult, evaluate_output, gate, load_config, precheck, repair
+from app.ai_evaluation import (
+    EvaluationResult,
+    evaluate_output,
+    gate,
+    llm_judge,
+    load_config,
+    precheck,
+    repair,
+)
 from app.ai_evaluation.config import EvalConfig
 from app.ai_evaluation.llm_judge import JUDGE_PROMPT_VERSION
 from app.ai_evaluation.schemas import EvaluationDecision, JudgeOutput
@@ -176,13 +184,40 @@ def review_output(
         if run_checks(output):
             return held(None, "precheck_failed_after_regeneration")
 
-    # 2. judge and gate
+    # 2. judge and gate. After a targeted rewrite only the rewritten sections are judged again; the earlier
+    # findings on the other sections are kept, and the merged answer is scored by the same gate.
+    rejudge: tuple[set[str], EvaluationResult] | None = None
     while True:
         started = activity.now()
-        result = evaluate_output(
-            inp, output, judge=judge, report_key=report_key, generator_model=generator_model,
-            input_hash=input_hash_value, cfg=cfg, trusted=trusted,
-        )  # fmt: skip
+        if rejudge is not None and judge is not None and rejudge[1].evaluation is not None:
+            secs, before = rejudge
+            try:
+                fresh, call = llm_judge.judge(
+                    judge, inp, output.patient_view(), sections=secs, budget=cfg.judge_input_token_budget
+                )
+            except llm_judge.JudgeUnavailable as e:
+                if e.call is not None:
+                    usage.record("judge", None, e.call)
+                return held(None, "evaluation_unavailable")
+            kept = [
+                {"severity": f.severity, "section": f.section, "description": f.description[:200]}
+                for f in before.evaluation.safety_findings  # type: ignore[union-attr]
+                if f.category == "judge_finding" and f.section not in secs
+            ]
+            merged = JudgeOutput.model_validate({
+                "patient_safety": fresh.patient_safety, "others_ok": fresh.others_ok,
+                "findings": [*(f.model_dump() for f in fresh.findings), *kept],
+            })  # fmt: skip
+            result = evaluate_output(
+                inp, output, judge=judge, report_key=report_key, generator_model=generator_model,
+                input_hash=input_hash_value, cfg=cfg, judged=merged, trusted=trusted,
+            )  # fmt: skip
+            result = dataclasses.replace(result, judge_call=call)
+        else:
+            result = evaluate_output(
+                inp, output, judge=judge, report_key=report_key, generator_model=generator_model,
+                input_hash=input_hash_value, cfg=cfg, trusted=trusted,
+            )  # fmt: skip
         activity.review(started, result)
         if result.judge_call is not None:
             usage.record("judge", None, result.judge_call)
@@ -211,10 +246,12 @@ def review_output(
                 return swapped, False, hits, dataclasses.replace(rescored, trace=trace)
         if action == "send":
             return output, False, hits, dataclasses.replace(result, trace=trace)
-        if action == "hold" or not rewrite(gate.sections_to_rewrite(result), gate.feedback(result)):
+        secs = gate.sections_to_rewrite(result)
+        if action == "hold" or not rewrite(secs, gate.feedback(result)):
             return held(result, reason)
         if run_checks(output):
             return held(None, "precheck_failed_after_regeneration")
+        rejudge = (secs, result)
 
 
 def _judge_attempt(result: EvaluationResult) -> dict[str, Any]:
@@ -251,6 +288,8 @@ def regenerate_output(
     """Rewrites only the advice parts that have problems ("general" = all parts), with the problems as
     feedback, merges them into the advice and runs postprocess + guard again. None if any part fails."""
     parts = {precheck.SECTION_PART[s] for s in sections if s in precheck.SECTION_PART}
+    if "diet" in sections:  # the judge files day-plan problems under "diet" (SECTION_ALIASES)
+        parts.add("AdviceDayPlan")
     jobs = [j for j in _advice_jobs(inp) if "general" in sections or not parts or j[0].__name__ in parts]
     log.info("ai.consultation.regenerate", extra={"parts": sorted({j[0].__name__ for j in jobs})})
     started = activity.now()

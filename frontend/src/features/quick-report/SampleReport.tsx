@@ -1,7 +1,7 @@
 import { Button } from "../../components/ui";
 
 /** Real pages of a report made from made-up data, and a button that builds the full sample. */
-export function SampleReport({ csrf }: { csrf: string }) {
+export function SampleReport({ csrf, hospitalId = "" }: { csrf: string; hospitalId?: string }) {
   return (
     <aside aria-labelledby="sample-title" className="lg:pt-2">
       <div aria-hidden className="relative mx-auto h-72 w-64">
@@ -17,6 +17,7 @@ export function SampleReport({ csrf }: { csrf: string }) {
       </ul>
       <form method="post" action="/demo/sample-report" className="mt-4">
         <input type="hidden" name="csrf_token" value={csrf} />
+        {hospitalId && <input type="hidden" name="hospitalId" value={hospitalId} />}
         <Button type="submit" variant="secondary" className="w-full">See a sample report</Button>
       </form>
     </aside>

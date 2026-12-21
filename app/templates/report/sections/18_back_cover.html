@@ -1,8 +1,9 @@
-<div class="overflow-hidden rounded-[2rem] p-10 text-center text-white shadow-2xl" style="background:radial-gradient(30rem 20rem at 50% 0%, rgb(6 182 212 / .4), transparent 60%), linear-gradient(135deg, var(--color-ink), var(--color-navy) 55%, var(--color-royal))">
+<div class="overflow-hidden rounded-xl bg-navy p-10 text-center text-white">
   <div class="mx-auto w-fit">{% with logo_class="h-14 w-14" %}{% include "partials/logo.html" %}{% endwith %}</div>
   <p class="mt-4 font-heading text-2xl font-extrabold">{{ t("app.product") }}</p>
   <p class="mt-1 text-cyan-200">{{ t("app.platform") }}</p>
   <div class="mx-auto mt-6 h-1 w-24 rounded bg-gold"></div>
-  <p class="mt-6 text-sm text-slate-300">{{ t("back.contact") }}: {{ t("back.contact_value") }}</p>
+  {% if v.brand %}{% from "report/partials/brand.html" import contact %}<div class="mt-6">{{ contact(v.brand, v.tpl, t, dark=true) }}</div>
+  {% else %}<p class="mt-6 text-sm text-slate-300">{{ t("back.contact") }}: {{ t("back.contact_value") }}</p>{% endif %}
   <p class="mt-2 text-xs text-slate-400">{{ t("back.note") }}</p>
 </div>

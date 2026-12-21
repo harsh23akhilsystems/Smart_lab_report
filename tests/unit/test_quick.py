@@ -194,6 +194,54 @@ def test_home_uses_react_screen_when_built(monkeypatch: pytest.MonkeyPatch, tmp_
     assert 'id="q-text"' not in html and "js/quick.js" not in html
     props = json.loads(re.search(r'id="quick-props">(.*?)</script>', html).group(1))  # type: ignore[union-attr]
     assert props["maxUploadMb"] == get_settings().max_upload_mb and "thyroid" in props["problems"]
+    assert props["demo"] is True  # DEMO_MODE keeps the sample report button
+
+
+def test_no_landing_page_signed_out_goes_to_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "auth_disabled", False)
+    r = TestClient(app).get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    page = TestClient(app).get("/").text  # the sign-in form, not the old marketing page
+    assert (
+        'name="password"' in page
+        and "Colour-coded results" not in page
+        and "Trends &amp; body map" not in page
+    )
+
+
+def test_react_is_the_home_screen_outside_demo_mode(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    built = tmp_path / "home.js"
+    built.write_text("")
+    monkeypatch.setattr(get_settings(), "auth_disabled", True)
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    monkeypatch.setattr(pages, "REACT_HOME", built)
+    from app.services.local_users import ensure_local_users
+
+    with SessionLocal() as db:
+        ensure_local_users(db)
+    c = TestClient(app)
+    html = c.get("/").text
+    assert 'id="quick-root"' in html and "/static/react/home.js" in html
+    props = json.loads(re.search(r'id="quick-props">(.*?)</script>', html).group(1))  # type: ignore[union-attr]
+    assert props["demo"] is False  # no "See a sample report" button: /demo/sample-report needs DEMO_MODE
+    assert 'id="wizard"' in c.get("/?mode=wizard").text  # the step-by-step wizard is still there
+    monkeypatch.setattr(pages, "REACT_HOME", Path("/not-built"))  # no React build, no demo → the wizard
+    assert 'id="quick-root"' not in c.get("/").text
+
+
+def test_sign_in_free_mode_recreates_a_missing_local_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.local_users import LOCAL_USERS
+
+    monkeypatch.setattr(get_settings(), "auth_disabled", True)
+    with SessionLocal() as db:
+        u = db.first(User, email=LOCAL_USERS[Role.PATIENT][0])
+        if u is not None:
+            db.delete(u)
+            db.commit()
+    r = TestClient(app).get("/", follow_redirects=False)
+    assert r.status_code == 200  # straight into the app, no landing page or sign-in
+    with SessionLocal() as db:
+        assert db.first(User, email=LOCAL_USERS[Role.PATIENT][0]) is not None
 
 
 def test_personal_details_come_from_each_report() -> None:

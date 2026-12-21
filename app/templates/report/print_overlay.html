@@ -1,21 +1,47 @@
 <!doctype html>
+{#- Running header and footer stamped on every body page. Positions come from v.layout (PrintTemplate):
+    the blank areas kept for a pre-printed letterhead are never printed on. Without a hospital (v.brand is
+    none) this is the standard Smart Lab header. -#}
+{% set L = v.layout %}{% set T = v.tpl %}{% set B = v.brand %}
 <html><head><meta charset="utf-8"><style>{{ inline_css }}</style>
 <style>
   .ov { width: 210mm; height: 297mm; position: relative; break-after: page; overflow: hidden; }
   .ov:last-child { break-after: auto; }
-  .ov-h { position: absolute; top: 7mm; left: 14mm; right: 14mm; height: 10mm; }
-  .ov-f { position: absolute; bottom: 6mm; left: 14mm; right: 14mm; height: 8mm; }
+  .ov-h { position: absolute; top: {{ L.top_reserved }}mm; left: {{ L.side }}mm; right: {{ L.side }}mm; height: {{ L.header_h }}mm; }
+  .ov-f { position: absolute; bottom: {{ L.bottom_reserved }}mm; left: {{ L.side }}mm; right: {{ L.side }}mm; height: {{ L.footer_h }}mm; }
+  .ov-logo { height: {{ T.logo_height_mm }}mm; width: auto; max-width: 45mm; object-fit: contain; }
 </style></head>
 <body style="background:transparent">
 {% for n in pages %}
 <div class="ov">
-  <div class="ov-h flex items-center justify-between border-b-2 border-gold pb-1">
-    <span class="flex items-center gap-2">{% with logo_class="h-6 w-6" %}{% include "partials/logo.html" %}{% endwith %}<span class="font-heading text-sm font-bold text-navy">{{ t("app.product") }}</span></span>
-    <span class="text-[9pt] text-slate-500">{{ v.patient_name }} · {{ v.public_ref }}</span>
+  <div class="ov-h flex flex-col justify-center border-b pb-1 {{ 'border-gold border-b-2' if not B else 'border-slate-300' }}"{% if B and L.branded_header %} style="border-color:{{ B.color }}"{% endif %}>
+    {% if T.header_note %}<p class="mb-0.5 text-[8pt] text-slate-500 {{ 'text-center' if T.logo_align == 'center' else ('text-right' if T.logo_align == 'right' else '') }}">{{ T.header_note }}</p>{% endif %}
+    <div class="flex items-center justify-between gap-3">
+      {% if B and L.branded_header %}
+      <span class="flex min-w-0 items-center gap-2.5 {{ 'flex-1 justify-center' if T.logo_align == 'center' else ('order-2 flex-row-reverse text-right' if T.logo_align == 'right' else '') }}">
+        {% if T.show_hospital_logo and B.logo %}<img class="ov-logo" src="{{ B.logo }}" alt="">{% endif %}
+        <span class="min-w-0 leading-tight">
+          {% if T.show_hospital_name %}<span class="block truncate font-heading text-[11pt] font-bold" style="color:{{ B.color }}">{{ B.name }}</span>{% endif %}
+          {% if T.show_lab_name and B.lab_name %}<span class="block truncate text-[8pt] text-slate-600">{{ B.lab_name }}</span>{% endif %}
+          {% if T.show_accreditation and B.accreditations %}<span class="block truncate text-[7.5pt] text-slate-600">{% for a in B.accreditations %}{{ a.name }} | {{ t("brand.cert_no") }}: {{ a.number }}{{ "  ·  " if not loop.last }}{% endfor %}</span>{% endif %}
+        </span>
+        {% if T.show_lab_logo and B.lab_logo %}<img class="ov-logo" src="{{ B.lab_logo }}" alt="">{% endif %}
+      </span>
+      {% elif not B and (T.show_hospital_logo or T.show_hospital_name) %}
+      <span class="flex items-center gap-2">{% with logo_class="h-6 w-6" %}{% include "partials/logo.html" %}{% endwith %}<span class="font-heading text-sm font-bold text-navy">{{ t("app.product") }}</span></span>
+      {% else %}
+      <span class="font-heading text-[9.5pt] font-bold text-navy">{{ t("app.smart_report") }}</span>
+      {% endif %}
+      <span class="flex-none text-right text-[9pt] text-slate-500 {{ 'order-1 text-left' if B and L.branded_header and T.logo_align == 'right' else '' }}">{{ v.patient_name }} · {{ v.public_ref }}</span>
+    </div>
   </div>
-  <div class="ov-f flex items-center justify-between border-t border-slate-200 pt-1 text-[8.5pt] text-slate-500">
-    <span>{{ t("footer.note") }}</span>
-    <span class="font-semibold text-navy">{{ t("page.of", x=n, y=total) }}</span>
+  <div class="ov-f flex flex-col justify-start border-t border-slate-200 pt-1 text-[8.5pt] text-slate-500">
+    <div class="flex items-center justify-between gap-3">
+      <span>{{ t("footer.note") }}</span>
+      <span class="font-semibold text-navy">{{ t("page.of", x=n, y=total) }}</span>
+    </div>
+    {% if B and T.show_contact %}<p class="truncate text-[7.5pt]">{{ B.address }} · {{ B.contact_line }}</p>{% endif %}
+    {% if T.footer_note %}<p class="truncate text-[7.5pt]">{{ T.footer_note }}</p>{% endif %}
   </div>
 </div>
 {% endfor %}

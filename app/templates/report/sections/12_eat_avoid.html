@@ -5,11 +5,11 @@
   <div class="card reveal avoid-break">
     <div class="flex items-center gap-3">{{ group_badge(g, "icon-badge !h-9 !w-9 !rounded-xl", "h-4 w-4") }}<h3 class="text-base font-bold">{{ t("group." ~ g) }}</h3></div>
     <div class="mt-4 grid gap-4 md:grid-cols-2">
-      <div class="rounded-2xl bg-success/8 p-4 ring-1 ring-success/20">
+      <div class="border-t-2 border-success/50 pt-3">
         <p class="text-sm font-bold text-teal-800">✓ {{ t("eat.title") }}</p>
         <ul class="mt-2 space-y-2">{% for e in eat %}<li class="text-sm"><span class="font-semibold text-navy">{{ e.item }}</span><span class="block text-xs text-slate-600">{{ e.reason }}</span></li>{% else %}<li class="text-sm text-slate-400">—</li>{% endfor %}</ul>
       </div>
-      <div class="rounded-2xl bg-alert/8 p-4 ring-1 ring-alert/20">
+      <div class="border-t-2 border-alert/50 pt-3">
         <p class="text-sm font-bold text-red-800">✗ {{ t("avoid.title") }}</p>
         <ul class="mt-2 space-y-2">{% for e in avoid %}<li class="text-sm"><span class="font-semibold text-navy">{{ e.item }}</span><span class="block text-xs text-slate-600">{{ e.reason }}</span></li>{% else %}<li class="text-sm text-slate-400">—</li>{% endfor %}</ul>
       </div>

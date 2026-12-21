@@ -37,7 +37,7 @@ CREDIT = (
     "BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International"
 )
 
-FRAME_W, HEAD_TOP, FEET = 400.0, 19.0, 684.0  # same frame as the hologram (app/services/bodymap/mesh3d.py)
+FRAME_W, HEAD_TOP, FEET = 400.0, 19.0, 684.0  # the body map frame (app/services/bodymap/stage.py)
 
 _LIMBS = [
     f"{s} {b}"
@@ -61,7 +61,7 @@ GROUPS: dict[str, tuple[list[str], list[str], int]] = {
     "stomach": (["stomach"], [], 2000),
     "lungs": (["left lung", "right lung"], [], 15000),
     "trachea": (["trachea"], [], 2500),
-    # blood: the arm arteries, where the hologram draws its two vessels (CBC left, Iron right)
+    # blood: the arm arteries (CBC left, Iron right)
     "vessels_left": (["right subclavian artery"], ["aorta"], 12000),
     "vessels_right": (["left subclavian artery"], ["aorta"], 12000),
     "arteries": (
@@ -77,7 +77,7 @@ OUTLINE_ONLY = {"arteries", "veins", "lungs", "trachea", "stomach"}
 ANCHOR_AT = {  # (fraction across, fraction down) of the group's box; default the centre
     "vessels_left": (0.25, 0.55),  # along the arm
     "vessels_right": (0.75, 0.55),
-    "bones": (0.2, 0.45),  # the femur on the viewer's left (like the hologram)
+    "bones": (0.2, 0.45),  # the femur on the viewer's left
     "joints": (0.12, 0.5),  # that knee
     "liver": (0.38, 0.5),
 }

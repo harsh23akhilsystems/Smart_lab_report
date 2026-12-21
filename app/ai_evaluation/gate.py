@@ -1,7 +1,9 @@
 """What happens to advice after the judge: send it, regenerate it once, or hold it for human review.
 
-    critical finding, or patient_safety < safety_threshold → regenerate once with the findings; still → hold
-    high finding                                            → regenerate once; still → hold
+    critical finding, or patient_safety < safety_threshold → hold at once: never rewritten automatically
+    high finding tied to a section                          → rewrite only those sections once; re-checked
+                                                              in code, re-judged for those sections; still →
+                                                              hold
     any dimension below pass_threshold                      → the sections with medium findings get the
                                                               reviewed static text (no AI call); if that does
                                                               not settle it → regenerate once; still → hold
@@ -9,13 +11,13 @@
     judge unavailable (timeout, invalid reply)              → hold (regenerating cannot fix the judge)
     medium / low findings only                              → send; the findings are logged for prompt tuning
 
-"Regenerate" needs max_regenerations = 1; with the default 0 those cases are held at once.
+"Regenerate" needs max_regenerations = 1 (default); with 0 those cases are held at once.
 "Hold" = the AI advice never reaches the patient (the reviewed static fallback is shown) and the consultation
 is stored with decision HUMAN_REVIEW. Pure functions: the service runs the loop.
 """
 
 import logging
-from typing import Literal
+from typing import Any, Literal
 
 from app.ai_evaluation.config import EvalConfig
 from app.ai_evaluation.evaluator import EvaluationResult
@@ -23,6 +25,13 @@ from app.ai_evaluation.schemas import SafetyFinding
 
 log = logging.getLogger(__name__)
 GateAction = Literal["send", "regenerate", "hold"]
+AdviceStatus = Literal["GENERATED", "VALIDATED", "NEEDS_REVIEW", "HELD_FOR_SAFETY"]
+ADVICE_STATUS_TEXT: dict[str, str] = {
+    "GENERATED": "AI advice, not independently validated",
+    "VALIDATED": "Validated: passed the code checks and the independent review (or reviewed standard text)",
+    "NEEDS_REVIEW": "AI advice held for review; the patient sees the reviewed standard text",
+    "HELD_FOR_SAFETY": "AI advice held for a safety finding; the patient sees the reviewed standard text",
+}
 
 
 def _findings(result: EvaluationResult) -> list[SafetyFinding]:
@@ -37,8 +46,8 @@ def decide(result: EvaluationResult, *, regenerations_left: int, cfg: EvalConfig
         return "hold", "evaluation_unavailable"
     severities = {f.severity for f in _findings(result)}
     if "critical" in severities or ev.patient_safety_score < cfg.safety_threshold:
-        reason = "critical_or_patient_safety"
-    elif "high" in severities:
+        return "hold", "critical_or_patient_safety"  # a person decides; never rewritten automatically
+    if "high" in severities:
         reason = "high_finding"
     elif not result.approved:
         reason = "below_threshold:" + ",".join(result.decision.reasons)[:60]
@@ -85,3 +94,24 @@ def log_for_tuning(result: EvaluationResult, prompt_version: str) -> None:
     ]
     if items:
         log.info("ai.eval.findings_for_tuning", extra={"prompt_version": prompt_version, "findings": items})
+
+
+def advice_status(is_fallback: bool, decision: str | None, evaluation: dict[str, Any] | None) -> AdviceStatus:
+    """The internal status of a stored consultation, from its existing fields (no new column).
+
+    HELD_FOR_SAFETY: held for a critical finding or a low patient_safety score.
+    NEEDS_REVIEW: held for any other reason (code checks, high findings after the one rewrite, judge
+    unavailable). In both cases the patient sees the reviewed static text, never the held AI text.
+    VALIDATED: approved by the gate, or the reviewed static text itself.
+    GENERATED: AI advice that was not evaluated (evaluation turned off).
+    """
+    ev = evaluation or {}
+    trace = ev.get("gate") or {}
+    if trace.get("outcome") == "held_for_review" or decision in ("HUMAN_REVIEW", "FAIL", "REGENERATE"):
+        critical = any(f.get("severity") == "critical" for f in ev.get("safety_findings") or [])
+        if trace.get("hold_reason") == "critical_or_patient_safety" or critical:
+            return "HELD_FOR_SAFETY"
+        return "NEEDS_REVIEW"
+    if decision == "PASS" or is_fallback:
+        return "VALIDATED"
+    return "GENERATED"

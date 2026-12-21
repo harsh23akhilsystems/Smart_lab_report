@@ -1,9 +1,9 @@
-"""Medical illustration of the body map, styled with lxml.
+"""Medical illustration of the body map, styled with lxml: the one body map, on the web and in the PDF.
 
 The real anatomy (BodyParts3D outlines, built by scripts/build_anatomy.py) as a layered SVG; lxml gives each
 layer its look: shaded skin, ivory skeleton, muted vessels, organs with depth shading.
 
-Colour rule (visual honesty), as in the line drawing: status colour only for tested body systems; everything
+Colour rule (visual honesty): status colour only for tested body systems; everything
 else neutral. The figure uses the body map frame (400 × 700 px), so the category lines meet the organs.
 """
 
@@ -11,7 +11,11 @@ import copy
 from functools import lru_cache
 from typing import Any
 
+from markupsafe import Markup
+
 from app.services.bodymap import anatomy
+from app.services.bodymap.categories import CategoryState
+from app.services.bodymap.stage import STATE_COLOR, organ_states, render_with_figure
 
 _SVG_NS = "http://www.w3.org/2000/svg"
 NEUTRAL = "#A3AEBE"
@@ -104,3 +108,11 @@ def _skin_d(root: Any) -> str:
 
 def illustration_anchors(gender: str) -> dict[str, tuple[float, float]]:
     return anatomy.anchors()
+
+
+def render_body_map(states: list[CategoryState], gender: str, *, interactive: bool) -> Markup:
+    """Category icons and links around the medical illustration (web: clickable; PDF: static)."""
+    figure = illustration(gender, organ_states(states), STATE_COLOR)
+    return render_with_figure(
+        states, gender, interactive, figure, illustration_anchors(gender), credit=anatomy.CREDIT
+    )

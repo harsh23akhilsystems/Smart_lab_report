@@ -33,11 +33,13 @@
       e.preventDefault();
       const text = $("#q-text").value.trim();
       if (!file && !text) { showErr("Upload a lab report or type at least one value."); return; }
+      const hosp = $("#q-hospital");
+      if (hosp && hosp.options.length > 1 && !hosp.value) { showErr("Select the hospital this report is for."); hosp.focus(); return; }
       showErr("");
       const fd = new FormData();
       if (file) fd.append("file", file);
       fd.append("text", text);
-      for (const [id, key] of [["q-name", "name"], ["q-age", "age"], ["q-gender", "gender"], ["q-height", "heightCm"], ["q-weight", "weightKg"], ["q-diet", "dietPreference"]]) {
+      for (const [id, key] of [["q-name", "name"], ["q-age", "age"], ["q-gender", "gender"], ["q-height", "heightCm"], ["q-weight", "weightKg"], ["q-diet", "dietPreference"], ["q-hospital", "hospitalId"]]) {
         const v = document.getElementById(id).value.trim();
         if (v) fd.append(key, v);
       }

@@ -14,4 +14,7 @@ generated_pdfs
 .vscode
 .idea
 .DS_Store
-node_modules
+**/node_modules
+# built inside the image (Dockerfile stages ui and css), never copied from a local build
+app/static/react
+app/static/css/app.css

@@ -66,7 +66,7 @@ def _range_txt(lo: float | None, hi: float | None) -> str:
     return f"{_fmt(lo)} to {_fmt(hi)}"
 
 
-# ───────────────────────── zone scale (3D track) ─────────────────────────
+# ───────────────────────── zone scale ─────────────────────────
 
 
 def _zones(
@@ -121,10 +121,10 @@ def zone_scale(
     low_flagged: bool = True,
     high_flagged: bool = True,
 ) -> Markup:
-    """Coloured zones (low · borderline · normal · borderline · high) with a 3D pin at the value."""
+    """Coloured zones (low · borderline · normal · borderline · high) with a marker at the value."""
     if value is None:
         return _M("")
-    w, h, pad, ty, th = 340.0, 74.0, 14.0, 36.0, 14.0
+    w, h, pad, ty, th = 340.0, 66.0, 14.0, 32.0, 10.0
     a, b = _domain(value, lo, hi)
 
     def x(v: float) -> float:
@@ -136,13 +136,7 @@ def zone_scale(
     out = [
         f'<svg viewBox="0 0 {w:.0f} {h:.0f}" class="w-full max-w-md" role="img" '
         f'aria-label="Your value {escape(_fmt(value))} {escape(unit)}, normal range {escape(_range_txt(lo, hi))}">',
-        f'<defs><linearGradient id="{gid}g" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>'
-        f'<radialGradient id="{gid}p" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".9"/>'
-        f'<stop offset=".35" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></radialGradient>'
-        f'<clipPath id="{gid}c"><rect x="{pad}" y="{ty}" width="{w - 2 * pad}" height="{th}" rx="{th / 2}"/></clipPath></defs>',
-        f'<rect x="{pad}" y="{ty + 3}" width="{w - 2 * pad}" height="{th}" rx="{th / 2}" style="fill:var(--color-navy);opacity:.10"/>',
+        f'<defs><clipPath id="{gid}c"><rect x="{pad}" y="{ty}" width="{w - 2 * pad}" height="{th}" rx="{th / 2}"/></clipPath></defs>',
         f'<g clip-path="url(#{gid}c)">',
     ]
     for z0, z1, zc in _zones(a, b, lo, hi, bl_lo, bl_hi, low_flagged, high_flagged):
@@ -150,22 +144,19 @@ def zone_scale(
             f'<rect class="anim-bar" x="{x(z0):.1f}" y="{ty}" width="{max(x(z1) - x(z0), 0):.1f}" height="{th}" '
             f'style="fill:{zc};opacity:.85"/>'
         )
-    out.append(f'<rect x="{pad}" y="{ty}" width="{w - 2 * pad}" height="{th}" fill="url(#{gid}g)"/></g>')
+    out.append("</g>")
     for lim in (lo, hi):
         if lim is not None:
             out.append(
-                f'<text x="{x(lim):.1f}" y="{ty + th + 15}" text-anchor="middle" font-size="10" font-weight="600" '
+                f'<text x="{x(lim):.1f}" y="{ty + th + 18}" text-anchor="middle" font-size="14" font-weight="500" '
                 f'style="fill:var(--color-slate-500)">{escape(_fmt(lim))}</text>'
             )
     lx = min(max(mx, 26), w - 26)
     out += [
         '<g class="anim-marker">',
-        f'<line x1="{mx:.1f}" y1="{ty - 6}" x2="{mx:.1f}" y2="{ty + th + 2}" stroke-width="2.5" style="stroke:var(--color-navy)"/>',
-        f'<circle cx="{mx:.1f}" cy="{ty - 10}" r="8" style="fill:{col}"/>',
-        f'<circle cx="{mx:.1f}" cy="{ty - 10}" r="8" fill="url(#{gid}p)"/>',
-        f'<circle cx="{mx:.1f}" cy="{ty - 10}" r="8" fill="none" stroke="#fff" stroke-width="2"/>',
-        f'<rect x="{lx - 26:.1f}" y="0" width="52" height="16" rx="8" style="fill:var(--color-navy)"/>',
-        f'<text x="{lx:.1f}" y="11.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">{escape(_fmt(value))}</text>',
+        f'<line x1="{mx:.1f}" y1="{ty - 3}" x2="{mx:.1f}" y2="{ty + th + 3}" stroke-width="2" style="stroke:var(--color-navy)"/>',
+        f'<path d="M{mx - 6:.1f},{ty - 10} h12 l-6,8 z" style="fill:{col}"/>',
+        f'<text x="{lx:.1f}" y="15" text-anchor="middle" font-size="16" font-weight="700" style="fill:var(--color-navy)">{escape(_fmt(value))}</text>',
         "</g></svg>",
     ]
     return _M("".join(out))
@@ -189,7 +180,7 @@ def nutrient_tank(
     if value is None or lo is None:
         return zone_scale(value, lo, hi, status, unit)
     top = max(hi if hi is not None else lo * 2, value * 1.1)
-    w, h, x0, y0, tw, th = 130.0, 170.0, 40.0, 12.0, 52.0, 146.0
+    w, h, x0, y0, tw, th = 140.0, 170.0, 52.0, 12.0, 40.0, 146.0
 
     def y(v: float) -> float:
         return y0 + th - min(max(v, 0), top) / top * th
@@ -199,17 +190,13 @@ def nutrient_tank(
     out = [
         f'<svg viewBox="0 0 {w:.0f} {h:.0f}" class="h-40 w-auto" role="img" '
         f'aria-label="Level {escape(_fmt(value))} {escape(unit)}; minimum healthy level {escape(_fmt(lo))}">',
-        f'<defs><linearGradient id="{gid}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".14"/>'
-        f'<stop offset=".35" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>'
-        f'<clipPath id="{gid}c"><rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="18"/></clipPath></defs>',
-        f'<rect x="{x0 + 5}" y="{y0 + 5}" width="{tw}" height="{th}" rx="18" style="fill:var(--color-navy);opacity:.10"/>',
-        f'<rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="18" style="fill:var(--color-slate-100)"/>',
-        f'<g clip-path="url(#{gid}c)"><rect x="{x0}" y="{y(value):.1f}" width="{tw}" height="{y0 + th - y(value):.1f}" style="fill:{col}"/>',
-        f'<rect x="{x0}" y="{y0}" width="{tw}" height="{th}" fill="url(#{gid}f)"/></g>',
-        f'<rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="18" fill="none" stroke-width="2" style="stroke:var(--color-slate-300)"/>',
+        f'<defs><clipPath id="{gid}c"><rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="6"/></clipPath></defs>',
+        f'<rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="6" style="fill:var(--color-slate-100)"/>',
+        f'<g clip-path="url(#{gid}c)"><rect x="{x0}" y="{y(value):.1f}" width="{tw}" height="{y0 + th - y(value):.1f}" style="fill:{col};opacity:.8"/></g>',
+        f'<rect x="{x0}" y="{y0}" width="{tw}" height="{th}" rx="6" fill="none" stroke-width="2" style="stroke:var(--color-slate-300)"/>',
         f'<line x1="{x0 - 6}" x2="{x0 + tw + 6}" y1="{y(lo):.1f}" y2="{y(lo):.1f}" stroke-dasharray="4 3" stroke-width="2" style="stroke:var(--color-success)"/>',
-        f'<text x="{x0 + tw + 9}" y="{y(lo) + 4:.1f}" font-size="10" font-weight="700" style="fill:var(--color-success)">min</text>',
-        f'<text x="{x0 - 8}" y="{y(value) + 4:.1f}" text-anchor="end" font-size="11" font-weight="800" style="fill:var(--color-navy)">{escape(_fmt(value))}</text>',
+        f'<text x="{x0 + tw + 9}" y="{y(lo) + 4:.1f}" font-size="13" font-weight="600" style="fill:var(--color-slate-600)">min</text>',
+        f'<text x="{x0 - 8}" y="{y(value) + 4:.1f}" text-anchor="end" font-size="14" font-weight="700" style="fill:var(--color-navy)">{escape(_fmt(value))}</text>',
         "</svg>",
     ]
     return _M("".join(out))
@@ -221,7 +208,7 @@ def nutrient_tank(
 def range_ring(normal: int, borderline: int, abnormal: int, *, label: str = "in range") -> Markup:
     """Donut of tested values: in range · borderline · outside range (counts, not a score)."""
     total = max(normal + borderline + abnormal, 1)
-    r, cx, cy, sw = 64.0, 90.0, 90.0, 18.0
+    r, cx, cy, sw = 68.0, 90.0, 90.0, 11.0
     circ = 2 * math.pi * r
     segs = [
         (normal, "var(--color-success)"),
@@ -250,7 +237,7 @@ def range_ring(normal: int, borderline: int, abnormal: int, *, label: str = "in 
         f'<circle cx="{cx}" cy="{cy}" r="{r - sw / 2 - 1}" fill="#fff" opacity=".6"/>',
         f'<text x="{cx}" y="{cy + 6}" text-anchor="middle" font-size="42" font-weight="800" font-family="Montserrat, sans-serif" '
         f'style="fill:var(--color-navy)">{normal}</text>',
-        f'<text x="{cx}" y="{cy + 27}" text-anchor="middle" font-size="12" style="fill:var(--color-slate-500)">'
+        f'<text x="{cx}" y="{cy + 27}" text-anchor="middle" font-size="14" style="fill:var(--color-slate-600)">'
         f"of {total} {escape(label)}</text>",
         "</svg>",
     ]
@@ -300,8 +287,8 @@ def _lipid_compact(rows: list[dict[str, object]]) -> str:
             f"{escape(str(r['name'])[:24])}</text>",
             f'<text x="{w - pad}" y="{y + 14}" text-anchor="end" font-size="13" font-weight="700" style="fill:var(--color-navy)">'
             f"{escape(_lipid_label(r))}</text>",
-            f'<rect x="{pad}" y="{y + 21}" width="{w - 2 * pad}" height="14" rx="7" style="fill:var(--color-slate-100)"/>',
-            f'<rect class="anim-bar" x="{pad}" y="{y + 21}" width="{bw:.1f}" height="14" rx="7" style="fill:{col}"/>',
+            f'<rect x="{pad}" y="{y + 21}" width="{w - 2 * pad}" height="10" rx="2" style="fill:var(--color-slate-100)"/>',
+            f'<rect class="anim-bar" x="{pad}" y="{y + 21}" width="{bw:.1f}" height="10" rx="2" style="fill:{col}"/>',
         ]
     out += [
         f'<line x1="{x(1):.1f}" x2="{x(1):.1f}" y1="22" y2="{h - 18:.0f}" stroke-dasharray="4 3" stroke-width="1.5" style="stroke:var(--color-navy);opacity:.55"/>',
@@ -314,8 +301,8 @@ def _lipid_compact(rows: list[dict[str, object]]) -> str:
 def _lipid_wide(rows: list[dict[str, object]]) -> str:
     ratios = [float(str(r["value"])) / float(str(r["limit"])) for r in rows]
     top = max(2.0, max(ratios) * 1.12)
-    left, w, rh = 110.0, 460.0, 30.0
-    right = 130.0
+    left, w, rh = 100.0, 460.0, 28.0
+    right = 150.0
     h = rh * len(rows) + 30
 
     def x(ratio: float) -> float:
@@ -324,19 +311,18 @@ def _lipid_wide(rows: list[dict[str, object]]) -> str:
     out = [
         f'<svg viewBox="0 0 {w:.0f} {h:.0f}" class="w-full max-w-2xl" role="img" aria-label="Lipid profile: each value compared with its limit">',
         f'<line x1="{x(1):.1f}" x2="{x(1):.1f}" y1="4" y2="{h - 20:.0f}" stroke-dasharray="4 3" stroke-width="1.5" style="stroke:var(--color-navy);opacity:.55"/>',
-        f'<text x="{x(1):.1f}" y="{h - 6:.0f}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--color-navy)">limit</text>',
+        f'<text x="{x(1):.1f}" y="{h - 6:.0f}" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--color-navy)">limit</text>',
     ]
     for i, (r, ratio) in enumerate(zip(rows, ratios, strict=True)):
         y = 6 + i * rh
         col = STATUS_VAR.get(str(r["status"]), STATUS_VAR["UNKNOWN"])
         bw = max(x(ratio) - left, 3)
         out += [
-            f'<text x="{left - 8}" y="{y + 15}" text-anchor="end" font-size="11" font-weight="600" style="fill:var(--color-slate-700)">'
+            f'<text x="{left - 8}" y="{y + 15}" text-anchor="end" font-size="13" font-weight="500" style="fill:var(--color-slate-700)">'
             f"{escape(str(r['name']))}</text>",
-            f'<rect x="{left}" y="{y + 4}" width="{w - left - right}" height="15" rx="7.5" style="fill:var(--color-slate-100)"/>',
-            f'<rect class="anim-bar" x="{left}" y="{y + 4}" width="{bw:.1f}" height="15" rx="7.5" style="fill:{col}"/>',
-            f'<rect x="{left + 3}" y="{y + 6}" width="{max(bw - 6, 1):.1f}" height="5" rx="2.5" fill="#fff" opacity=".35"/>',
-            f'<text x="{w - right + 8}" y="{y + 15}" font-size="10.5" font-weight="700" style="fill:var(--color-navy)">'
+            f'<rect x="{left}" y="{y + 6}" width="{w - left - right}" height="10" rx="2" style="fill:var(--color-slate-100)"/>',
+            f'<rect class="anim-bar" x="{left}" y="{y + 6}" width="{bw:.1f}" height="10" rx="2" style="fill:{col}"/>',
+            f'<text x="{w - right + 8}" y="{y + 15}" font-size="13" font-weight="600" style="fill:var(--color-navy)">'
             f"{escape(_lipid_label(r))}</text>",
         ]
     out.append("</svg>")
@@ -352,28 +338,23 @@ def vertical_gauge(
     if value is None:
         return _M("")
     a, b = _domain(value, lo, hi)
-    w, h, gx, gy, gw, gh = 150.0, 214.0, 50.0, 26.0, 38.0, 154.0
+    w, h, gx, gy, gw, gh = 190.0, 214.0, 80.0, 26.0, 30.0, 150.0
 
     def y(v: float) -> float:
         return gy + gh - (min(max(v, a), b) - a) / (b - a) * gh
 
     col = STATUS_VAR.get(status, STATUS_VAR["UNKNOWN"])
-    gid = _uid("vg", label, value, lo, hi, status)
     band_top = y(hi) if hi is not None else gy
     band_bot = y(lo) if lo is not None else gy + gh
     out = [
         f'<svg viewBox="0 0 {w:.0f} {h:.0f}" class="h-52 w-auto" role="img" '
         f'aria-label="{escape(label)} {escape(_fmt(value))} {escape(unit)}, normal {escape(_range_txt(lo, hi))}">',
-        f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".12"/>'
-        f'<stop offset=".4" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient></defs>',
-        f'<text x="{w / 2}" y="14" text-anchor="middle" font-size="12" font-weight="800" style="fill:var(--color-navy)">{escape(label)}</text>',
-        f'<rect x="{gx + 5}" y="{gy + 5}" width="{gw}" height="{gh}" rx="19" style="fill:var(--color-navy);opacity:.08"/>',
-        f'<rect x="{gx}" y="{gy}" width="{gw}" height="{gh}" rx="19" style="fill:var(--color-slate-100)"/>',
+        f'<text x="{w / 2}" y="14" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--color-navy)">{escape(label)}</text>',
+        f'<rect x="{gx}" y="{gy}" width="{gw}" height="{gh}" rx="6" style="fill:var(--color-slate-100)"/>',
         f'<rect x="{gx}" y="{band_top:.1f}" width="{gw}" height="{max(band_bot - band_top, 2):.1f}" style="fill:var(--color-success);opacity:.4"/>',
-        f'<rect x="{gx}" y="{gy}" width="{gw}" height="{gh}" rx="19" fill="url(#{gid})"/>',
-        f'<g class="anim-marker"><rect x="{gx - 8}" y="{y(value) - 3.5:.1f}" width="{gw + 16}" height="7" rx="3.5" stroke="#fff" stroke-width="1.5" style="fill:{col}"/>',
-        f'<text x="{gx + gw + 14}" y="{y(value) + 4:.1f}" font-size="12.5" font-weight="800" style="fill:{col}">{escape(_fmt(value))}</text></g>',
-        f'<text x="{w / 2}" y="{h - 4}" text-anchor="middle" font-size="9.5" style="fill:var(--color-slate-500)">{escape(sub)}</text>',
+        f'<g class="anim-marker"><rect x="{gx - 8}" y="{y(value) - 3.5:.1f}" width="{gw + 16}" height="5" rx="1" style="fill:{col}"/>',
+        f'<text x="{gx + gw + 14}" y="{y(value) + 4:.1f}" font-size="15" font-weight="700" style="fill:{col}">{escape(_fmt(value))}</text></g>',
+        f'<text x="{w / 2}" y="{h - 4}" text-anchor="middle" font-size="14" style="fill:var(--color-slate-600)">{escape(sub)}</text>',
         "</svg>",
     ]
     return _M("".join(out))
@@ -401,7 +382,7 @@ def _dots(rows: list[dict[str, object]], *, compact: bool) -> str:
         tl, tr = 8.0, w - 8
         fs = 13.0
     else:
-        left, w, rh = 160.0, 420.0, 26.0
+        left, w, rh = 160.0, 440.0, 28.0
         tl, tr = left, w - 70
         fs = 10.5
     span = tr - tl
@@ -451,12 +432,12 @@ def _dots(rows: list[dict[str, object]], *, compact: bool) -> str:
             ]
             continue
         out += [
-            f'<text x="{left - 8}" y="{y + 13}" text-anchor="end" font-size="10.5" font-weight="600" style="fill:var(--color-slate-700)">'
+            f'<text x="{left - 8}" y="{y + 13}" text-anchor="end" font-size="12.5" font-weight="500" style="fill:var(--color-slate-700)">'
             f"{escape(str(r['name'])[:26])}</text>",
             f'<rect x="{tl}" y="{y + 6}" width="{span}" height="6" rx="3" style="fill:var(--color-slate-200)"/>',
             f'<rect x="{b0:.1f}" y="{y + 4.5}" width="{b1 - b0:.1f}" height="9" rx="4.5" style="fill:var(--color-success);opacity:.45"/>',
             f'<circle class="anim-marker" cx="{xv:.1f}" cy="{y + 9}" r="6.5" stroke="#fff" stroke-width="2" style="fill:{col}"/>',
-            f'<text x="{tr + 10}" y="{y + 13}" font-size="10.5" font-weight="700" style="fill:{col}">{escape(arrow)}{escape(_fmt(val))}</text>',
+            f'<text x="{tr + 10}" y="{y + 13}" font-size="13" font-weight="700" style="fill:{col}">{escape(arrow)}{escape(_fmt(val))}</text>',
         ]
     out.append("</svg>")
     return "".join(out)
@@ -471,7 +452,7 @@ def trend_line(
     if len(points) < 2:
         return _M("")
     w, h = 340.0, 130.0
-    left, right, top, bottom = 34.0, 16.0, 20.0, 24.0
+    left, right, top, bottom = 48.0, 26.0, 24.0, 26.0
     vals = [v for _, v in points]
     ys = vals + [v for v in (lo, hi) if v is not None]
     a, b = min(ys), max(ys)
@@ -486,36 +467,31 @@ def trend_line(
     def Y(v: float) -> float:
         return top + (b - v) / (b - a) * (h - top - bottom)
 
-    gid = _uid("tl", tuple(points), lo, hi, status)
     col = STATUS_VAR.get(status, STATUS_VAR["UNKNOWN"])
     pts = [(X(i), Y(v)) for i, (_, v) in enumerate(points)]
     line = " ".join(f"{px:.1f},{py:.1f}" for px, py in pts)
-    area = f"{pts[0][0]:.1f},{h - bottom} " + line + f" {pts[-1][0]:.1f},{h - bottom}"
     band_top = Y(hi) if hi is not None else top
     band_bot = Y(lo) if lo is not None else h - bottom
     out = [
         f'<svg viewBox="0 0 {w:.0f} {h:.0f}" class="w-full max-w-md" role="img" aria-label="Trend of your results over time">',
-        f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1456A8" stop-opacity=".28"/>'
-        f'<stop offset="1" stop-color="#1456A8" stop-opacity="0"/></linearGradient></defs>',
         f'<rect x="{left}" y="{band_top:.1f}" width="{w - left - right}" height="{max(band_bot - band_top, 0):.1f}" rx="4" '
         f'style="fill:var(--color-success);opacity:.13"/>',
     ]
     for lim in (lo, hi):
         if lim is not None:
             out.append(
-                f'<text x="{left - 5}" y="{Y(lim) + 3:.1f}" text-anchor="end" font-size="9" style="fill:var(--color-slate-500)">{escape(_fmt(lim))}</text>'
+                f'<text x="{left - 5}" y="{Y(lim) + 3:.1f}" text-anchor="end" font-size="13" style="fill:var(--color-slate-600)">{escape(_fmt(lim))}</text>'
             )
     out += [
-        f'<polygon points="{area}" fill="url(#{gid})"/>',
-        f'<polyline points="{line}" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-royal)"/>',
+        f'<polyline points="{line}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--color-royal)"/>',
     ]
     for i, ((d, v), (px, py)) in enumerate(zip(points, pts, strict=True)):
         last = i == len(points) - 1
         out.append(
-            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{6 if last else 4.5}" stroke="#fff" stroke-width="2" '
+            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{5 if last else 4}" stroke="#fff" stroke-width="2" '
             f'style="fill:{col if last else "var(--color-royal)"}"/>'
-            f'<text x="{px:.1f}" y="{py - 10:.1f}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--color-navy)">{escape(_fmt(v))}</text>'
-            f'<text x="{px:.1f}" y="{h - 7}" text-anchor="middle" font-size="9" style="fill:var(--color-slate-500)">{escape(d.strftime("%b %y") if d else "—")}</text>'
+            f'<text x="{px - 4 if i == 0 else px:.1f}" y="{py - 10:.1f}" text-anchor="{"start" if i == 0 else "middle"}" font-size="14" font-weight="700" style="fill:var(--color-navy)">{escape(_fmt(v))}</text>'
+            f'<text x="{px:.1f}" y="{h - 7}" text-anchor="middle" font-size="13" style="fill:var(--color-slate-600)">{escape(d.strftime("%b %y") if d else "—")}</text>'
         )
     out.append("</svg>")
     return _M("".join(out))
@@ -539,24 +515,22 @@ def bmi_gauge(bmi: float) -> Markup:
         return cx + rr * math.cos(t), cy - rr * math.sin(t)
 
     out = [
-        f'<svg viewBox="0 0 260 156" class="w-full max-w-xs" role="img" aria-label="BMI {escape(_fmt(bmi))}">'
+        f'<svg viewBox="-20 -6 300 150" class="w-full max-w-xs" role="img" aria-label="BMI {escape(_fmt(bmi))}">'
     ]
     for a0, a1, col, label in BMI_BANDS:
         (x0, y0), (x1, y1) = pt(a0, r), pt(a1, r)
         out.append(
-            f'<path d="M{x0:.1f},{y0:.1f} A{r},{r} 0 0 1 {x1:.1f},{y1:.1f}" fill="none" stroke-width="22" style="stroke:{col}"/>'
+            f'<path d="M{x0:.1f},{y0:.1f} A{r},{r} 0 0 1 {x1:.1f},{y1:.1f}" fill="none" stroke-width="14" style="stroke:{col}"/>'
         )
-        mx, my = pt((a0 + a1) / 2, r + 22)
+        mx, my = pt((a0 + a1) / 2, r + 14)
+        anchor = "end" if mx < cx - 20 else ("start" if mx > cx + 20 else "middle")
         out.append(
-            f'<text x="{mx:.1f}" y="{my:.1f}" text-anchor="middle" font-size="9.5" font-weight="600" style="fill:var(--color-slate-600)">{label}</text>'
+            f'<text x="{mx:.1f}" y="{my:.1f}" text-anchor="{anchor}" font-size="12" font-weight="500" style="fill:var(--color-slate-600)">{label}</text>'
         )
-    out.append(
-        f'<path d="M{cx - r + 8},{cy} A{r - 8},{r - 8} 0 0 1 {cx + r - 8},{cy}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5"/>'
-    )
     nx, ny = pt(bmi, r - 18)
     out += [
-        f'<line class="anim-marker" x1="{cx}" y1="{cy}" x2="{nx:.1f}" y2="{ny:.1f}" stroke-width="5" stroke-linecap="round" style="stroke:var(--color-navy)"/>',
-        f'<circle cx="{cx}" cy="{cy}" r="10" style="fill:var(--color-navy)"/>',
+        f'<line class="anim-marker" x1="{cx}" y1="{cy}" x2="{nx:.1f}" y2="{ny:.1f}" stroke-width="3" stroke-linecap="round" style="stroke:var(--color-navy)"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="6" style="fill:var(--color-navy)"/>',
         "</svg>",
     ]
     return _M("".join(out))
@@ -612,7 +586,7 @@ def compare_bars(
             f'<rect x="{bx:.1f}" y="{top:.1f}" width="{bw:.1f}" height="{base - top:.1f}" rx="8" fill="{track}"/>',
             f'<rect class="anim-bar" x="{bx:.1f}" y="{y(v):.1f}" width="{bw:.1f}" height="{base - y(v):.1f}" rx="8" fill="{col}" '
             f'fill-opacity="{1 if last else 0.6}"/>',
-            f'<text x="{bx + bw / 2:.1f}" y="{y(v) - 6:.1f}" text-anchor="middle" font-size="12" font-weight="800" fill="{text}">'
+            f'<text x="{bx + bw / 2:.1f}" y="{y(v) - 6:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="{text}">'
             f"{escape(_fmt(v))}</text>",
             f'<text x="{bx + bw / 2:.1f}" y="{base + 15:.0f}" text-anchor="middle" font-size="10" fill="{sub}">'
             f"{escape(d.strftime('%b %y') if d else '—')}</text>",

@@ -1,7 +1,28 @@
+# 1) React screens (frontend/ → app/static/react/), the same build as `make ui`.
+FROM node:26-bookworm-slim AS ui
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+# The whole project (minus .dockerignore), as locally: Tailwind finds the class names in the same files.
+COPY . /build/
+RUN npm run build
+
+# 2) Page CSS (app/static/css/input.css → app.css), the same build as `make css`.
+FROM python:3.12-slim-bookworm AS css
+COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
+WORKDIR /build
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --only-group dev --no-install-project
+COPY . ./
+ENV TAILWINDCSS_VERSION=v4.3.5
+RUN uv run --no-sync tailwindcss -i app/static/css/input.css -o app/static/css/app.css --minify
+
+# 3) The app.
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
+    libatomic1 \
     libgl1 \
     libglib2.0-0 \
     libxrender1 \
@@ -21,8 +42,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
+# Chromium for the PDF export (Playwright), as `make install` does locally.
+RUN playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
 
 COPY app/ ./app/
+COPY --from=ui /build/app/static/react/ ./app/static/react/
+COPY --from=css /build/app/static/css/app.css ./app/static/css/app.css
 COPY assets/ ./assets/
 COPY content/ ./content/
 

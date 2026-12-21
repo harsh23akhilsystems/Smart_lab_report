@@ -1,15 +1,6 @@
 {% from "partials/macros.html" import status_pill, value %}
-{% if v.mode == "web" %}
-{# Body view switch (web only; the PDF always shows the hologram). The figure is fetched from /report/<id>/body-map. #}
-<div class="no-print mb-3 flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label="{{ t('bm.style') }}" id="bm-styles">
-  <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t("bm.style") }}</span>
-  {% for st in BODY_STYLES %}
-  <button type="button" class="hb-ctrl bm-style" role="radio" data-bm-style="{{ st.key }}" aria-checked="{{ 'true' if loop.first else 'false' }}" title="{{ st.hint }}">{{ t("bm.style." ~ st.key) }}</button>
-  {% endfor %}
-  <span class="bm-style-status text-xs text-slate-500" aria-live="polite" data-loading="{{ t('bm.style.loading') }}" data-error="{{ t('bm.style.error') }}"></span>
-</div>
-{% endif %}
-<div class="hb-stage relative overflow-hidden rounded-[2rem] shadow-2xl" id="bodymap"{% if v.mode == "web" %} data-report-id="{{ v.report_id }}"{% endif %}>
+{# The medical illustration, on the web (clickable) and in the PDF (static). #}
+<div class="hb-stage relative overflow-hidden rounded-xl" id="bodymap"{% if v.mode == "web" %} data-report-id="{{ v.report_id }}"{% endif %}>
   <div class="bm-stage"><div class="bm-tilt">{{ v.body_map_svg }}</div></div>
 </div>
 <p class="mt-3 text-center text-xs text-slate-500">{{ t("bm.title_hint") if v.mode == "web" else "" }} {{ t("bodymap.note") }}</p>
@@ -27,7 +18,7 @@
 <div class="mt-4">
 {% for s in v.bm_states %}
   {% if v.mode == "web" %}{# PDF: the map + sections 6–8 already show these values #}
-  <div id="bm-panel-{{ s.key }}" class="hb-panel card tone-{{ s.status }} {{ 'tone-glow' if s.state != 'not_tested' }} avoid-break {{ 'hidden' if v.mode == 'web' and s.key != v.bm_active }}" role="tabpanel" data-panel="{{ s.key }}">
+  <div id="bm-panel-{{ s.key }}" class="hb-panel card tone-{{ s.status }} avoid-break {{ 'hidden' if v.mode == 'web' and s.key != v.bm_active }}" role="tabpanel" data-panel="{{ s.key }}">
     <div class="flex flex-wrap items-center gap-3">
       {{ group_badge(s.results[0].group if s.results else "other", "icon-badge !h-10 !w-10") }}
       <h3 class="flex-1 text-lg font-extrabold">{{ s.category.label }}</h3>

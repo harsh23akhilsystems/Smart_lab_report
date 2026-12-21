@@ -40,7 +40,7 @@ DEMO_PATIENT: dict[str, Any] = {
 DEMO_FILES = (("current.pdf", True, None), ("previous.pdf", False, date(2026, 5, 18)))
 
 
-def create_sample_report(db: Session, user: User) -> Report:
+def create_sample_report(db: Session, user: User, hospital_id: str | None = None) -> Report:
     """Builds a full report from the bundled sample PDFs, exactly like the wizard would."""
     # Personal details printed on the sample PDF win over the demo defaults (same rule as uploads).
     from app.services.extraction.patient_info import extract_patient_info
@@ -65,6 +65,7 @@ def create_sample_report(db: Session, user: User) -> Report:
     report = Report(
         public_ref=new_public_ref(db),
         patient_id=patient.id,
+        hospital_id=hospital_id,  # already checked by the caller (hospital_for_new_report)
         problems=d["problems"],
         activity_level=d["activity"],
         language=d["language"],

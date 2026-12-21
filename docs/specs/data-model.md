@@ -31,6 +31,7 @@ erDiagram
 | name | str | |
 | role | enum `patient/staff/doctor/admin` | |
 | registration_no | str? | doctors |
+| hospital_ids | list[str] | hospitals a staff member or doctor works for (see `hospitals.md`) |
 | created_at | datetime | |
 
 ### `patients`
@@ -54,6 +55,9 @@ diet_preference (`veg/nonveg/eggetarian/vegan`), region?, allergies (JSON list),
 | generated_at | datetime? | first generation |
 | approved_at | datetime? | doctor approval → cover line **Consultation: Yes** (cleared on reopen) |
 | downloaded_at | datetime? | first PDF download → cover line **Downloaded: Yes** |
+| hospital_id | str? | hospital the report is for; `None` = standard branding (`hospitals.md`) |
+| branding_snapshot | JSON? | the hospital's details copied at generation |
+| print_template / print_template_at | JSON? / datetime? | the printing format of the last download |
 | created_at / updated_at | datetime | |
 
 ### `lab_results`
@@ -81,6 +85,10 @@ See `docs/specs/ai-consultation.md` §9.
 ### `report_trace` (derived view)
 One readable document per report (`_id` = report id), rebuilt by `make mongo-sync` (`scripts/mongo_sync.py`) from the
 kinds above, plus latency entries written live by the app. Never holds password hashes. See the mongodb-tracing skill.
+
+### Hospitals
+`hospitals`, `hospital_labs`, `hospital_branding`, `hospital_accreditations`, `hospital_assets` and
+`report_templates`: see `docs/specs/hospitals.md`.
 
 ## Deletion
 

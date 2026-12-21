@@ -2,7 +2,7 @@
 {% if not v.rules.followups %}{{ empty_state(t, "empty.followups") }}{% else %}
 <div class="card">
   <h3 class="text-base font-bold">{{ t("followups.timeline") }}</h3>
-  <ol class="relative mt-4 space-y-4 border-l-2 border-dashed border-royal/30 pl-6">
+  <ol class="relative mt-4 space-y-4 border-l-2 border-slate-200 pl-6">
     {% for f in v.rules.followups %}
     <li class="relative avoid-break">
       <span class="absolute -left-[33px] top-1 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white {{ 'bg-alert' if f.priority else 'bg-royal' }}"></span>

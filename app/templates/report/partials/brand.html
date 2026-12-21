@@ -1,0 +1,26 @@
+{#- Hospital identity block (cover, title page, back page). B = Brand, T = PrintTemplate (what to show).
+    Accreditation here is only what an admin verified and has not expired (hospitals.service.brand_for). -#}
+{% macro accreditation_lines(B, t, cls="") -%}
+{% for a in B.accreditations %}<p class="{{ cls }}">{{ a.name }} | {{ t("brand.cert_no") }}: {{ a.number }}{% if a.valid_until %} | {{ t("brand.valid_until") }} {{ a.valid_until | date }}{% endif %}</p>{% endfor %}
+{%- endmacro %}
+
+{% macro identity(B, T, t, dark=false, size="lg") -%}
+{% set big = size == "lg" %}
+<div class="flex items-center gap-4 {{ 'justify-center text-center flex-col' if T.logo_align == 'center' else ('flex-row-reverse text-right' if T.logo_align == 'right' else '') }}">
+  {% if T.show_hospital_logo and B.logo %}<span class="flex-none rounded-xl bg-white p-2 {{ '' if dark else 'ring-1 ring-slate-200' }}"><img src="{{ B.logo }}" alt="{{ B.name }} logo" style="height:{{ T.logo_height_mm * (1.6 if big else 1) }}mm;width:auto;max-width:60mm;object-fit:contain"></span>{% endif %}
+  <div class="min-w-0">
+    {% if T.show_hospital_name %}<p class="font-heading {{ 'text-2xl' if big else 'text-lg' }} font-extrabold uppercase tracking-wide {{ 'text-white' if dark else '' }}"{% if not dark %} style="color:{{ B.color }}"{% endif %}>{{ B.name }}</p>{% endif %}
+    {% if T.show_accreditation and B.accreditations %}{{ accreditation_lines(B, t, "text-sm font-semibold " ~ ("text-gold" if dark else "text-slate-700")) }}{% endif %}
+    {% if T.show_lab_name and B.lab_name %}<p class="mt-1 text-sm {{ 'text-cyan-100' if dark else 'text-slate-600' }}">{{ B.lab_name }}{% if B.lab_contact and T.show_contact %} · {{ B.lab_contact }}{% endif %}</p>{% endif %}
+  </div>
+  {% if T.show_lab_logo and B.lab_logo %}<span class="flex-none rounded-xl bg-white p-2 {{ '' if dark else 'ring-1 ring-slate-200' }}"><img src="{{ B.lab_logo }}" alt="{{ B.lab_name or '' }} logo" style="height:{{ T.logo_height_mm * (1.2 if big else 0.8) }}mm;width:auto;max-width:45mm;object-fit:contain"></span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro contact(B, T, t, dark=false) -%}
+{% if T.show_contact %}
+<p class="text-sm {{ 'text-slate-300' if dark else 'text-slate-600' }}">{{ B.address }}</p>
+<p class="text-sm {{ 'text-slate-300' if dark else 'text-slate-600' }}">{{ B.contact_line }}</p>
+{% if B.lab_address and B.lab_address != B.address %}<p class="text-xs {{ 'text-slate-400' if dark else 'text-slate-500' }}">{{ t("brand.lab_address") }}: {{ B.lab_address }}</p>{% endif %}
+{% endif %}
+{%- endmacro %}

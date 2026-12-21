@@ -41,7 +41,9 @@ The uploaded file is **never stored**: the server reads it in memory, keeps only
 ## Storage
 
 Everything the app keeps lives in the **`smart_lab_report` database**, one collection per kind: `users`,
-`patients`, `reports`, `lab_results`, `consultations`, `ai_usage`, `report_trace`. Documents keep their plain ids.
+`patients`, `reports`, `lab_results`, `consultations`, `ai_usage`, `report_trace`, and for hospital branding
+`hospitals`, `hospital_labs`, `hospital_branding`, `hospital_accreditations`, `hospital_assets`,
+`report_templates` (`docs/specs/hospitals.md`). Documents keep their plain ids.
 `app/connections/app_db.py` gives each kind a collection object.
 See `docs/specs/data-model.md`.
 
@@ -119,7 +121,7 @@ app/
     rules/                 catalog, status, trends, bmi, score, followup, engine
     ai/                    client, providers (provider table), schemas, input_builder, postprocess,
                            guard, doctor_edit, fallback, usage, prompts/consultation.py
-    bodymap/               categories, hologram, styles, anatomy, illustrated, mesh3d
+    bodymap/               categories, illustrated (the body map), stage, anatomy
     report/                sections.py (fixed order), context.py, svg_charts.py, generate.py
     pdf/                   export.py
     quick.py               one-step report

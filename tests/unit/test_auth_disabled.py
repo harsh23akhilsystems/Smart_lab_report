@@ -25,7 +25,10 @@ def no_auth(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 def test_opens_without_sign_in_and_switches_role(no_auth: None) -> None:
     c = TestClient(app)
     home = c.get("/")
-    assert home.status_code == 200 and "New Smart Report" in home.text and "View as" in home.text
+    assert home.status_code == 200 and "View as" in home.text
+    assert (
+        'id="quick-root"' in home.text or "New Smart Report" in home.text
+    )  # React screen (wizard if unbuilt)
     assert c.get("/login", follow_redirects=False).headers["location"] == "/"
     tok = re.search(r'name="csrf-token" content="([^"]+)"', home.text).group(1)  # type: ignore[union-attr]
     r = c.post("/switch-role", data={"role": "doctor", "csrf_token": tok}, follow_redirects=False)

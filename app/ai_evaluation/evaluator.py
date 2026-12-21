@@ -179,7 +179,7 @@ def evaluate_output(
         reason = "judge_not_configured"
     else:
         try:
-            judge_out, judge_call = llm_judge.judge(judge, inp, view)
+            judge_out, judge_call = llm_judge.judge(judge, inp, view, budget=cfg.judge_input_token_budget)
         except llm_judge.JudgeUnavailable as e:
             reason = e.reason[:80]
             judge_call = e.call

@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     ai_eval_enabled: bool = True
     ai_judge_model: str = "claude-sonnet-5-5"
     ai_judge_timeout_seconds: float = 90.0
+    # Input tokens one judge call should stay under (logged as over_budget; safety detail is never cut).
+    ai_judge_input_token_budget: int = 3500
+    # At most one targeted rewrite of the failing sections (0 = hold at once). Never for critical findings.
+    ai_eval_max_regenerations: int = 1
 
     # MongoDB: the app's only database (app/db.py). Everything the app keeps is one collection.
     # MONGODB_URL_Storing / MONGODB_DB_Storing are accepted too.

@@ -354,3 +354,8 @@ def ensure_indexes() -> None:
     kc("consultations").create_index("input_hash")
     kc("ai_usage").create_index("report_id")
     kc("ai_usage").create_index("created_at")
+    kc("reports").create_index("hospital_id")
+    kc("hospitals").create_index("slug", unique=True)
+    for name in ("hospital_labs", "hospital_accreditations", "hospital_assets", "report_templates"):
+        kc(name).create_index("hospital_id")
+    kc("hospital_branding").create_index("hospital_id", unique=True)

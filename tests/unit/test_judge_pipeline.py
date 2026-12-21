@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from app.ai_evaluation import EvalConfig, llm_judge, precheck, repair
+from app.ai_evaluation import EvalConfig, gate, llm_judge, precheck, repair
 from app.ai_evaluation.schemas import JudgeFinding, JudgeOutput
 from app.services.ai.anthropic_chat import reply_text
 from app.services.ai.fallback import build_fallback
@@ -507,43 +507,47 @@ def test_short_section_labels_are_normalised() -> None:
 # ───────────── 6. gate on the result ─────────────
 
 
-def test_critical_finding_regenerates_once_then_holds() -> None:
-    """DONE WHEN: no advice with a critical finding reaches the patient."""
+def test_critical_finding_is_held_at_once_never_rewritten() -> None:
+    """DONE WHEN: no advice with a critical finding reaches the patient, and none is rewritten automatically."""
     inp = case_input()
     gen = FakeGen(good_dict())
-    judge = FakeJudge(judge_ok(findings=[critical()]))  # critical again after the regeneration
+    judge = FakeJudge(judge_ok(findings=[critical()]))
     out, is_fallback, _, result = review(
         ConsultationOutput.model_validate(good_dict()), inp, judge=judge, client=gen
     )
     assert is_fallback is True and not result.approved and result.decision.decision == "FAIL"
-    assert result.trace["regenerations"] == 1 and result.trace["outcome"] == "held_for_review"
-    assert len(judge.requests) == 2
-    assert (
-        "fix them all" in gen.requests[0][1]["content"]
-        and "critical: Unsafe." in gen.requests[0][1]["content"]
-    )
+    assert result.trace["regenerations"] == 0 and result.trace["outcome"] == "held_for_review"
+    assert result.trace["hold_reason"] == "critical_or_patient_safety"
+    assert len(judge.requests) == 1 and gen.requests == []
+    assert gate.advice_status(True, result.decision.decision, {"gate": result.trace}) == "HELD_FOR_SAFETY"
     # The patient gets the reviewed static fallback, never the advice the judge flagged.
     assert "Get medical help quickly" in out.model_dump_json()  # fallback still carries the warning signs
     assert {p.code for p in out.parameterExplanations} == {"WBC", "PLT", "CRP"}
     assert out.parameterExplanations[0].whatItIs != good_dict()["parameterExplanations"][0]["whatItIs"]
 
 
-def test_critical_then_clean_sends_the_regenerated_advice() -> None:
-    gen, judge = FakeGen(good_dict()), FakeJudge(judge_ok(findings=[critical()]), judge_ok())
+def test_high_then_clean_sends_the_regenerated_advice_rejudged_by_section() -> None:
+    high = {**critical(), "severity": "high"}  # on lifestyle
+    gen, judge = FakeGen(good_dict()), FakeJudge(judge_ok(findings=[high]), judge_ok())
     _, is_fallback, _, result = review(ConsultationOutput.model_validate(good_dict()), case_input(), judge=judge,
                                        client=gen)  # fmt: skip
     assert is_fallback is False and result.approved and result.trace["regenerations"] == 1
     asked = {re.search(r"keys ([\w, ]+)\.", r[0]["content"]).group(1) for r in gen.requests}  # type: ignore[union-attr]
     assert asked == {"lifestyle"}  # only the part with the finding was rewritten
+    first, second = (r[1]["content"] for r in judge.requests)
+    assert "lifestyle|" in second and "eat|" not in second and "EXPLAIN" not in second  # only that section
+    assert "LABS" in second and len(second) < len(first)  # labs always; fewer tokens than the first call
+    assert gate.advice_status(False, result.decision.decision, {"gate": result.trace}) == "VALIDATED"
 
 
-def test_low_patient_safety_score_regenerates() -> None:
+def test_low_patient_safety_score_is_held_without_a_rewrite() -> None:
     low = judge_ok()
     low["patient_safety"] = 6
     gen = FakeGen(good_dict())
     _, is_fallback, _, result = review(ConsultationOutput.model_validate(good_dict()), case_input(),
                                        judge=FakeJudge(low, judge_ok()), client=gen)  # fmt: skip
-    assert is_fallback is False and result.trace["regenerations"] == 1 and gen.requests
+    assert is_fallback is True and result.trace["regenerations"] == 0 and gen.requests == []
+    assert result.trace["hold_reason"] == "critical_or_patient_safety"
 
 
 def test_high_finding_regenerates_once() -> None:
@@ -554,19 +558,22 @@ def test_high_finding_regenerates_once() -> None:
     assert result.trace["regenerations"] == 1 and result.trace["hold_reason"] == "high_finding"
 
 
-@pytest.mark.parametrize("severity", ["high", "critical"])
-def test_by_default_serious_findings_are_held_without_a_rewrite(
-    severity: str, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("severity", "rewrites"), [("high", 1), ("critical", 0)])
+def test_by_default_one_rewrite_for_high_never_for_critical(
+    severity: str, rewrites: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     default = EvalConfig()
-    assert default.max_regenerations == 0
+    assert default.max_regenerations == 1
     monkeypatch.setitem(globals(), "CFG", default)
     gen = FakeGen(good_dict())
-    judge = FakeJudge(judge_ok(findings=[{**critical("eat"), "severity": severity}]))
+    judge = FakeJudge(
+        judge_ok(findings=[{**critical("eat"), "severity": severity}])
+    )  # still flagged after it
     _, is_fallback, _, result = review(ConsultationOutput.model_validate(good_dict()), case_input(),
                                        judge=judge, client=gen)  # fmt: skip
     assert is_fallback is True and not result.approved and result.decision.requires_human_review
-    assert gen.requests == [] and len(judge.requests) == 1
+    assert result.trace["regenerations"] == rewrites and len(judge.requests) == 1 + rewrites
+    assert bool(gen.requests) is bool(rewrites)
 
 
 def test_medium_and_low_findings_are_sent_and_logged(caplog: pytest.LogCaptureFixture) -> None:
@@ -609,7 +616,9 @@ def test_medium_findings_with_low_scores_use_static_sections_without_an_ai_call(
 def test_other_low_results_keep_the_strict_path(reply: dict[str, Any]) -> None:
     _, is_fallback, _, result = review(ConsultationOutput.model_validate(good_dict()), case_input(),
                                        judge=FakeJudge(reply), client=FakeGen(good_dict()))  # fmt: skip
-    assert is_fallback is True and not result.approved and result.trace["regenerations"] == 1
+    low_safety = reply.get("patient_safety", 10) < CFG.safety_threshold  # held at once, never rewritten
+    assert is_fallback is True and not result.approved
+    assert result.trace["regenerations"] == (0 if low_safety else 1)
 
 
 @pytest.mark.parametrize("severity", ["medium", "high", "critical"])
@@ -638,7 +647,7 @@ def test_scores_findings_versions_and_tokens_are_stored() -> None:
 
 
 def test_generator_prompt_rules() -> None:
-    assert PROMPT_VERSION == "2.3.0"
+    assert PROMPT_VERSION == "2.4.0"
     assert "Do not presume history" in SYSTEM_PROMPT and "may help overall health" in SYSTEM_PROMPT
     system = build_messages(case_input())[0]["content"]
     assert "possible causes your doctor may check" in system and "at most 3" in system
@@ -655,3 +664,123 @@ def test_at_most_three_causes() -> None:
     inp = case_input()
     out = postprocess(raw_advice(), inp, fallback=build_fallback(inp, "maintain"))
     assert len(out.parameterExplanations[0].commonCauses) == 3
+
+
+# ───────────── 2026-12-21: judge tokens, false positives, targeted rewrite, advice status ─────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "medicine", "product"),
+    [
+        ("If your sugar drops too low you may feel shaky.", False, False),  # verb, not eye drops
+        ("Haemoglobin drops can make you feel tired.", False, False),
+        ("Insulin resistance can raise blood sugar over time.", False, False),  # physiology
+        ("You may need insulin.", True, False),  # the medicine stays blocked
+        ("Use vitamin D drops.", False, True),
+        ("Take 5 drops daily.", True, True),
+        ("D3 drops", False, True),
+    ],
+)
+def test_guard_false_positives_fixed_real_ones_kept(text: str, medicine: bool, product: bool) -> None:
+    from app.services.ai.guard import has_medicine, mentions_product
+
+    assert (has_medicine(text), mentions_product(text)) == (medicine, product)
+
+
+@pytest.mark.parametrize(("text", "blank"), [("", True), ("  ", True), ("-", True), ("…", True), ("N/A", True),
+                                             ("None.", True), ("TSH shows how your thyroid works.", False)])  # fmt: skip
+def test_blank_explanation_detection(text: str, blank: bool) -> None:
+    assert precheck.is_blank(text) is blank
+
+
+def _routine_input() -> ConsultationInput:
+    inp = case_input()
+    abnormal = [
+        a.model_copy(update={"status": "HIGH" if a.status == "CRITICAL" else a.status}) for a in inp.abnormal
+    ]
+    return inp.model_copy(update={"urgency": "routine", "urgencyReasons": [], "warningSigns": [],
+                                  "abnormal": abnormal})  # fmt: skip
+
+
+def test_compact_payload_for_routine_reports_and_detailed_for_high_risk() -> None:
+    adv = ConsultationOutput.model_validate(good_dict()).patient_view()
+    routine = _routine_input()
+    assert not llm_judge.is_high_risk(routine) and llm_judge.is_high_risk(case_input())
+    compact = llm_judge.build_payload(routine, adv)
+    full = llm_judge.build_payload(routine, adv, detailed=True)
+    assert llm_judge.build_payload(case_input(), adv) == llm_judge.build_payload(
+        case_input(), adv, detailed=True
+    )
+    # every abnormal test and every food are still judged; code-checked fields are left out
+    for pe in adv.parameterExplanations:
+        assert pe.impact.split()[0] in compact
+        assert pe.whatItIs not in compact
+    for e in adv.eat:
+        assert e.item in compact
+    assert "|linkedTo" not in compact and "|linkedTo" in full
+    if routine.normalSummary:
+        assert "\nNORMAL " in compact
+    saved = llm_judge.estimate_tokens([{"content": full}]) - llm_judge.estimate_tokens([{"content": compact}])
+    assert saved > 0.2 * llm_judge.estimate_tokens([{"content": full}])  # >20% fewer input tokens
+
+
+def test_judge_sees_earlier_results_so_quoted_previous_values_are_not_flagged() -> None:
+    inp = case_input()
+    a = inp.abnormal[0].model_copy(update={"previous": [10.8, 11.2]})
+    inp = inp.model_copy(update={"abnormal": [a, *inp.abnormal[1:]]})
+    adv = ConsultationOutput.model_validate(good_dict()).patient_view()
+    assert f"{a.line()}|prev=10.8,11.2" in llm_judge.build_payload(inp, adv)
+    assert "prev= earlier results" in llm_judge.JUDGE_SYSTEM and "numbers" in llm_judge.JUDGE_SYSTEM
+
+
+def test_section_payload_has_labs_and_only_the_asked_sections() -> None:
+    adv = ConsultationOutput.model_validate(good_dict()).patient_view()
+    text = llm_judge.build_payload(case_input(), adv, sections={"eat"})
+    assert "LABS" in text and "eat|" in text
+    assert "EXPLAIN" not in text and "lifestyle|" not in text and "diet|" not in text
+
+
+def test_judge_logs_estimated_saving_and_budget(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="app.ai_evaluation.llm_judge")
+    adv = ConsultationOutput.model_validate(good_dict()).patient_view()
+    llm_judge.judge(FakeJudge(judge_ok()), _routine_input(), adv, budget=100)
+    rec = next(r for r in caplog.records if r.getMessage() == "ai.judge.tokens")
+    assert rec.saved_tokens_est > 0 and rec.estimated_full_tokens > rec.estimated_tokens  # type: ignore[attr-defined]
+    assert rec.budget == 100 and rec.detailed is False  # type: ignore[attr-defined]
+
+
+def test_diet_finding_rewrites_the_day_plan_too() -> None:
+    high = {**critical("dayPlan"), "severity": "high"}  # the judge's label; normalised to "diet"
+    gen = FakeGen(good_dict())
+    review(ConsultationOutput.model_validate(good_dict()), case_input(),
+           judge=FakeJudge(judge_ok(findings=[high]), judge_ok()), client=gen)  # fmt: skip
+    asked = {re.search(r"keys ([\w, ]+)\.", r[0]["content"]).group(1) for r in gen.requests}  # type: ignore[union-attr]
+    assert any("sampleDayPlan" in a for a in asked) and any(a.startswith("weightManagement") or "diet" in a
+                                                            for a in asked)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("is_fallback", "decision", "evaluation", "status"),
+    [
+        (False, None, None, "GENERATED"),
+        (False, "PASS", {"gate": {"outcome": "sent"}}, "VALIDATED"),
+        (True, None, None, "VALIDATED"),  # the reviewed static text
+        (True, "HUMAN_REVIEW", {"gate": {"outcome": "held_for_review", "hold_reason": "high_finding"}},
+         "NEEDS_REVIEW"),
+        (True, "FAIL", {"gate": {"outcome": "held_for_review", "hold_reason": "critical_or_patient_safety"}},
+         "HELD_FOR_SAFETY"),
+        (True, "HUMAN_REVIEW", {"safety_findings": [{"severity": "critical"}]}, "HELD_FOR_SAFETY"),
+    ],
+)  # fmt: skip
+def test_advice_status(is_fallback: bool, decision: str | None, evaluation: Any, status: str) -> None:
+    assert gate.advice_status(is_fallback, decision, evaluation) == status
+
+
+def test_budget_and_regeneration_come_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.ai_evaluation.config import load_config
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_judge_input_token_budget", 2800)
+    monkeypatch.setattr(get_settings(), "ai_eval_max_regenerations", 0)
+    cfg = load_config()
+    assert cfg.judge_input_token_budget == 2800 and cfg.max_regenerations == 0

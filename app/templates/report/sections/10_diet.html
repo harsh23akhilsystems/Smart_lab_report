@@ -5,33 +5,26 @@
     (postprocess); kidney/electrolyte results switch off protein/fluid cards and show a doctor note. -#}
 {% set d = v.diet %}
 {% set cat_style = {
-  "include":   {"icon": "✓", "bg": "bg-emerald-50", "ring": "ring-emerald-100", "chip": "bg-emerald-100 text-emerald-800"},
-  "produce":   {"icon": "✓", "bg": "bg-lime-50",    "ring": "ring-lime-100",    "chip": "bg-lime-100 text-lime-800"},
-  "protein":   {"icon": "✓", "bg": "bg-amber-50",   "ring": "ring-amber-100",   "chip": "bg-amber-100 text-amber-800"},
-  "fats":      {"icon": "✓", "bg": "bg-yellow-50",  "ring": "ring-yellow-100",  "chip": "bg-yellow-100 text-yellow-800"},
-  "swap":      {"icon": "⇄", "bg": "bg-sky-50",     "ring": "ring-sky-100",     "chip": "bg-sky-100 text-sky-800"},
-  "limit":     {"icon": "↓", "bg": "bg-rose-50",    "ring": "ring-rose-100",    "chip": "bg-rose-100 text-rose-800"},
-  "hydration": {"icon": "✓", "bg": "bg-cyan-50",    "ring": "ring-cyan-100",    "chip": "bg-cyan-100 text-cyan-800"},
-} %}
-{% set meal_style = {
-  "Breakfast": "bg-amber-50 ring-amber-100 text-amber-700",
-  "Mid-morning": "bg-lime-50 ring-lime-100 text-lime-700",
-  "Lunch": "bg-sky-50 ring-sky-100 text-sky-700",
-  "Evening": "bg-violet-50 ring-violet-100 text-violet-700",
-  "Dinner": "bg-indigo-50 ring-indigo-100 text-indigo-700",
+  "include":   {"icon": "✓", "chip": "bg-success/10 text-teal-800"},
+  "produce":   {"icon": "✓", "chip": "bg-success/10 text-teal-800"},
+  "protein":   {"icon": "✓", "chip": "bg-success/10 text-teal-800"},
+  "fats":      {"icon": "✓", "chip": "bg-success/10 text-teal-800"},
+  "swap":      {"icon": "⇄", "chip": "bg-royal/8 text-royal"},
+  "limit":     {"icon": "↓", "chip": "bg-alert/10 text-red-800"},
+  "hydration": {"icon": "✓", "chip": "bg-success/10 text-teal-800"},
 } %}
 {% if not d.cards and not d.meals %}{{ empty_state(t, "empty.advice") }}{% else %}
 
 {# General guidance vs clinician-directed advice — always visible, never colour alone #}
 <div class="diet-notes space-y-2">
-  <p class="flex items-start gap-2 rounded-2xl bg-white/70 px-4 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200/70">
+  <p class="flex items-start gap-2 rounded-lg bg-white/70 px-4 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200/70">
     <span aria-hidden="true" class="mt-0.5 font-bold text-royal">ⓘ</span><span>{{ t("diet.general_note") }}</span></p>
   {% if d.doctor_guided %}
-  <p class="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+  <p class="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
     <span aria-hidden="true" class="mt-0.5 font-bold">⚠</span><span>{{ t("diet.doctor_guided") }}</span></p>
   {% endif %}
   {% if d.doctor_caution %}
-  <div class="avoid-break rounded-2xl bg-navy px-4 py-3 text-white">
+  <div class="avoid-break rounded-lg bg-navy px-4 py-3 text-white">
     <p class="text-[11px] font-bold uppercase tracking-wide text-gold">{{ t("diet.from_doctor") }}{% if d.doctor_name %} · {{ d.doctor_name }}{% endif %}</p>
     <p class="mt-1 text-sm">{{ d.doctor_caution }}</p>
   </div>
@@ -41,13 +34,13 @@
 {% if d.cards %}
 <div class="diet-grid mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
   {% for c in d.cards %}{% set s = cat_style[c.category] %}
-  <article class="diet-card avoid-break reveal flex flex-col items-center rounded-3xl px-5 pb-5 pt-6 text-center ring-1 {{ s.bg }} {{ s.ring }}">
+  <article class="diet-card avoid-break reveal flex flex-col items-center rounded-lg bg-white px-5 pb-5 pt-6 text-center ring-1 ring-slate-200">
     {% if c.photo %}
     <img src="{{ c.photo.src }}" alt="{{ c.photo.alt }}" width="{{ c.photo.size }}" height="{{ c.photo.size }}"
          {% if v.mode != "print" %}loading="lazy" {% endif %}decoding="async"
-         class="diet-photo h-32 w-32 shrink-0 rounded-full border-4 border-navy bg-white object-cover object-center shadow-md">
+         class="diet-photo h-32 w-32 shrink-0 rounded-full bg-white object-cover object-center ring-1 ring-slate-200">
     {% else %}
-    <div class="food-img h-20 w-20 shrink-0 rounded-full bg-white p-2 shadow-sm ring-4 ring-white/80">{{ c.art }}</div>
+    <div class="food-img h-20 w-20 shrink-0 rounded-full bg-white p-2 ring-1 ring-slate-200">{{ c.art }}</div>
     {% endif %}
     <span class="mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide {{ s.chip }}"><span aria-hidden="true">{{ s.icon }}</span>{{ t("diet.cat." ~ c.category) }}</span>
     <h3 class="mt-2 text-base font-bold leading-snug text-navy">{{ c.title }}</h3>
@@ -69,11 +62,11 @@
   <h3 class="flex items-center gap-2 text-base font-bold">{{ icon("utensils", "h-5 w-5 text-success") }} {{ t("diet.plan") }}</h3>
   <p class="mt-1 text-xs text-slate-500">{{ t("diet.plan_note") }}</p>
   <ol class="meal-grid mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-    {% for m in d.meals %}{% set ms = meal_style.get(m.slot, "bg-slate-50 ring-slate-200 text-slate-700") %}
-    <li class="meal avoid-break flex items-center gap-3 rounded-2xl p-3 ring-1 sm:flex-col sm:text-center {{ ms }}">
-      <div class="food-img h-16 w-16 shrink-0 rounded-full bg-white p-1.5 shadow-sm ring-2 ring-white">{{ m.art }}</div>
+    {% for m in d.meals %}
+    <li class="meal avoid-break flex items-center gap-3 rounded-lg p-3 ring-1 ring-slate-200 sm:flex-col sm:text-center">
+      <div class="food-img h-16 w-16 shrink-0 rounded-full bg-white p-1.5 ring-1 ring-slate-200">{{ m.art }}</div>
       <div class="min-w-0">
-        <p class="text-[11px] font-bold uppercase tracking-wide">{{ t("meal." ~ m.slot) }}</p>
+        <p class="text-[11px] font-bold uppercase tracking-wide text-royal">{{ t("meal." ~ m.slot) }}</p>
         {% for dish in m.dishes %}
         <p class="mt-1 text-sm font-semibold leading-snug text-navy">{{ dish.name }}</p>
         {% if dish.note %}<p class="text-xs leading-snug text-slate-600">{{ dish.note }}</p>{% endif %}

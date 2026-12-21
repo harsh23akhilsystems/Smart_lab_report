@@ -24,7 +24,7 @@ design change, and approving it means running `make design-lock-update`.
 | `app/services/report/svg_charts.py` | Zone scale, nutrient tank, lipid profile, thyroid gauges, panel dots, trend, 3-result compare, BMI gauge |
 | `app/services/report/icons.py` | Icon set and colour identity of each body system and section |
 | `app/services/report/visuals.py` | Which visual each test type gets |
-| `app/services/bodymap/hologram.py`, `categories.py` | Hologram body map, 14 categories, positions, colours |
+| `app/services/bodymap/stage.py`, `illustrated.py`, `categories.py` | Body map (medical illustration), 14 categories, positions, colours |
 | `app/services/pdf/export.py` | A4 layout, covers, header/footer, "Page X of Y", contents page numbers |
 
 ## What is free to change (no approval needed)

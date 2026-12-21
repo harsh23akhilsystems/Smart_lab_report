@@ -25,6 +25,12 @@ from app.services.ai.service import active_consultation, default_client
 from app.services.ai.structure import structure_lines
 from app.services.extraction.pipeline import ExtractionError, extract, sniff_kind
 from app.services.extraction.store import save_extracted
+from app.services.hospitals.service import (
+    HospitalError,
+    HospitalNotFound,
+    change_report_hospital,
+    hospital_for_new_report,
+)
 from app.services.latency_trace import collect
 from app.services.quick import QuickError, build_quick_report
 from app.services.report.generate import (
@@ -50,6 +56,22 @@ Clinician = Annotated[User, Depends(require_role(Role.STAFF, Role.DOCTOR, Role.A
 
 def _invalid(field: str, issue: str) -> ApiError:
     return ApiError(ErrorCode.VALIDATION_ERROR, issue, [ErrorDetail(field=field, issue=issue)])
+
+
+def hospital_not_found() -> ApiError:
+    return ApiError(
+        ErrorCode.NOT_FOUND,
+        "This hospital was not found.",
+        [ErrorDetail(field="hospitalId", issue="was not found")],
+    )
+
+
+def _hospital_for(db: Any, user: User, hospital_id: str | None) -> str | None:
+    """The hospital a new report is made for; an ID the user may not use is "not found"."""
+    try:
+        return hospital_for_new_report(db, user, hospital_id)
+    except HospitalNotFound as e:
+        raise hospital_not_found() from e
 
 
 def _row(r: LabResult) -> out.ResultRow:
@@ -97,6 +119,7 @@ def _details(report: Report) -> out.ReportDetails:
         problems_other=report.problems_other,
         current_medicines=report.current_medicines,
         activity=report.activity_level,
+        hospital_id=report.hospital_id,
     )
 
 
@@ -141,6 +164,7 @@ _QUICK_FIELDS = (
     "weightKg",
     "dietPreference",
     "problems",
+    "hospitalId",
 )
 
 
@@ -161,6 +185,7 @@ async def quick_report(
         str, Form(alias="dietPreference", pattern="^(veg|nonveg|eggetarian|vegan|)$")
     ] = "",
     problems: Annotated[list[str] | None, Form()] = None,
+    hospital_id: Annotated[str, Form(alias="hospitalId", max_length=32)] = "",
 ) -> Success[out.QuickReport]:
     """Demo one-step flow: upload any report and/or type values → AI reads data → fixed Smart Report."""
     upload = None
@@ -171,7 +196,9 @@ async def quick_report(
     if any(p not in PROBLEMS for p in problems or []):
         raise _invalid("problems", "contains an unknown problem")
     keep_private(name)
+    hospital = _hospital_for(db, user, hospital_id or None)
     details = {
+        "hospital_id": hospital,
         "name": name.strip(),
         "age": age,
         "gender": gender,
@@ -249,7 +276,12 @@ def create_report(d: WizardDetails, user: Creator, db: DB) -> Success[out.Report
         weight_kg=d.weight_kg,
         diet_preference=d.diet_preference,
     )
-    report = Report(public_ref=new_public_ref(db), patient_id=patient.id, status=ReportStatus.DRAFT)
+    report = Report(
+        public_ref=new_public_ref(db),
+        patient_id=patient.id,
+        status=ReportStatus.DRAFT,
+        hospital_id=_hospital_for(db, user, d.hospital_id),
+    )
     db.add_all([patient, report])
     _apply_details(report, d)
     db.commit()
@@ -268,6 +300,12 @@ def get_report(report_id: str, user: CurrentUser, db: DB) -> Success[out.ReportD
 @router.put("/reports/{report_id}", dependencies=[CSRF])
 def update_report(report_id: str, d: WizardDetails, user: CurrentUser, db: DB) -> Success[out.ReportSaved]:
     report = get_report_for(db, report_id, user, edit=True)
+    try:
+        change_report_hospital(db, user, report, d.hospital_id)
+    except HospitalNotFound as e:
+        raise hospital_not_found() from e
+    except HospitalError as e:
+        raise _invalid("hospitalId", str(e)) from e
     _apply_details(report, d)
     db.commit()
     return ok(out.ReportSaved(id=report.id))

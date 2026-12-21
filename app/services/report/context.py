@@ -16,9 +16,10 @@ from app.models import Consultation, Patient, Report, ReportStatus
 from app.services.ai.fallback import fallback_explanation
 from app.services.ai.postprocess import DOCTOR_GUIDED_CODES
 from app.services.ai.schemas import LIFESTYLE_ORDER, ConsultationOutput, PatientAdvice
-from app.services.bodymap import styles as body_styles
 from app.services.bodymap.categories import CategoryState, category_states
-from app.services.bodymap.hologram import render_hologram
+from app.services.bodymap.illustrated import render_body_map
+from app.services.hospitals.print_template import PLAIN, Layout, PrintTemplate, layout
+from app.services.hospitals.service import Brand
 from app.services.report import diet_photos, food_art, icons, lifestyle_photos, svg_charts
 from app.services.report.icons import group_badge
 from app.services.report.sections import BODY_SECTIONS, GUIDANCE_SECTIONS, SECTIONS, body_of, sections_for
@@ -120,6 +121,10 @@ class ReportView:
     diet: dict[str, Any] = field(default_factory=dict)  # section 10 (see _diet_view)
     downloaded: bool = False  # cover: the PDF was downloaded at least once
     consulted: bool = False  # cover: a doctor reviewed and approved the report
+    # Hospital branding (None = standard Smart Lab branding) and the PDF printing format.
+    brand: Brand | None = None
+    tpl: PrintTemplate = field(default_factory=lambda: PLAIN)
+    layout: Layout | None = None
 
 
 def _diet_view(
@@ -435,8 +440,13 @@ def build_patient_context(
     lang: str = "en",
     mode: Mode = "web",
     page_map: dict[str, int] | None = None,
+    brand: Brand | None = None,
+    template: PrintTemplate | None = None,
 ) -> dict[str, Any]:
     """Everything the patient report templates need (an allow-list: no doctor-only data).
+
+    `brand`: this report's own hospital branding (hospitals.service.brand_for). `template`: the PDF
+    printing format; the web page always shows the full branding.
 
     `patient`: give it when `report` is a copy not attached to a session; else `report.patient`."""
     t = translator(lang)
@@ -446,6 +456,7 @@ def build_patient_context(
     by_code = {r.code: r for r in rules.results}
     names = {r.code: short_name(r.display_name, 28) for r in rules.results}
     p = patient if patient is not None else report.patient
+    tpl = template if (template is not None and mode == "print") else PLAIN
 
     cards = _oor_cards(rules, advice, cat, t)
     groups = _result_groups(rules)
@@ -485,12 +496,8 @@ def build_patient_context(
         },
         sections=shown,
         body_sections=body_of(shown),
-        # Web: interactive hologram. PDF: the medical illustration.
-        body_map_svg=(
-            render_hologram(bm_states, p.gender, interactive=True)
-            if mode == "web"
-            else body_styles.render("illustration", bm_states, p.gender, interactive=False)
-        ),
+        # The medical illustration everywhere: clickable on the web, static in the PDF.
+        body_map_svg=render_body_map(bm_states, p.gender, interactive=mode == "web"),
         bm_states=bm_states,
         bm_compare=bm_compare,
         bm_active=bm_active,
@@ -500,6 +507,11 @@ def build_patient_context(
         diet=_diet_view(advice, rules, names, mode=mode, diet=p.diet_preference or "veg"),
         downloaded=report.downloaded_at is not None,
         consulted=report.status == ReportStatus.DOCTOR_APPROVED,
+        brand=brand,
+        tpl=tpl,
+        layout=layout(
+            tpl, has_brand=brand is not None, has_accreditation=bool(brand and brand.accreditations)
+        ),
     )
     return {
         "v": view,

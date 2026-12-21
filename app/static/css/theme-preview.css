@@ -103,7 +103,7 @@ header nav a:hover { background: var(--tp-bg); }
 .input { border-color: var(--tp-border); background: var(--tp-card); color: var(--tp-text); }
 .input:focus { border-color: var(--tp-primary); box-shadow: 0 0 0 3px rgb(40 95 220 / .18); }
 
-/* Body map: the glowing hologram is drawn for a dark stage, so the stage stays dark, in the new navy */
+/* Body map: the illustration is drawn for a dark stage, so the stage stays dark, in the new navy */
 .hb-stage { background: #142650 !important; }
 .hb-chip { background: var(--tp-card); box-shadow: inset 0 0 0 1px var(--tp-border); }
 .hb-chip[aria-selected="true"] { background: var(--tp-secondary); color: #fff; }

@@ -44,3 +44,8 @@ def ensure_local_users(db: Session, password: str | None = None) -> dict[Role, U
 def local_user(db: Session, role: Role) -> User | None:
     email = LOCAL_USERS[role][0]
     return db.first(User, email=email)
+
+
+def local_users(db: Session) -> list[User]:
+    """The local users that exist (staff and doctor get the demo hospitals)."""
+    return [u for role in LOCAL_USERS if (u := local_user(db, role)) is not None]

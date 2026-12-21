@@ -43,6 +43,12 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
 12a. **"Request & Response" panel (all environments, staff and admin only):** a separate, allowlisted record of each AI
     step (`app/services/ai/activity.py`). No provider, usage or instruction details; the patient's name, phone numbers and
     emails are masked; a word that names our internals is shown as `[hidden]`. Deleted with the report.
+12b. **Hospitals (`specs/hospitals.md`):** staff and doctors see only reports of their own hospitals (and
+    reports made without a hospital); a hospital or report outside their scope answers 404. Only admins
+    verify accreditation, and reports print only verified, unexpired accreditation. Logos are re-encoded
+    PNGs; certificates are served only to those who may edit the hospital, as a download, with
+    `Content-Security-Policy: sandbox`. PDF previews stay in process memory for 5 minutes and answer only
+    the user who built them.
 13. **Audit:** no audit log is kept (removed at the owner's request, 2026-12-08). Approval and advice changes are visible in the report's own fields.
 14. **Dependencies:** pinned in `uv.lock`, with `uv pip audit`/`pip-audit` in CI.
 

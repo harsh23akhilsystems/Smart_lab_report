@@ -1,6 +1,6 @@
 <div class="grid gap-4 md:grid-cols-4">
   {% for st, ic in [("NORMAL", "✓"), ("BORDERLINE", "⚠"), ("HIGH", "↑↓"), ("CRITICAL", "‼")] %}
-  <div class="card tone-{{ st }} tone-soft tone-bar !p-5">
+  <div class="card tone-{{ st }} !p-5">
     <span class="pill-{{ st }} text-sm">{{ ic }} {{ t("status." ~ st) if st != "HIGH" else t("legend.HIGH.title").split("—")[-1].strip() }}</span>
     <p class="mt-2 text-sm text-slate-700">{{ t("legend." ~ st ~ ".desc") }}</p>
   </div>
@@ -11,8 +11,7 @@
   <p class="text-slate-700">{{ t("how.intro") }}</p>
   <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
     {% for s in v.sections if s.key not in ("cover", "how_to_read", "contents", "back_cover") %}
-    <div class="flex gap-3">{{ section_badge(s.key, "icon-badge !h-8 !w-8 !rounded-xl", "h-4 w-4") }}
-      <div><dt class="font-semibold text-navy">{{ t("section." ~ s.key) }}</dt><dd class="text-slate-600">{{ t("how." ~ s.key) }}</dd></div></div>
+    <div><dt class="font-semibold text-navy">{{ t("section." ~ s.key) }}</dt><dd class="text-slate-600">{{ t("how." ~ s.key) }}</dd></div>
     {% endfor %}
   </dl>
 </div>

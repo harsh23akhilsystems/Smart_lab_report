@@ -118,6 +118,7 @@ class ReportDetails(CamelModel):
     problems_other: str | None
     current_medicines: str | None
     activity: str
+    hospital_id: str | None = None
 
 
 class ReportDraft(CamelModel):
@@ -276,3 +277,73 @@ class ActivityRecord(CamelModel):
 
 class ActivityList(CamelModel):
     activity: list[ActivityRecord]
+
+
+# ───────────── hospitals (docs/specs/hospitals.md) ─────────────
+
+
+class AccreditationOut(CamelModel):
+    """`status` says what may be claimed: only VERIFIED (by an admin) and unexpired is printed on reports."""
+
+    id: str
+    kind: str
+    name: str
+    certificate_no: str
+    valid_until: date | None
+    status: Literal["SELF_DECLARED", "VERIFIED", "REJECTED"]
+    printed: bool  # verified and not expired: shown under the hospital name on reports
+    has_certificate: bool
+
+
+class LabOut(CamelModel):
+    name: str
+    address: str | None
+    phone: str | None
+    email: str | None
+    logo_url: str | None
+
+
+class HospitalSummary(CamelModel):
+    id: str
+    name: str
+    lab_name: str | None
+    city_line: str  # address, shortened for the picker
+    logo_url: str | None
+    is_demo: bool
+    accreditations: list[AccreditationOut]
+
+
+class HospitalList(CamelModel):
+    hospitals: list[HospitalSummary]
+    can_add: bool
+
+
+class HospitalOut(CamelModel):
+    id: str
+    name: str
+    address: str
+    phone: str
+    email: str
+    website: str | None
+    brand_color: str
+    logo_url: str | None
+    is_demo: bool
+    can_edit: bool
+    lab: LabOut | None
+    accreditations: list[AccreditationOut]
+
+
+class AccreditationStatusIn(CamelModel):
+    status: Literal["SELF_DECLARED", "VERIFIED", "REJECTED"]
+
+
+class PrintPreview(CamelModel):
+    """The first pages of the PDF as it would be downloaded and its page count. `pages` are image paths
+    on this server, valid for a few minutes and for this user only."""
+
+    pages: list[str]
+    page_count: int
+
+
+class PrintLink(CamelModel):
+    url: str  # one-time-style signed link, valid 5 minutes, for this user only

@@ -45,7 +45,7 @@ ignore = ["S101", "UP047", "SIM108"]
 "scripts/build_catalog.py" = ["E501"]
 "app/services/report/svg_charts.py" = ["E501"]
 "app/services/report/icons.py" = ["E501"]
-"app/services/bodymap/hologram.py" = ["E501"]
+"app/services/bodymap/stage.py" = ["E501"]
 "app/services/bodymap/categories.py" = ["E501"]
 "app/cli/seed.py" = ["S105"]
 "tests/conftest.py" = ["E402"]
@@ -65,7 +65,10 @@ testpaths = ["tests"]
 addopts = "-q"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]
-markers = ["e2e: end-to-end browser tests (need running server + Playwright browsers)"]
+markers = [
+    "e2e: end-to-end browser tests (need running server + Playwright browsers)",
+    "pdf: renders a real PDF with Playwright Chromium (slower; no server needed)",
+]
 
 [dependency-groups]
 dev = [

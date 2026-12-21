@@ -16,6 +16,7 @@ SPEC = ROOT / "docs" / "openapi.yaml"
 
 def build() -> dict[str, Any]:
     sys.path.insert(0, str(ROOT))
+    from app.routers.hospitals_api import router as hospitals
     from app.routers.reports_api import router
 
     spec = get_openapi(
@@ -25,7 +26,7 @@ def build() -> dict[str, Any]:
             "Every answer uses one envelope: `data` on success, `error` on failure. Fields are camelCase and "
             "unknown request fields are refused. High, low and critical are calculated by the server."
         ),
-        routes=router.routes,
+        routes=[*hospitals.routes, *router.routes],
     )
     spec["components"]["securitySchemes"] = {
         "apiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key"},

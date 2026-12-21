@@ -3,7 +3,7 @@
 import hashlib
 import secrets
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -82,6 +82,10 @@ def optional_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> 
         from app.services.local_users import local_user
 
         user = local_user(db, Role.PATIENT)
+        if user is None:  # e.g. a database that started empty: create the local users, never a dead end
+            from app.services.local_users import ensure_local_users
+
+            user = ensure_local_users(db)[Role.PATIENT]
         if user is not None:
             login_session(request, user)
     request.state.user = user  # for templates (nav)
@@ -110,15 +114,23 @@ DB = Annotated[Session, Depends(get_db)]
 # ───────────── object-level access ─────────────
 
 
+def _in_hospital_scope(user: User, report: Report) -> bool:
+    """Staff and doctors work only on their own hospitals' reports (reports without a hospital: everyone,
+    as before). Admins: every report. See app/services/hospitals/service.py."""
+    from app.services.hospitals.service import report_in_scope
+
+    return report_in_scope(user, report)
+
+
 def can_view_report(user: User, report: Report) -> bool:
     if user.role in (Role.STAFF, Role.DOCTOR, Role.ADMIN):
-        return True
+        return _in_hospital_scope(user, report)
     return report.patient.owner_user_id == user.id
 
 
 def can_edit_report(user: User, report: Report) -> bool:
     if user.role in (Role.STAFF, Role.ADMIN):
-        return True
+        return _in_hospital_scope(user, report)
     return user.role == Role.PATIENT and report.patient.owner_user_id == user.id
 
 
@@ -137,9 +149,17 @@ def get_report_for(db: Session, report_id: str, user: User, *, edit: bool = Fals
 def visible_reports(db: Session, user: User, limit: int = 200) -> list[Report]:
     """Newest first: every report for staff/doctor/admin, a patient's own reports for a patient."""
     if user.role != Role.PATIENT:
-        return db.find(Report, order="-created_at", limit=limit)
+        return db.find(Report, order="-created_at", limit=limit, **hospital_filter(user))
     own = [p.id for p in db.find(Patient, owner_user_id=user.id)]
     return db.find(Report, order="-created_at", limit=limit, patient_id__in=own)
+
+
+def hospital_filter(user: User) -> dict[str, Any]:
+    """Query filter for the reports a staff member or doctor may list (none for admins)."""
+    from app.services.hospitals.service import scope
+
+    s = scope(user)
+    return {} if s is None else {"hospital_id__in": [*sorted(s), None]}
 
 
 def patient_owned_by(user: User, patient: Patient) -> bool:

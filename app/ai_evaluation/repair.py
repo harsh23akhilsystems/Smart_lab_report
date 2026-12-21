@@ -73,9 +73,9 @@ def _explanation(
     out = pe.model_copy(deep=True)
     for field in ("whatItIs", "impact"):
         text = getattr(pe, field)
-        if not text.strip():
+        if precheck.is_blank(text):
             c.fixed.add(f"explanation_empty:{s}")
-        if not text.strip() or not c.ok(s, text):
+        if precheck.is_blank(text) or not c.ok(s, text):
             setattr(out, field, getattr(static, field))
     out.commonCauses = [x for x in pe.commonCauses if c.ok(s, x)]
     out.doctorQuestions = [x for x in pe.doctorQuestions if c.ok(s, x)]

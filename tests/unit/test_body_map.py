@@ -1,10 +1,14 @@
-"""Hologram body map, test categories, 3-value comparison and the adaptive table of contents."""
+"""Body map (medical illustration), test categories, 3-value comparison and the adaptive table of contents."""
 
 from datetime import date
 
+import pytest
+
 from app.i18n import translator
+from app.services.bodymap import anatomy, illustrated
 from app.services.bodymap.categories import CATEGORIES, CATEGORY_BY_CODE, category_states
-from app.services.bodymap.hologram import ORGANS, body_path, render_hologram
+from app.services.bodymap.illustrated import render_body_map
+from app.services.bodymap.stage import STATE_COLOR
 from app.services.pdf.export import _MARKER
 from app.services.report import svg_charts
 from app.services.report.context import _build_toc
@@ -19,7 +23,7 @@ def test_every_catalog_test_belongs_to_exactly_one_category() -> None:
     # Tests in the "other" group (e.g. prolactin) are listed under "Other Tests", not on the body map.
     on_body = {a.code for a in load_catalog().analytes if a.group != "other"}
     assert on_body == set(codes)
-    assert all(cat.organ in ORGANS for cat in CATEGORIES)
+    assert all(cat.organ in anatomy.ORGANS for cat in CATEGORIES)  # every category links to real anatomy
     required = {
         "thyroid",
         "liver",
@@ -47,22 +51,35 @@ def test_categories_follow_real_results(sample_input: RulesInput) -> None:
     assert states["thyroid"].abnormal == 2 and states["thyroid"].tested == 2
 
 
-def test_hologram_svg(sample_input: RulesInput) -> None:
+@pytest.mark.parametrize("gender", ["male", "female", "other"])
+def test_body_map_svg(sample_input: RulesInput, gender: str) -> None:
     states = category_states(run_rules(sample_input).results)
-    svg = str(render_hologram(states, "female", interactive=True))
+    svg = str(render_body_map(states, gender, interactive=True))
+    assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
+    assert 'class="bm-illustration"' in svg and "BodyParts3D" in svg  # the illustration, credited (CC BY 4.0)
     assert svg.count('data-cat="') == len(CATEGORIES)  # every category is clickable
+    assert svg.count('data-hl="') == len(CATEGORIES) and svg.count('data-link="') == len(CATEGORIES)
     assert 'data-hl="thyroid"' in svg and "Not in report" in svg and "2 of 2 outside range" in svg
-    static = str(render_hologram(states, "female", interactive=False))
+    for s in states:  # status colour + text label, never colour alone
+        assert STATE_COLOR[s.state] in svg
+    assert "<script" not in svg.lower() and "onload" not in svg.lower()
+    assert "hb-float" not in svg and "bm-twinkle" not in svg  # no hologram figure or backdrop
+    static = str(render_body_map(states, gender, interactive=False))
     assert 'data-cat="' not in static and 'role="button"' not in static
-    assert svg == str(render_hologram(states, "female", interactive=True))  # deterministic
+    assert svg == str(render_body_map(states, gender, interactive=True))  # deterministic
 
 
-def test_body_changes_with_gender(sample_input: RulesInput) -> None:
-    assert len({body_path("male"), body_path("female"), body_path("other")}) == 3
-    states = category_states(run_rules(sample_input).results)
-    female = str(render_hologram(states, "female", interactive=False))
-    male = str(render_hologram(states, "male", interactive=False))
-    assert female != male and female.count('<path d="M168 58') == 1 and male.count('<path d="M168 58') == 0
+def test_real_anatomy_assets_and_anchors() -> None:
+    assert anatomy.available() and anatomy.illustration_path().exists()
+    for organ in anatomy.ORGANS:  # every category organ has an anchor inside the frame
+        x, y = anatomy.anchors()[organ]
+        assert 0 <= x <= 400 and 0 <= y <= 700, organ
+
+
+def test_untested_organs_stay_neutral() -> None:
+    # visual honesty: nothing is drawn in a status colour unless that body system was tested
+    assert "url(#bmi-abnormal)" not in illustrated.illustration("male", {}, STATE_COLOR)
+    assert "url(#bmi-abnormal)" in illustrated.illustration("male", {"liver": "abnormal"}, STATE_COLOR)
 
 
 def test_compare_shows_at_most_three_latest_values() -> None:

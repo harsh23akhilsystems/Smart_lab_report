@@ -1,41 +1,83 @@
 <!doctype html>
+{#- PDF cover (which="cover") and back page (which="back"). v.tpl.cover_style:
+    "brand" = full-colour page; "white" = title page inside the margins kept for a pre-printed letterhead;
+    the export leaves out "none". The hospital block follows v.tpl's show_* switches. -#}
+{% from "report/partials/brand.html" import identity, contact %}
+{% set T = v.tpl %}{% set B = v.brand %}
 <html lang="{{ lang }}"><head><meta charset="utf-8"><title>Cover</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
 <style>{{ inline_css }}</style></head>
 <body class="bg-white">
-{% if which == "cover" %}
-<div class="cover-page relative text-white" style="background:radial-gradient(150mm 110mm at 105% -5%, rgb(6 182 212 / .5), transparent 60%), radial-gradient(140mm 110mm at -10% 105%, rgb(124 58 237 / .5), transparent 60%), linear-gradient(150deg, var(--color-ink), var(--color-navy) 55%, var(--color-royal))">
-  <div class="absolute -right-16 -top-16 h-80 w-80 rounded-full border border-white/10"></div>
-  <div class="absolute -right-32 -top-32 h-[30rem] w-[30rem] rounded-full border border-white/5"></div>
+{% set details = [
+  (t("cover.age") ~ " / " ~ t("cover.gender"), (v.age if v.age is not none else t("cover.not_provided")) ~ " · " ~ t("gender." ~ v.gender)),
+  (t("cover.report_date"), v.report_date | date),
+  (t("cover.report_id"), v.public_ref),
+  (t("cover.downloaded"), t("cover.yes") if v.downloaded else t("cover.no")),
+  (t("cover.consultation"), t("cover.yes") if v.consulted else t("cover.no")),
+] %}
+{% if which == "cover" and T.cover_style == "white" %}
+<div class="cover-page relative bg-white text-navy" style="padding:{{ T.top_mm + 8 }}mm {{ T.side_mm + 4 }}mm {{ T.bottom_mm + 8 }}mm">
+  <div class="flex h-full flex-col">
+    {% if B and (T.show_hospital_logo or T.show_hospital_name or T.show_lab_name or T.show_accreditation) %}
+    <div class="border-b border-slate-200 pb-6">{{ identity(B, T, t) }}</div>
+    {% endif %}
+    {% if T.header_note %}<p class="mt-3 text-sm text-slate-500">{{ T.header_note }}</p>{% endif %}
+    <div class="mt-[18mm]">
+      <p class="font-heading text-base font-semibold uppercase tracking-[0.25em] text-royal">{{ v.package_name or t("cover.default_package") }}</p>
+      <h1 class="mt-3 text-5xl font-extrabold leading-tight text-navy">{{ t("app.smart_report") }}</h1>
+      <p class="mt-3 text-xl text-slate-600">{{ t("app.tagline") }}</p>
+      <div class="mt-6 h-1 w-24 bg-gold"></div>
+    </div>
+    <div class="mt-[18mm] border-t border-slate-200 pt-8">
+      <p class="text-sm text-slate-500">{{ t("cover.prepared_for") }}</p>
+      <p class="font-heading text-3xl font-bold text-navy">{{ v.patient_name }}</p>
+      <dl class="mt-5 grid grid-cols-3 gap-6 text-sm">
+        {% for label, val in details %}<div><dt class="text-slate-500">{{ label }}</dt><dd class="text-base font-semibold text-navy">{{ val }}</dd></div>{% endfor %}
+      </dl>
+    </div>
+    {% if B and T.show_contact %}<div class="mt-auto border-t border-slate-200 pt-4">{{ contact(B, T, t) }}</div>{% endif %}
+  </div>
+</div>
+{% elif which == "cover" %}
+<div class="cover-page relative bg-navy text-white">
   <div class="relative flex h-full flex-col px-[18mm] py-[20mm]">
+    {% if B %}
+    {{ identity(B, T, t, dark=true) }}
+    {% else %}
     <div class="flex items-center gap-3">{% with logo_class="h-14 w-14" %}{% include "partials/logo.html" %}{% endwith %}
       <div><p class="font-heading text-lg font-bold">{{ t("app.product") }}</p><p class="text-sm text-cyan-200">{{ t("app.platform") }}</p></div></div>
-    <div class="mt-[42mm]">
+    {% endif %}
+    <div class="{{ 'mt-[34mm]' if B else 'mt-[42mm]' }}">
       <p class="font-heading text-lg font-semibold uppercase tracking-[0.25em] text-gold">{{ v.package_name or t("cover.default_package") }}</p>
       <h1 class="mt-3 text-6xl font-extrabold leading-tight text-white">{{ t("app.smart_report") }}</h1>
       <p class="mt-3 text-2xl text-slate-200">{{ t("app.tagline") }}</p>
-      <div class="mt-8 h-1.5 w-32 rounded bg-gold"></div>
+      <div class="mt-8 h-1 w-24 bg-gold"></div>
     </div>
-    <div class="mt-auto rounded-3xl bg-white/10 p-8 ring-1 ring-white/20">
+    <div class="mt-auto border-t border-white/25 pt-8">
       <p class="text-sm text-slate-300">{{ t("cover.prepared_for") }}</p>
       <p class="font-heading text-3xl font-bold">{{ v.patient_name }}</p>
       <dl class="mt-5 grid grid-cols-3 gap-6 text-sm">
-        <div><dt class="text-slate-300">{{ t("cover.age") }} / {{ t("cover.gender") }}</dt><dd class="text-base font-semibold">{{ v.age if v.age is not none else t("cover.not_provided") }} · {{ t("gender." ~ v.gender) }}</dd></div>
-        <div><dt class="text-slate-300">{{ t("cover.report_date") }}</dt><dd class="text-base font-semibold">{{ v.report_date | date }}</dd></div>
-        <div><dt class="text-slate-300">{{ t("cover.report_id") }}</dt><dd class="text-base font-semibold">{{ v.public_ref }}</dd></div>
-        <div><dt class="text-slate-300">{{ t("cover.downloaded") }}</dt><dd class="text-base font-semibold">{{ t("cover.yes") if v.downloaded else t("cover.no") }}</dd></div>
-        <div><dt class="text-slate-300">{{ t("cover.consultation") }}</dt><dd class="text-base font-semibold">{{ t("cover.yes") if v.consulted else t("cover.no") }}</dd></div>
+        {% for label, val in details %}<div><dt class="text-slate-300">{{ label }}</dt><dd class="text-base font-semibold">{{ val }}</dd></div>{% endfor %}
       </dl>
+      {% if B and T.show_contact %}<div class="mt-6 border-t border-white/15 pt-4">{{ contact(B, T, t, dark=true) }}</div>{% endif %}
     </div>
   </div>
 </div>
+{% elif B %}
+<div class="cover-page flex flex-col items-center justify-center bg-navy px-[24mm] text-center text-white">
+  {{ identity(B, T.model_copy(update={"logo_align": "center"}), t, dark=true) }}
+  <div class="mt-8 h-1 w-24 bg-gold"></div>
+  <div class="mt-8">{{ contact(B, T, t, dark=true) }}</div>
+  <p class="mt-6 max-w-md text-xs text-slate-400">{{ t("back.note") }}</p>
+  <p class="mt-10 text-[10px] text-slate-500">{{ t("brand.made_with") }}</p>
+</div>
 {% else %}
-<div class="cover-page flex flex-col items-center justify-center text-center text-white" style="background:radial-gradient(140mm 100mm at 50% 0%, rgb(6 182 212 / .45), transparent 60%), linear-gradient(150deg, var(--color-ink), var(--color-navy) 55%, var(--color-royal))">
+<div class="cover-page flex flex-col items-center justify-center bg-navy text-center text-white">
   {% with logo_class="h-24 w-24" %}{% include "partials/logo.html" %}{% endwith %}
   <p class="mt-6 font-heading text-3xl font-extrabold">{{ t("app.product") }}</p>
   <p class="mt-2 text-xl text-cyan-200">{{ t("app.platform") }}</p>
-  <div class="mt-8 h-1.5 w-32 rounded bg-gold"></div>
+  <div class="mt-8 h-1 w-24 bg-gold"></div>
   <p class="mt-10 text-sm text-slate-300">{{ t("back.contact") }}: {{ t("back.contact_value") }}</p>
   <p class="mt-3 max-w-md text-xs text-slate-400">{{ t("back.note") }}</p>
 </div>

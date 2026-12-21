@@ -182,6 +182,11 @@ def ai_extract(
                 code,
             )
         )
-    log.info("ai.extract", extra={"kept": len(out), "dropped": sum(dropped.values()), "why": dict(dropped)})
-    note(ai_extract_kept=len(out), ai_extract_dropped=dict(dropped))
+    # returned=0 with skipped codes: the parser already read every test the AI found (nothing to keep/drop).
+    log.info(
+        "ai.extract",
+        extra={"returned": len(value.results), "skipped_codes": len(skip), "kept": len(out),
+               "dropped": sum(dropped.values()), "why": dict(dropped)},
+    )  # fmt: skip
+    note(ai_extract_returned=len(value.results), ai_extract_kept=len(out), ai_extract_dropped=dict(dropped))
     return out

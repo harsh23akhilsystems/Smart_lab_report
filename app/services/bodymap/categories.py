@@ -1,6 +1,6 @@
-"""Test categories shown around the hologram body map (docs/specs/body-map.md).
+"""Test categories shown around the body map (docs/specs/body-map.md).
 
-Every catalog analyte belongs to exactly one category (tests/unit/test_hologram.py enforces this).
+Every catalog analyte belongs to exactly one category (tests/unit/test_body_map.py enforces this).
 A category's state comes only from the confirmed results in the report:
 worst status of its tested analytes, or "not_tested" when none of its tests are in the report.
 Anchors are in body coordinates (x 0..400, y 0..700); they mark the body system the markers relate to.
@@ -23,7 +23,7 @@ class Category:
     codes: tuple[str, ...]
     anchor: tuple[float, float]
     side: Side
-    organ: str  # organ shape highlighted in the body (hologram.ORGANS)
+    organ: str  # body part the category links to (anatomy.ORGANS)
 
 
 CATEGORIES: tuple[Category, ...] = (

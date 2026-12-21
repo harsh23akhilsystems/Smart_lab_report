@@ -11,7 +11,6 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import BASE_DIR, get_settings
 from app.security import csrf_token
-from app.services.bodymap.styles import STYLES as BODY_STYLES
 
 
 def _ctx(request: Request) -> dict[str, Any]:
@@ -68,7 +67,6 @@ env.filters["num"] = fmt_num
 env.filters["range"] = fmt_range
 env.filters["date"] = fmt_date
 env.globals["fmt_range"] = fmt_range
-env.globals["BODY_STYLES"] = BODY_STYLES
 
 
 def static_url(path: str) -> str:

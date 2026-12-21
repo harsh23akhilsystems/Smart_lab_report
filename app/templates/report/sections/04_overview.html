@@ -11,11 +11,11 @@
     <p class="mt-4 text-sm leading-relaxed text-slate-700">{{ o.summary }}</p>
   </div>
   <div class="card reveal">
-    <h3 class="flex items-center gap-2 text-lg font-bold">{{ icon("target", "h-5 w-5 text-alert") }} {{ t("overview.findings") }}</h3>
+    <h3 class="flex items-center gap-2 text-lg font-bold">{{ icon("target", "h-5 w-5 text-royal") }} {{ t("overview.findings") }}</h3>
     {% if o.findings %}
     <ul class="mt-4 grid gap-3 sm:grid-cols-2">
       {% for c in o.findings %}{% set r = c.result %}
-      <li class="tone-{{ r.status.value }} tone-soft tone-bar lift rounded-2xl p-4 ring-1 ring-slate-200/70">
+      <li class="tone-{{ r.status.value }} rounded-lg bg-white p-4 ring-1 ring-slate-200/70">
         <div class="flex items-start gap-3">{{ c.badge }}
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-heading font-bold text-navy">{{ r.display_name }}</p>{{ status_pill(r.status.value, t) }}</div>
@@ -33,7 +33,7 @@
 <div class="ov-systems grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
   {% for c in v.rules.organ_systems %}{% set st = c.status if c.status == "not_tested" else c.status.value %}
   {% if v.mode == "web" or st != "not_tested" %}
-  <div class="card tone-{{ st }} {{ 'tone-soft tone-glow' if st != 'not_tested' else 'opacity-70' }} lift reveal !p-4">
+  <div class="card tone-{{ st }} {{ 'opacity-70' if st == 'not_tested' }} reveal !p-4">
     <div class="flex items-center gap-3">{{ group_badge(c.key, "icon-badge !h-10 !w-10" if st != "not_tested" else "icon-badge !h-10 !w-10 grayscale opacity-60") }}
       <p class="min-w-0 break-words font-heading text-sm font-bold leading-tight text-navy">{{ t("organ." ~ c.key) }}</p></div>
     {% if st == "not_tested" %}

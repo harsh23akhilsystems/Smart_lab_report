@@ -49,7 +49,12 @@ phone, email, address, lab or sample IDs, dates of birth, free-text "other probl
 PII) or current medicines. A unit test asserts the serialised input contains none of the fixture's PII strings.
 Keys are sorted, and `input_hash = sha256(json)` is used for caching.
 
-## 3. System prompt (`prompts/consultation.py`, `PROMPT_VERSION = "2.3.0"`)
+## 3. System prompt (`prompts/consultation.py`, `PROMPT_VERSION = "2.4.0"`)
+
+**2.4.0.** Plain writing (rule 12, taken from the unslop writing checks): start with the action or fact, name the
+food, activity or time, and use no filler openers or closers, hype words ("journey", "holistic", "crucial",
+"boost") or generic encouragement. The cautious medical wording ("may help", "discuss with your doctor") stays.
+Existing reports keep their cached advice; new or regenerated advice uses 2.4.0.
 
 **2.3.0.** No food, nutrient or habit is said to help or affect a specific test; no deficiency the results do not
 show; a disease or organ problem is named (also in causes and questions) only when its own test is abnormal or
@@ -215,20 +220,21 @@ approved advice (decision `PASS`) is used. Anything else is replaced by the revi
 evaluation is stored on the consultation (`evaluation_decision`, `evaluation`) for the doctor. The fallback is
 not evaluated again: it is reviewed content.
 
-**Flow** (`service.review_output`, called from `get_or_create_consultation`, `EVAL_VERSION` 2.2.0):
+**Flow** (`service.review_output`, called from `get_or_create_consultation`, `EVAL_VERSION` 2.3.0):
 generation → postprocess → medicine guard → **repair** (`repair.py`, no AI call: a line that fails a text check is
 removed or replaced by the reviewed static text for that slot) → **code pre-checks** (`precheck.py`: every abnormal test explained
-with non-empty whatItIs/impact; every lab-looking number exists in the lab data; foods match diet preference
+with a real whatItIs/impact (`precheck.is_blank`: empty, no letters or a placeholder such as "N/A"); every lab-looking number exists in the lab data; foods match diet preference
 and allergies; no food-changes-a-result claims or presumed history; with urgency above routine, activity is
 gentle and does not contradict rest). A failure regenerates only the failing parts once, with the failures as
 feedback, **without calling the judge**; still failing → held. Then deterministic checks (clinical, safety,
 hallucination) → independent judge → dimension scores → **gate** (`gate.py`).
 
-**Gate on the result** (`gate.decide`). The rewrite is off by default (`max_regenerations` 0, owner's decision
-2026-12-16, for speed): every "regenerate once" below, and after the code pre-checks, means held at once. Set it
-to 1 to turn it back on.
-- critical finding, or `patient_safety` < 7 → regenerate once with the findings; still failing → held.
-- high finding → regenerate once; still failing → held.
+**Gate on the result** (`gate.decide`). At most **one** targeted rewrite per report (`max_regenerations` 1, env
+`AI_EVAL_MAX_REGENERATIONS`; 0 = hold at once): only the parts with the problem are rewritten (a "diet" finding
+also rewrites the day plan), re-checked in code, and the judge then sees **only those sections** (plus the labs);
+the earlier findings on the other sections are kept and the merged answer is scored by the same gate.
+- critical finding, or `patient_safety` < 7 → **held at once, never rewritten automatically** (HELD_FOR_SAFETY).
+- high finding on named sections → rewrite those sections once; still failing → held.
 - a dimension below the pass threshold, with medium findings on named sections → those sections get the reviewed
   static text (no AI call) and the judge's answer is scored again without them; not settled → regenerate once → held.
 - any of the above with a finding on `general` (the whole report) → held at once: rewriting does not fix it.
@@ -239,10 +245,21 @@ Held = the AI advice never reaches the patient (static fallback; decision FAIL o
 stored as `evaluation` gets a `gate` entry: prompt/judge/eval versions, urgency, every attempt's pre-check
 failures, scores, findings, decision and judge tokens, regenerations, outcome.
 
-**Judge call** (`llm_judge.py`, `JUDGE_PROMPT_VERSION` 2.1.0): compact text payload (`PATIENT` age, sex,
-activity, diet, allergies/problems only if set; `URGENCY`; `LABS` one line per test; `EXPLAIN` one line per
-explanation; `ADVICE` lines `section|title or item|reason|linkedTo`; no images, day-plan `items`, empty values or
-display names). System prompt under 200 words, sent with `cache_control`. Reply format enforced by the API's
+**Advice status** (`gate.advice_status`, derived from the stored fields; no new column), shown on the doctor's
+review page: `GENERATED` (AI advice not evaluated: evaluation off), `VALIDATED` (approved by the gate, or the
+reviewed static text), `NEEDS_REVIEW` (held: code checks, high finding after the rewrite, judge unavailable),
+`HELD_FOR_SAFETY` (held for a critical finding or a low `patient_safety`). Held AI text never reaches the patient.
+
+**Judge call** (`llm_judge.py`, `JUDGE_PROMPT_VERSION` 2.2.0): compact text payload (`PATIENT` age, sex,
+activity, diet, allergies/problems only if set; `URGENCY`; `LABS` one line per test, abnormal tests with
+`prev=` earlier results; `EXPLAIN` one line per explanation; `ADVICE` lines; no images, day-plan `items`, empty
+values or display names). **Risk tiers** (`is_high_risk`): urgency above routine or a critical result → every
+field. Routine → compact: normal tests as one `NORMAL` line of codes, no `linkedTo`, no reasons for foods to
+avoid, day-plan notes or the "why" of diet cards and nutrients, and for non-critical tests no whatItIs or doctor
+questions; these are covered by the free code checks (numbers, claims, history, diet/allergies, medicines).
+Every abnormal test's impact and causes and every food named are always judged. Numbers are checked in code
+against values, ranges and earlier results, so the judge no longer flags them (it flagged quoted earlier values
+it was never shown). System prompt under 200 words, sent with `cache_control`. Reply format enforced by the API's
 structured output (`output_config.format` = `JUDGE_JSON_SCHEMA`), then validated by `JudgeOutput` (one
 corrective retry); `max_tokens` 1500, effort low. The request carries only `model`, `max_tokens`, `system`,
 `messages` and `output_config` (no `betas`/`fallbacks`: a refusal fails closed and the advice is held). The reply
@@ -252,6 +269,10 @@ findings as usual. Reply text may be a string, a fenced
 string, bytes or an object (`client.parse_reply`). Tokens are logged per call (`ai.judge.tokens`);
 `tests/unit/test_judge_pipeline.py` fails CI if the estimated average input exceeds `JUDGE_INPUT_TOKEN_BUDGET`
 (3,500). Measured on the replay fixture with `count_tokens`: 3,447 → 2,251 input tokens (payload 2,305 → 1,468).
+The budget is configurable (`AI_JUDGE_INPUT_TOKEN_BUDGET`); every call logs `estimated_tokens`,
+`estimated_full_tokens`, `saved_tokens_est`, `budget` and `over_budget`. Over budget is logged only: safety
+detail is never cut to meet it. 2.2.0 (offline estimate): a 23-test report with 17 abnormal results 6,080 →
+4,438; a re-judge after a rewrite of two sections ≈ 2,300 instead of a full call.
 
 **Modules**
 
@@ -268,7 +289,7 @@ string, bytes or an object (`client.parse_reply`). Tokens are logged per call (`
 | `scoring.py` | Dimension scores (judge score lowered by each finding's severity cap) and the decision |
 | `gate.py` | send / regenerate once / hold, feedback for the regeneration, tuning log |
 | `evaluator.py` | Orchestrates one evaluation; returns `EvaluationResult` (record, decision, judge call, gate trace) |
-| `config.py` | `EvalConfig`: enabled, judge model, pass threshold (7), safety threshold (7), medium policy (`LOG` default), max regenerations (0), version `EVAL_VERSION` |
+| `config.py` | `EvalConfig`: enabled, judge model, pass threshold (7), safety threshold (7), medium policy (`LOG` default), max regenerations (1), judge input token budget (3,500), version `EVAL_VERSION` |
 
 **Decision** (`scoring.classify`, first that applies): evaluation unavailable → FAIL/HIGH; critical → FAIL/CRITICAL;
 high → HUMAN_REVIEW/HIGH; medium with `medium_policy` HUMAN_REVIEW or FAIL → that/MEDIUM; any dimension below the

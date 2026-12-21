@@ -109,10 +109,12 @@ const state = { reportId: null, step: 1, queue: [], uploaded: [], rows: [], cata
       problemsOther: $("#problems_other").value.trim(),
       currentMedicines: $("#current_medicines").value.trim(),
       activity: (f.ownerDocument.querySelector('input[name="activity"]:checked') || {}).value || "sedentary",
+      hospitalId: $("#hospital_id") ? $("#hospital_id").value || null : null,
     };
   }
 
   function fillDetails(d) {
+    if (d.hospitalId && $("#hospital_id")) $("#hospital_id").value = d.hospitalId;
     for (const k of ["name", "age", "gender", "height_cm", "weight_kg", "waist_cm", "phone", "email", "diet_preference", "region", "language", "package_name", "problems_other", "current_medicines"]) {
       const el = $("#" + k);
       const v = d[camel(k)]; // the form ids are snake_case, the API is camelCase

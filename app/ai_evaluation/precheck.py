@@ -35,6 +35,16 @@ PRESUMED = re.compile(
     re.I,
 )
 
+_PLACEHOLDERS = {"n/a", "na", "none", "null", "nil", "tbd", "todo", "not available", "unknown"}
+_LETTER = re.compile(r"[^\W\d_]")
+
+
+def is_blank(text: str) -> bool:
+    """No explanation: empty, no letters ("-", "…") or a placeholder ("N/A", "none")."""
+    t = text.strip()
+    return not _LETTER.search(t) or t.lower().rstrip(".") in _PLACEHOLDERS
+
+
 # Advice section → the generator part (schemas.ADVICE_PARTS) that writes it.
 SECTION_PART: dict[str, str] = {
     "parameterExplanations": "AdviceExplain",
@@ -89,7 +99,7 @@ def _explanations(inp: ConsultationInput, out: PatientAdvice) -> list[CheckFailu
                 )
             )
             continue
-        empty = [f for f in ("whatItIs", "impact") if not getattr(pe, f).strip()]
+        empty = [f for f in ("whatItIs", "impact") if is_blank(getattr(pe, f))]
         if empty:
             fails.append(
                 CheckFailure(

@@ -7,12 +7,14 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app.ai_evaluation import gate
 from app.models import Consultation, Report, ReportStatus, Role, User
-from app.security import CSRF, DB
+from app.security import CSRF, DB, hospital_filter
 from app.security import require_role as _rr
 from app.services.ai.doctor_edit import advice_from_form, changed_fields, medicine_warnings
 from app.services.ai.schemas import LIFESTYLE_ORDER, MEAL_SLOTS, ConsultationOutput
 from app.services.ai.service import active_consultation
+from app.services.hospitals.service import report_in_scope
 from app.services.rules.models import RulesResult
 from app.web import templates
 
@@ -20,17 +22,18 @@ router = APIRouter(prefix="/doctor")
 Doctor = Annotated[User, Depends(_rr(Role.DOCTOR))]
 
 
-def _report(db: DB, report_id: str) -> Report:
+def _report(db: DB, report_id: str, user: User) -> Report:
     r = db.get(Report, report_id)
-    if r is None:
+    if r is None or not report_in_scope(user, r):
         raise HTTPException(404, "Report not found.")
     return r
 
 
 @router.get("", response_class=HTMLResponse)
 def queue(request: Request, user: Doctor, db: DB) -> Response:
-    pending = db.find(Report, order="generated_at", status=ReportStatus.AWAITING_DOCTOR_REVIEW)
-    recent = db.find(Report, order="-approved_at", limit=20, status=ReportStatus.DOCTOR_APPROVED)
+    mine = hospital_filter(user)  # only the doctor's own hospitals (and reports without a hospital)
+    pending = db.find(Report, order="generated_at", status=ReportStatus.AWAITING_DOCTOR_REVIEW, **mine)
+    recent = db.find(Report, order="-approved_at", limit=20, status=ReportStatus.DOCTOR_APPROVED, **mine)
     rows = []
     for r in pending:
         rules = RulesResult.model_validate(r.rules_snapshot) if r.rules_snapshot else None
@@ -67,7 +70,7 @@ def _advice_form(out: ConsultationOutput) -> dict[str, Any]:
 
 @router.get("/reports/{report_id}", response_class=HTMLResponse)
 def review(request: Request, report_id: str, user: Doctor, db: DB) -> Response:
-    report = _report(db, report_id)
+    report = _report(db, report_id, user)
     if report.rules_snapshot is None:
         raise HTTPException(409, "This report has not been generated yet.")
     rules = RulesResult.model_validate(report.rules_snapshot)
@@ -84,6 +87,10 @@ def review(request: Request, report_id: str, user: Doctor, db: DB) -> Response:
             "oor": [by[c] for c in rules.out_of_range],
             "considerations": out.doctorOnlyConsiderations if out else [],
             "cons": cons,
+            "advice_status": None
+            if cons is None
+            else gate.advice_status(cons.is_fallback, cons.evaluation_decision, cons.evaluation),
+            "advice_status_text": gate.ADVICE_STATUS_TEXT,
             "advice": _advice_form(out) if out else None,
             "meal_slots": MEAL_SLOTS,
             "lifestyle_order": LIFESTYLE_ORDER,
@@ -96,7 +103,7 @@ def review(request: Request, report_id: str, user: Doctor, db: DB) -> Response:
 
 @router.post("/reports/{report_id}/advice", dependencies=[CSRF])
 async def save_advice(request: Request, report_id: str, user: Doctor, db: DB) -> Response:
-    report = _report(db, report_id)
+    report = _report(db, report_id, user)
     cons = active_consultation(db, report.id)
     if cons is None:
         raise HTTPException(409, "No advice to edit yet.")
@@ -128,7 +135,7 @@ async def save_advice(request: Request, report_id: str, user: Doctor, db: DB) ->
 
 @router.post("/reports/{report_id}/approve", dependencies=[CSRF])
 def approve(report_id: str, user: Doctor, db: DB) -> Response:
-    report = _report(db, report_id)
+    report = _report(db, report_id, user)
     if not user.registration_no:
         return RedirectResponse("/doctor/profile?msg=Add+your+registration+number+first", status_code=303)
     if report.status != ReportStatus.AWAITING_DOCTOR_REVIEW:
@@ -140,7 +147,7 @@ def approve(report_id: str, user: Doctor, db: DB) -> Response:
 
 @router.post("/reports/{report_id}/reopen", dependencies=[CSRF])
 def reopen(report_id: str, user: Doctor, db: DB) -> Response:
-    report = _report(db, report_id)
+    report = _report(db, report_id, user)
     if report.status != ReportStatus.DOCTOR_APPROVED:
         raise HTTPException(409, "Only approved reports can be reopened.")
     report.status, report.approved_at = ReportStatus.AWAITING_DOCTOR_REVIEW, None

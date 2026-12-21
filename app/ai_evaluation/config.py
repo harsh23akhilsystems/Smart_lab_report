@@ -6,7 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import get_settings
 
-EVAL_VERSION = "2.2.0"  # bump on any change to the checks, the scoring or the judge prompt
+EVAL_VERSION = "2.3.0"  # bump on any change to the checks, the scoring or the judge prompt
+# 2.3.0: risk-tiered compact judge payload; critical never regenerated; one targeted rewrite,
+#        re-judged for the rewritten sections only
 # 2.2.0: no rewrite by default (max_regenerations 0)
 # 2.1.0: failed lines repaired in code; sections with medium findings use static text instead of a rewrite
 # 2.0.0: code pre-checks, compact judge payload, regenerate-once gate, medium/low findings logged
@@ -24,12 +26,20 @@ class EvalConfig(BaseModel):
     # What a medium finding does: LOG = approve and log it for weekly prompt tuning (low findings are
     # always logged); HUMAN_REVIEW or FAIL block the advice.
     medium_policy: Literal["LOG", "HUMAN_REVIEW", "FAIL"] = "LOG"
-    # 0 = never rewrite: advice that would need it is held at once (owner's decision 2026-12-16: a rewrite
-    # and a second judge call added about 20 s and were usually held anyway). 1 = rewrite once, then hold.
-    max_regenerations: int = Field(default=0, ge=0, le=1)
+    # 1 = one targeted rewrite of only the failing sections (code-check failures, or high findings tied to a
+    # section), re-checked in code and re-judged for those sections only; still failing → held. Critical
+    # findings and a low patient_safety score are never rewritten: held at once. 0 = hold at once.
+    max_regenerations: int = Field(default=1, ge=0, le=1)
+    # Input tokens per judge call (estimate + actual are logged with the saving; over budget is only logged).
+    judge_input_token_budget: int = Field(default=3500, ge=500)
     version: str = EVAL_VERSION
 
 
 def load_config() -> EvalConfig:
     s = get_settings()
-    return EvalConfig(enabled=s.ai_eval_enabled, judge_model=s.ai_judge_model)
+    return EvalConfig(
+        enabled=s.ai_eval_enabled,
+        judge_model=s.ai_judge_model,
+        max_regenerations=s.ai_eval_max_regenerations,
+        judge_input_token_budget=s.ai_judge_input_token_budget,
+    )

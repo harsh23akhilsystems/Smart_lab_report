@@ -8,32 +8,40 @@ const CONTROL =
 interface FieldProps {
   label: string;
   hint?: ReactNode;
+  /** Shown in place of the hint, in red, and marks the control invalid. */
+  error?: string;
 }
 
-function Field({ label, hint, id, children }: FieldProps & { id: string; children: ReactNode }) {
+const INVALID = " border-alert ring-2 ring-alert/20";
+
+function Field({ label, hint, error, id, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
       {children}
-      {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-600">{hint}</p>}
+      {error ? (
+        <p id={`${id}-hint`} className="mt-1.5 text-xs font-medium text-alert">{error}</p>
+      ) : (
+        hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-600">{hint}</p>
+      )}
     </div>
   );
 }
 
-export function TextField({ label, hint, className, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+export function TextField({ label, hint, error, className, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
-    <Field label={label} hint={hint} id={id}>
-      <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={cx(CONTROL, className)} {...rest} />
+    <Field label={label} hint={hint} error={error} id={id}>
+      <input id={id} aria-describedby={hint || error ? `${id}-hint` : undefined} aria-invalid={error ? true : undefined} className={cx(CONTROL, error && INVALID, className)} {...rest} />
     </Field>
   );
 }
 
-export function TextAreaField({ label, hint, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextAreaField({ label, hint, error, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId();
   return (
-    <Field label={label} hint={hint} id={id}>
-      <textarea id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={cx(CONTROL, className)} {...rest} />
+    <Field label={label} hint={hint} error={error} id={id}>
+      <textarea id={id} aria-describedby={hint || error ? `${id}-hint` : undefined} aria-invalid={error ? true : undefined} className={cx(CONTROL, error && INVALID, className)} {...rest} />
     </Field>
   );
 }
@@ -43,11 +51,11 @@ export interface SelectOption {
   label: string;
 }
 
-export function SelectField({ label, hint, options, className, ...rest }: FieldProps & { options: SelectOption[] } & SelectHTMLAttributes<HTMLSelectElement>) {
+export function SelectField({ label, hint, error, options, className, ...rest }: FieldProps & { options: SelectOption[] } & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
   return (
-    <Field label={label} hint={hint} id={id}>
-      <select id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={cx(CONTROL, className)} {...rest}>
+    <Field label={label} hint={hint} error={error} id={id}>
+      <select id={id} aria-describedby={hint || error ? `${id}-hint` : undefined} aria-invalid={error ? true : undefined} className={cx(CONTROL, error && INVALID, className)} {...rest}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </Field>

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Hospitals · Augastam Lab Report{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+  <h1 class="text-2xl font-bold">Hospitals</h1>
+  <p class="mt-2 text-sm text-slate-600">
+    {% if is_admin %}Every hospital. Check each certificate before marking accreditation verified: only verified, unexpired accreditation prints on reports.
+    {% else %}The hospitals you work for. Changes apply to reports made from now on; reports already made keep their details.{% endif %}
+    To add a hospital, use <a class="font-semibold text-royal hover:underline" href="/">New report → Add your own hospital</a>.
+  </p>
+  {% if msg %}<p class="notice mt-4" role="status">{{ msg }}</p>{% endif %}
+  {% if not rows %}<p class="card mt-6 text-sm text-slate-600">You are not linked to a hospital yet. Ask an admin to add you.</p>{% endif %}
+
+  {% for r in rows %}{% set h = r.h %}
+  <section id="h-{{ h.id }}" class="card mt-6" aria-labelledby="t-{{ h.id }}">
+    <div class="flex flex-wrap items-start gap-4">
+      {% if r.branding.logo_asset_id %}<img src="/hospital-assets/{{ r.branding.logo_asset_id }}" alt="" class="h-14 w-14 rounded-lg object-contain ring-1 ring-slate-200">{% endif %}
+      <div class="min-w-0 flex-1">
+        <h2 id="t-{{ h.id }}" class="text-lg font-semibold">{{ h.name }} {% if h.is_demo %}<span class="ml-1 rounded-full bg-amber/15 px-2 py-0.5 align-middle text-xs font-normal text-amber-900">Demo, fictional</span>{% endif %}</h2>
+        <p class="text-sm text-slate-600">{{ h.address }} · {{ h.phone }} · {{ h.email }}{% if h.website %} · {{ h.website }}{% endif %}</p>
+        {% if r.lab %}<p class="text-sm text-slate-600">Lab: {{ r.lab.name }}{% if r.lab.phone %} · {{ r.lab.phone }}{% endif %}</p>{% endif %}
+      </div>
+    </div>
+
+    <h3 class="mt-5 text-sm font-semibold uppercase tracking-wide text-slate-500">Accreditation</h3>
+    {% if r.accreditations %}
+    <table class="tbl mt-2">
+      <thead><tr><th>Certification</th><th>Certificate no.</th><th>Valid until</th><th>Status</th>{% if is_admin %}<th>Action</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for a in r.accreditations %}
+        {% set expired = a.valid_until and a.valid_until < today %}
+        <tr>
+          <td>{{ a.name }}{% if a.certificate_asset_id %} · <a class="text-royal hover:underline" href="/hospital-assets/{{ a.certificate_asset_id }}">certificate</a>{% endif %}</td>
+          <td><code>{{ a.certificate_no }}</code></td>
+          <td>{{ a.valid_until | date if a.valid_until else "No end date" }}{% if expired %} <span class="text-alert">(expired)</span>{% endif %}</td>
+          <td>
+            {% if a.status.value == "VERIFIED" %}<span class="pill-NORMAL">✓ Verified{% if expired %}, not printed{% endif %}</span>
+            {% elif a.status.value == "REJECTED" %}<span class="pill-HIGH">✕ Rejected</span>
+            {% else %}<span class="pill-UNKNOWN">Self-declared, not verified</span>{% endif %}
+          </td>
+          {% if is_admin %}
+          <td class="whitespace-nowrap">
+            <form method="post" action="/hospitals/{{ h.id }}/accreditations/{{ a.id }}" class="flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              {% if a.status.value != "VERIFIED" %}<button class="btn-secondary !px-3 !py-1.5 text-xs" name="status" value="VERIFIED">Mark verified</button>{% endif %}
+              {% if a.status.value != "REJECTED" %}<button class="btn-secondary !px-3 !py-1.5 text-xs" name="status" value="REJECTED">Reject</button>{% endif %}
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="mt-2 text-sm text-slate-600">No accreditation declared.</p>{% endif %}
+
+    {% if r.can_edit %}
+    <details class="disclosure mt-5 rounded-2xl bg-white/60 p-4 ring-1 ring-slate-200/70">
+      <summary>Edit details and logos</summary>
+      <form method="post" action="/hospitals/{{ h.id }}/edit" enctype="multipart/form-data" class="mt-4 grid gap-4 sm:grid-cols-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div><label class="label" for="n-{{ h.id }}">Hospital name</label><input class="input" id="n-{{ h.id }}" name="name" required maxlength="120" value="{{ h.name }}"></div>
+        <div><label class="label" for="a-{{ h.id }}">Address</label><input class="input" id="a-{{ h.id }}" name="address" required maxlength="300" value="{{ h.address }}"></div>
+        <div><label class="label" for="p-{{ h.id }}">Phone</label><input class="input" id="p-{{ h.id }}" name="phone" required maxlength="20" value="{{ h.phone }}"></div>
+        <div><label class="label" for="e-{{ h.id }}">Email</label><input class="input" id="e-{{ h.id }}" name="email" type="email" required maxlength="200" value="{{ h.email }}"></div>
+        <div><label class="label" for="w-{{ h.id }}">Website</label><input class="input" id="w-{{ h.id }}" name="website" maxlength="200" value="{{ h.website or '' }}"></div>
+        <div><label class="label" for="c-{{ h.id }}">Brand colour</label><input class="input" id="c-{{ h.id }}" name="brandColor" maxlength="7" value="{{ r.branding.brand_color }}" pattern="#[0-9A-Fa-f]{6}"></div>
+        <div><label class="label" for="ln-{{ h.id }}">Lab name</label><input class="input" id="ln-{{ h.id }}" name="labName" required maxlength="120" value="{{ r.lab.name if r.lab else '' }}"></div>
+        <div><label class="label" for="la-{{ h.id }}">Lab address</label><input class="input" id="la-{{ h.id }}" name="labAddress" maxlength="300" value="{{ (r.lab.address if r.lab else '') or '' }}"></div>
+        <div><label class="label" for="lp-{{ h.id }}">Lab phone</label><input class="input" id="lp-{{ h.id }}" name="labPhone" maxlength="20" value="{{ (r.lab.phone if r.lab else '') or '' }}"></div>
+        <div><label class="label" for="le-{{ h.id }}">Lab email</label><input class="input" id="le-{{ h.id }}" name="labEmail" maxlength="200" value="{{ (r.lab.email if r.lab else '') or '' }}"></div>
+        <div><label class="label" for="hl-{{ h.id }}">New hospital logo (PNG/JPG, 2 MB)</label><input id="hl-{{ h.id }}" name="hospitalLogo" type="file" accept="image/png,image/jpeg" class="text-sm"></div>
+        <div><label class="label" for="ll-{{ h.id }}">New lab logo (PNG/JPG, 2 MB)</label><input id="ll-{{ h.id }}" name="labLogo" type="file" accept="image/png,image/jpeg" class="text-sm"></div>
+        <div class="sm:col-span-2"><button class="btn-primary">Save</button></div>
+      </form>
+    </details>
+    {% endif %}
+
+    {% if is_admin %}
+    <h3 class="mt-5 text-sm font-semibold uppercase tracking-wide text-slate-500">Staff and doctors</h3>
+    <ul class="mt-2 space-y-1 text-sm">
+      {% for m in r.members %}
+      <li class="flex items-center justify-between gap-2"><span>{{ m.name }} · {{ m.email }} · {{ m.role.value }}</span>
+        <form method="post" action="/hospitals/{{ h.id }}/members/{{ m.id }}/remove"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-xs font-semibold text-slate-600 hover:text-alert">Remove</button></form></li>
+      {% else %}<li class="text-slate-600">Nobody yet.</li>{% endfor %}
+    </ul>
+    <form method="post" action="/hospitals/{{ h.id }}/members" class="mt-3 flex flex-wrap items-end gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div><label class="label" for="m-{{ h.id }}">Add by email</label><input class="input" id="m-{{ h.id }}" name="email" type="email" required maxlength="200" placeholder="staff@hospital.example"></div>
+      <button class="btn-secondary">Add</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

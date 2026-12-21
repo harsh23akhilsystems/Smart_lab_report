@@ -7,6 +7,10 @@ Pipeline:
   4. header/footer overlay ("Page X of Y") rendered as its own PDF and stamped onto body pages
   5. merge: cover + stamped body + back cover
 
+Printing format (hospitals/print_template.py, in the context as v.tpl and v.layout): the body margins,
+the blank areas kept for a pre-printed letterhead and the cover style come from there. A "none" cover and
+a missing back page shift the page numbers; without a hospital the standard layout is unchanged.
+
 HTML is passed with set_content (CSS inlined), so no network/auth round-trip to our own server.
 
 Performance: a single Playwright browser is launched once and shared across all page renders.
@@ -28,7 +32,22 @@ from app.services.report.sections import BODY_SECTIONS
 from app.web import templates
 
 CSS_PATH = BASE_DIR / "app" / "static" / "css" / "app.css"
-BODY_MARGIN = {"top": "22mm", "bottom": "18mm", "left": "0mm", "right": "0mm"}
+BODY_MARGIN = {"top": "22mm", "bottom": "18mm", "left": "0mm", "right": "0mm"}  # standard layout
+
+
+def body_margin(v: Any) -> dict[str, str]:
+    """Body page margins for the report's printing format (v.layout); the standard ones without it."""
+    lay = getattr(v, "layout", None)
+    if lay is None:
+        return BODY_MARGIN
+    return {
+        "top": f"{lay.margin_top:g}mm",
+        "bottom": f"{lay.margin_bottom:g}mm",
+        "left": "0mm",
+        "right": "0mm",
+    }
+
+
 COVER_MARGIN = {"top": "0", "bottom": "0", "left": "0", "right": "0"}
 _MARKER = re.compile(r"\[\[(?:S(\d{2})|B:([A-Z0-9_]+)|G:([a-z_]+))\]\]")
 
@@ -98,42 +117,51 @@ async def export_pdf(build_ctx: Any) -> bytes:
     independent renders (cover / back cover / body pass 1) concurrently.
     """
     ctx0 = build_ctx(None)
-    cover_html = _render("report/print_cover.html", {**ctx0, "which": "cover"})
-    back_html = _render("report/print_cover.html", {**ctx0, "which": "back"})
+    v = ctx0["v"]
+    tpl = getattr(v, "tpl", None)
+    with_cover = tpl is None or tpl.cover_style != "none"
+    with_back = tpl is None or (tpl.cover_style == "brand" and tpl.show_back_cover)
+    first = 1 if with_cover else 0  # pages before the body
+    margin = body_margin(v)
+    cover_html = _render("report/print_cover.html", {**ctx0, "which": "cover"}) if with_cover else None
+    back_html = _render("report/print_cover.html", {**ctx0, "which": "back"}) if with_back else None
     body1_html = _render("report/print_body.html", ctx0)
+
+    async def _maybe(html: str | None) -> bytes | None:
+        return None if html is None else await _render_pdf(browser, html, margin=None, background=True)
 
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         try:
             # Phase 1: cover, back cover and body pass 1 — all independent, run concurrently.
             cover, back, body1 = await asyncio.gather(
-                _render_pdf(browser, cover_html, margin=None, background=True),
-                _render_pdf(browser, back_html, margin=None, background=True),
-                _render_pdf(browser, body1_html, margin=BODY_MARGIN, background=True),
+                _maybe(cover_html),
+                _maybe(back_html),
+                _render_pdf(browser, body1_html, margin=margin, background=True),
             )
 
-            # Page map from body pass 1 → absolute page = cover (1) + body page.
-            page_map = {k: v + 1 for k, v in section_pages(body1).items()}
+            # Page map from body pass 1 → absolute page = cover (if any) + body page.
+            page_map = {k: n + first for k, n in section_pages(body1).items()}
             ctx = build_ctx(page_map)
             body2_html = _render("report/print_body.html", ctx)
 
             # Phase 2: body pass 2 depends on page_map from pass 1.
-            body = await _render_pdf(browser, body2_html, margin=BODY_MARGIN, background=True)
+            body = await _render_pdf(browser, body2_html, margin=margin, background=True)
             n_body = len(PdfReader(io.BytesIO(body)).pages)
             if n_body != len(PdfReader(io.BytesIO(body1)).pages):
-                page_map = {k: v + 1 for k, v in section_pages(body).items()}
+                page_map = {k: n + first for k, n in section_pages(body).items()}
                 ctx = build_ctx(page_map)
                 body2_html = _render("report/print_body.html", ctx)
-                body = await _render_pdf(browser, body2_html, margin=BODY_MARGIN, background=True)
+                body = await _render_pdf(browser, body2_html, margin=margin, background=True)
                 n_body = len(PdfReader(io.BytesIO(body)).pages)
 
             # Phase 3: overlay depends on final body page count.
-            total = n_body + 2
+            total = n_body + first + (1 if with_back else 0)
             overlay = await _render_pdf(
                 browser,
                 _render(
                     "report/print_overlay.html",
-                    {**ctx, "pages": list(range(2, total)), "total": total},
+                    {**ctx, "pages": list(range(first + 1, first + n_body + 1)), "total": total},
                 ),
                 margin=None,
                 background=False,
@@ -142,13 +170,15 @@ async def export_pdf(build_ctx: Any) -> bytes:
             await browser.close()
 
     writer = PdfWriter()
-    writer.append(PdfReader(io.BytesIO(cover)))
+    if cover is not None:
+        writer.append(PdfReader(io.BytesIO(cover)))
     ov_pages = PdfReader(io.BytesIO(overlay)).pages
     for i, bp in enumerate(PdfReader(io.BytesIO(body)).pages):
         wp = writer.add_page(bp)
         if i < len(ov_pages):
             wp.merge_page(ov_pages[i])
-    writer.append(PdfReader(io.BytesIO(back)))
+    if back is not None:
+        writer.append(PdfReader(io.BytesIO(back)))
     writer.add_metadata(
         {"/Title": f"Smart Lab Report {ctx0['v'].public_ref}", "/Author": "Augastam Lab Report"}
     )

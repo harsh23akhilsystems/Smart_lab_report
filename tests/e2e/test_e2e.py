@@ -145,24 +145,20 @@ def test_upload_to_pdf_and_doctor_approval(server: str) -> None:
         assert "E2E-MED" not in page.content()
         page.screenshot(path=str(OUT / "04-report-web.png"), full_page=True)
 
-        # body view switch (web only): every style keeps the clickable categories; the PDF keeps the hologram
+        # body map: the medical illustration, with every category clickable (no style switch)
         bm = page.locator("#bodymap")
-        for style in ("illustration", "linedrawing"):
-            page.click(f'[data-bm-style="{style}"]')
-            expect(page.locator(f'[data-bm-style="{style}"]')).to_have_attribute("aria-checked", "true")
-            expect(bm).not_to_have_attribute("aria-busy", "true", timeout=60000)
-            assert page.locator(".hb-cat[data-cat]").count() == 14
-            bm.screenshot(path=str(OUT / f"04-bodymap-{style}.png"))
-        page.locator('.hb-cat[data-cat="liver"]').click()  # delegated handlers work on the new figure
+        expect(bm.locator(".bm-illustration")).to_be_visible()
+        assert page.locator("[data-bm-style]").count() == 0
+        assert page.locator(".hb-cat[data-cat]").count() == 14
+        bm.screenshot(path=str(OUT / "04-bodymap.png"))
+        page.locator('.hb-cat[data-cat="liver"]').click()
         expect(page.locator("#bm-panel-liver")).to_be_visible()
         assert "is-active" in (page.locator('.hb-hl[data-hl="liver"]').get_attribute("class") or "")
-        page.reload()  # the choice is remembered
-        expect(page.locator('[data-bm-style="linedrawing"]')).to_have_attribute("aria-checked", "true")
-        page.click('[data-bm-style="hologram"]')
-        expect(page.locator(".hb-figure, .hb-svg").first).to_be_visible()
 
+        page.click("[data-print-dialog]")  # "Choose your report printing format"
+        expect(page.locator("#print-dialog")).to_be_visible()
         with page.expect_download(timeout=120000) as dl:
-            page.click("text=Download PDF")
+            page.click("#print-download-btn")
         pdf = Path(dl.value.path()).read_bytes()
         (OUT / "05-report.pdf").write_bytes(pdf)
         reader = PdfReader(io.BytesIO(pdf))

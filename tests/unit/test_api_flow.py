@@ -192,22 +192,16 @@ def test_other_patient_cannot_see_report(generated: dict[str, Any]) -> None:
     assert c.get(f"/api/v1/reports/{generated['id']}").status_code == 404
 
 
-def test_body_map_style_switch(generated: dict[str, Any]) -> None:
+def test_body_map_is_the_medical_illustration_everywhere(generated: dict[str, Any]) -> None:
     c, rid = generated["client"], generated["id"]
     page = c.get(f"/report/{rid}").text
-    assert 'id="bm-styles"' in page and page.count("data-bm-style=") == 3
-    assert f'data-report-id="{rid}"' in page
-    holo = c.get(f"/report/{rid}/body-map?style=hologram")
-    assert holo.status_code == 200 and holo.headers["cache-control"] == "private, no-store"
-    assert holo.text in page  # the switch's "hologram" is exactly the figure on the page
-    ill = c.get(f"/report/{rid}/body-map?style=illustration").text
-    assert "BodyParts3D" in ill and 'data-cat="' in ill
-    for removed in ("anatomical", "realistic", "statusmap", "regions"):
-        assert c.get(f"/report/{rid}/body-map?style={removed}").status_code == 404
-    assert c.get(f"/report/{rid}/body-map?style=nope").status_code == 404
-    other, _ = _client("p2@test.local")
-    assert other.get(f"/report/{rid}/body-map?style=hologram").status_code == 404
-    assert 'id="bm-styles"' not in c.get(f"/report/{rid}/print").text  # the PDF keeps the hologram only
+    printed = c.get(f"/report/{rid}/print").text
+    for html in (page, printed):  # web and PDF: the same figure, no other style, no switch
+        assert 'class="bm-illustration"' in html and "BodyParts3D" in html
+        assert 'id="bm-styles"' not in html and "data-bm-style" not in html and "hb-float" not in html
+    assert 'data-cat="' in page and 'data-cat="' not in printed  # clickable on the web only
+    for style in ("hologram", "illustration", "linedrawing"):  # the style switch route is gone
+        assert c.get(f"/report/{rid}/body-map?style={style}").status_code == 404
 
 
 def test_patient_cannot_use_doctor_pages(generated: dict[str, Any]) -> None:

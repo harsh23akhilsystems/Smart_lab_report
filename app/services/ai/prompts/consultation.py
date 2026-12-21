@@ -6,7 +6,8 @@ from pydantic import BaseModel
 
 from app.services.ai.schemas import ConsultationInput, ConsultationOutput
 
-PROMPT_VERSION = "2.3.0"  # 2.3.0: no unsupported conditions or deficiencies, no nutrient-to-result claims
+PROMPT_VERSION = "2.4.0"  # 2.4.0: plain writing (no filler, hype words or generic encouragement)
+# 2.3.0: no unsupported conditions or deficiencies, no nutrient-to-result claims
 # 2.2.0: urgency + warning signs, no presumed history, ≤3 causes, no food overclaims
 # 2.1.0: advice in 7 balanced parts, per-part notes, day plan without items
 # 2.0.0: visual diet cards + dish-based 5-meal plan (schema change)
@@ -31,7 +32,13 @@ SYSTEM_PROMPT = (
     "(10) Results are listed as code|value|unit|range|flag (N normal, B borderline, L/H low/high, "
     "CL/CH critical, U unchecked); the flags are final, never call an L, H, CL or CH result normal. "
     "(11) Name a disease or organ problem (e.g. thyroid, diabetes, anaemia, kidney, liver or heart disease), "
-    "also in causes and questions, only when its own test is abnormal or borderline or it is in `problems`."
+    "also in causes and questions, only when its own test is abnormal or borderline or it is in `problems`. "
+    "(12) Write plainly: start with the action or the fact; name the food, activity or time "
+    '(e.g. "a 20-minute walk after dinner"), not vague words like "healthy choices" or '
+    '"a balanced lifestyle". No filler openers or closers ("It is important to", "Remember", '
+    '"Overall", "In conclusion"), no hype words ("journey", "empower", "holistic", "crucial", '
+    '"vital", "unlock", "game-changer", "boost", "optimal") and no generic encouragement '
+    '("Keep up the good work", "You\'ve got this"). Keep the cautious wording of rules (3) and (9).'
 )
 
 # Output notes per top-level key; each parallel part gets only the notes for its own keys (shorter prompt).

@@ -79,9 +79,9 @@ def test_interpretation_sentence(sample_input: RulesInput) -> None:
     by = {r.code: r for r in run_rules(sample_input).results}
     t = translator("en")
     s = interpretation(by["TSH"], t)
-    assert s.startswith("Your TSH (Ultrasensitive) result is above the healthy range")
-    assert "gone up since your last test" in s
-    assert "within the healthy range" in interpretation(by["HDL"], t)
+    assert s.startswith("Above the healthy range")
+    assert "up since your last test" in s
+    assert "Within the healthy range" in interpretation(by["HDL"], t)
 
 
 def test_short_name() -> None:

@@ -148,6 +148,7 @@ def _create_report(db: Session, user: User, d: dict[str, Any]) -> Report:
     report = Report(
         public_ref=new_public_ref(db),
         patient_id=patient.id,
+        hospital_id=d.get("hospital_id"),
         problems=d.get("problems") or [],
         activity_level=d.get("activity", "sedentary"),
         language=d.get("language", "en"),

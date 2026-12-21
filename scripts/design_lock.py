@@ -25,7 +25,8 @@ LOCKED: tuple[str, ...] = (
     "app/services/report/svg_charts.py",  # gauges, scales, charts
     "app/services/report/icons.py",  # icon set + colour identities
     "app/services/report/visuals.py",  # which visual each test type gets
-    "app/services/bodymap/hologram.py",  # hologram body map
+    "app/services/bodymap/stage.py",  # body map stage: icons, links, colours
+    "app/services/bodymap/illustrated.py",  # body map figure: the medical illustration
     "app/services/bodymap/categories.py",  # body-map test categories and positions
     "app/services/pdf/export.py",  # PDF page layout, header/footer, numbering
 )

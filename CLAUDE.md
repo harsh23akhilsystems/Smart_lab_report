@@ -114,6 +114,8 @@ unknown fields refused. Never add model, provider, tokens, prompt version or ups
 - Changing a report section → `report-section` skill. Changing prompt/schema → `ai-consultation` skill.
 - Switching/adding an AI provider or model → `ai-provider` skill. MongoDB storage (`app/db.py`,
   the `smart_lab_report` database, one collection per kind), the `report_trace` collection (`make mongo-sync`), latency traces or timing → `mongodb-tracing` skill.
+- Hospitals, report branding, accreditation and printing formats → `docs/specs/hospitals.md`
+  (`app/services/hospitals/`). Accreditation prints only when an admin verified it; never mark it verified in code.
 - Keep `docs/specs/*` in sync with code in the same change.
 - After each build phase: run `make lint typecheck test`, run the app, summarise what changed.
 
@@ -136,8 +138,8 @@ app/
     rules/           catalog.py, status.py, trends.py, bmi.py, score.py, followup.py, engine.py
     ai/              client.py, providers.py, schemas.py, input_builder.py, postprocess.py, guard.py,
                      doctor_edit.py, fallback.py, usage.py (tokens → ai_usage), prompts/
-    bodymap/         categories.py, hologram.py (default + PDF), styles.py (web body view switch),
-                     anatomy.py + illustrated.py (illustration) + mesh3d.py (line drawing, vedo): real anatomy
+    bodymap/         categories.py, illustrated.py (the medical illustration: the one body map, web + PDF),
+                     stage.py (icons, links, colours), anatomy.py: real anatomy
                      from BodyParts3D in assets/body-models/, built by scripts/build_anatomy.py
     report/          sections.py (fixed order), context.py (patient allow-list), svg_charts.py, generate.py
     quick.py         one-step report: read the upload in memory, keep the values

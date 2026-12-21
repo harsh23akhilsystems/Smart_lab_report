@@ -36,6 +36,11 @@ _GENERIC_PRODUCT = re.compile(
 )
 
 
+# Body physiology, not a medicine: "insulin resistance" explains HbA1c and glucose results. "Insulin" alone,
+# or with a dose, stays blocked.
+_PHYSIOLOGY = re.compile(r"\binsulin\s+(?:resistance|sensitivity)\b", re.I)
+
+
 @lru_cache(maxsize=1)
 def _blocklist() -> re.Pattern[str]:
     terms = [
@@ -49,13 +54,22 @@ def _blocklist() -> re.Pattern[str]:
 
 def has_medicine(text: str) -> bool:
     """True if the text names a medicine, or gives a dose/frequency of a product."""
-    if _blocklist().search(text) or _DOSE.search(text):
+    if _blocklist().search(_PHYSIOLOGY.sub(" ", text)) or _DOSE.search(text):
         return True
     return bool(_FREQ.search(text) and _GENERIC_PRODUCT.search(text))
 
 
+# "drops" as a verb is not a product: "if your sugar drops", "haemoglobin drops after", "drops too low".
+_DROPS_VERB = re.compile(
+    r"\b(?:it|level|levels|sugar|glucose|value|count|pressure|energy|haemoglobin|hemoglobin|weight|"
+    r"temperature|oxygen|potassium|sodium|tsh|hb)\s+(?:often\s+|suddenly\s+)?drops\b"
+    r"|\bdrops\s+(?:too|to|below|under|after|when|if|by|quickly|sharply|suddenly|slowly|further|low|very)\b",
+    re.I,
+)
+
+
 def mentions_product(text: str) -> bool:
-    return bool(_GENERIC_PRODUCT.search(text))
+    return bool(_GENERIC_PRODUCT.search(_DROPS_VERB.sub(" ", text)))
 
 
 def clean_text(text: str) -> tuple[str | None, bool]:

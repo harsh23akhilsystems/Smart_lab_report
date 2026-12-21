@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, ChipGroup, Disclosure, FileDropzone, SelectField, TextAreaField, TextField } from "../../components/ui";
+import { HospitalPicker } from "../hospitals/HospitalPicker";
 import { ProgressPanel } from "./ProgressPanel";
 import { SampleReport } from "./SampleReport";
 import { useQuickReport } from "./useQuickReport";
@@ -10,6 +11,10 @@ export interface QuickReportPageProps {
   aiOn: boolean;
   maxUploadMb: number;
   problems: Record<string, string>;
+  /** Staff and admins: the report is made for one of their hospitals. */
+  pickHospital?: boolean;
+  /** DEMO_MODE: show "See a sample report" (its route exists only in demo mode). */
+  demo?: boolean;
 }
 
 const FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
@@ -26,10 +31,20 @@ const DIETS = [
   { value: "vegan", label: "Vegan" },
 ];
 
-export function QuickReportPage({ csrf, aiOn, maxUploadMb, problems }: QuickReportPageProps) {
+export function QuickReportPage({
+  csrf,
+  aiOn,
+  maxUploadMb,
+  problems,
+  pickHospital = false,
+  demo = false,
+}: QuickReportPageProps) {
   const { phase, submit, fail } = useQuickReport(csrf);
   const [file, setFile] = useState<File | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [hospitalId, setHospitalId] = useState("");
+  const [hospitalCount, setHospitalCount] = useState(0);
+  const [hospitalError, setHospitalError] = useState("");
   const busy = phase.name !== "idle";
   const options = Object.entries(problems)
     .filter(([value]) => value !== "other")
@@ -39,9 +54,15 @@ export function QuickReportPage({ csrf, aiOn, maxUploadMb, problems }: QuickRepo
     e.preventDefault();
     const form = new FormData();
     for (const [key, value] of new FormData(e.currentTarget)) {
+      if (key === "hospital-choice") continue; // the picker's radios; sent once below as hospitalId
       if (typeof value === "string" && value.trim()) form.append(key, value.trim());
     }
     if (!file && !form.has("text")) return fail("Upload a lab report or type at least one value.");
+    if (pickHospital && hospitalCount > 0 && !hospitalId) {
+      setHospitalError("Select the hospital this report is for.");
+      return fail("Select the hospital this report is for.");
+    }
+    if (hospitalId) form.append("hospitalId", hospitalId);
     if (!form.has("consent")) return fail("Please tick the consent box to continue.");
     form.delete("consent");
     if (file) form.append("file", file);
@@ -63,6 +84,18 @@ export function QuickReportPage({ csrf, aiOn, maxUploadMb, problems }: QuickRepo
           {busy && <ProgressPanel phase={phase} aiOn={aiOn} />}
           {/* Hidden, not removed, so nothing typed is lost if the request fails. */}
           <form onSubmit={onSubmit} onChange={(e) => (e.target as HTMLElement).getAttribute("type") !== "file" && fail()} hidden={busy} className="space-y-6 p-5 sm:p-7">
+            {pickHospital && (
+              <HospitalPicker
+                csrf={csrf}
+                value={hospitalId}
+                onLoaded={setHospitalCount}
+                error={hospitalError}
+                onChange={(id) => {
+                  setHospitalId(id);
+                  setHospitalError("");
+                }}
+              />
+            )}
             <FileDropzone
               file={file}
               accept={FILE_TYPES}
@@ -115,7 +148,7 @@ export function QuickReportPage({ csrf, aiOn, maxUploadMb, problems }: QuickRepo
             {!aiOn && <p className="text-xs text-slate-600">AI reading is off. The built-in reader will be used.</p>}
           </form>
         </section>
-        <SampleReport csrf={csrf} />
+        {demo && <SampleReport csrf={csrf} hospitalId={hospitalId} />}
       </div>
     </>
   );

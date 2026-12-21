@@ -1,57 +1,34 @@
 # Spec — Body Map
 
-## Current design: holographic test-category map (2026-12-02)
+## Current design: medical illustration (final, 2026-12-21)
 
-Code: `app/services/bodymap/categories.py` (what), `hologram.py` (draw), `templates/report/sections/05_body_map.html`
-(panels), `static/js/report.js` (interaction).
+The owner chose the medical illustration as the only body map: the web report and the PDF show the same
+figure. The hologram figure, the line drawing and the web style switch were removed.
 
-- **Stage:** dark navy, deterministic neural-network lines and twinkling particles, a glowing cyan holographic body
-  with skeleton and organ outlines, a scan line, and a glowing platform. Male, female or neutral silhouette from
-  `patient.gender` (female adds a hair outline).
+Code: `app/services/bodymap/categories.py` (what), `illustrated.py` (the figure; `render_body_map`),
+`stage.py` (stage, category icons, links, colours), `anatomy.py` (assets),
+`templates/report/sections/05_body_map.html` (panels), `static/js/report.js` (interaction).
+
+- **Stage:** dark navy panel (viewBox 1000 × 760). In the centre, the medical illustration: real anatomy outlines
+  (BodyParts3D, projected from 3D) with shaded skin, skeleton, vessels and organs (custom SVG styled with lxml).
 - **14 test categories** around the body (7 per side): B12, Thyroid, Liver, CBC, Kidney, Urine, Vitamin D |
   Lipid Profile, hs-CRP & Heart Risk, Iron, Glucose, HbA1c, Electrolytes, ESR. Every catalog test belongs to
-  exactly one category (tested), except the "other" group (e.g. prolactin), listed under "Other Tests". Each category has a body anchor and an organ shape.
+  exactly one category, except the "other" group (e.g. prolactin), listed under "Other Tests". Each category
+  links to a real body part (`anatomy.ORGANS`); links end at the anchors in `anchors.json`.
 - **State = real data only:** worst status of the category's tests in this report. Green normal, amber borderline,
-  red outside range, dark red critical, grey "Not in report". A category is red exactly when one of its tests is in
-  `out_of_range` (tested).
-- **Interaction (web):** clicking or pressing Enter on a category icon or chip highlights the organ, brightens its
-  link line and opens its panel. The panel lists each test (status, value, unit, range, a link to the full card) and a
-  **comparison of the last up-to-3 results** (`svg_charts.compare_bars`) when previous results exist. The DB already
-  stores previous results (`LabResult.is_current = False`); the comparison appears automatically.
-  The first abnormal category opens by default.
-- **Print:** static map (animations off) plus panels only for categories that need attention.
-- Wording: "related values"; blood tests do not image organs.
-
-### Body view switch (web only, 2026-12-07)
-
-Code: `bodymap/styles.py` (list + dispatch), `anatomy.py` (real anatomy assets), `illustrated.py` (medical
-illustration), `mesh3d.py` (line drawing), `hologram.render_with_figure`; route `GET /report/{id}/body-map?style=`
-(`routers/pages.py`, same access check as the report, 30/minute, `Cache-Control: private, no-store`); switch in
-`05_body_map.html` + `report.js`.
-
-| Key | Label | Figure | Library |
-|---|---|---|---|
-| `hologram` (default) | Hologram | the approved map above, unchanged; **the PDF always uses it** | — |
-| `illustration` | Medical illustration | real anatomy outlines (BodyParts3D, projected from 3D): shaded skin, skeleton, vessels, organs | custom SVG + lxml (built with trimesh + shapely) |
-| `linedrawing` | Line drawing | clinical line art traced from the real skin, skeleton and organs | vedo (VTK off-screen) |
-
-- Only the body figure changes: icons, chips, link lines, colours, labels and panels are the same in every style
-  (`render_with_figure`); colours come from `STATE_COLOR`. Link targets use the real organs' anchors.
+  red outside range, dark red critical, grey "Not in report". Colours come from `stage.STATE_COLOR`.
 - **Visual honesty:** an organ gets a status colour only when its category was tested; untested organs and context
-  anatomy (skeleton, lungs, stomach, vessels) stay neutral, never natural red.
+  anatomy (skeleton, lungs, stomach, vessels) stay neutral, never natural red. Every colour has a text label.
+- **Interaction (web):** clicking or pressing Enter on a category icon or chip highlights the body part, brightens
+  its link line and opens its panel (each test with status, value, unit, range, a link to the full card, and the
+  last up-to-3 results when previous results exist). The first abnormal category opens by default.
+- **Print / PDF:** the same figure, static (no pulse), without the panels.
 - **Anatomy:** BodyParts3D (© DBCLS, CC BY 4.0), converted once by `scripts/build_anatomy.py` into
-  `assets/body-models/anatomy/` (`.npz` meshes for the skin, skeleton and category organs, already in the 400 × 700
-  frame, + `anchors.json` + `illustration.svg`). No thyroid in BodyParts3D: a two-lobed stand-in is shaped on the
-  trachea. Blood (CBC / Iron) = the arm arteries, where the hologram draws its vessels; Vitamin D = femurs;
-  ESR and CRP = knees (patellae).
-- The credit "Anatomy: BodyParts3D © DBCLS, CC BY 4.0" is drawn in the figure (required by CC BY).
-- The line drawing renders as a transparent PNG (2×) embedded as an SVG `<image>`; locked (one render at a time)
-  and cached per gender/states/model: ~2 s the first time, then instant.
-- Optional own skin model for the line drawing: `assets/body-models/{female,male,body}.{obj,stl,ply,vtk,vtp}`
-  (replaces only the skin outline). See `assets/body-models/README.md`.
-- The browser keeps the page's hologram markup, remembers the last choice (`localStorage`; a removed or unknown
-  choice falls back to the hologram), and arrow keys move the choice (radiogroup). If a style fails to load, the
-  hologram is shown. JS/CSS URLs carry a content hash (`static_url`), so browsers never run a stale `report.js`.
+  `assets/body-models/anatomy/` (`illustration.svg` + `anchors.json`; the `.npz` meshes are build inputs). No
+  thyroid in BodyParts3D: a two-lobed stand-in is shaped on the trachea. Blood (CBC / Iron) = the arm arteries;
+  Vitamin D = femurs; ESR and CRP = knees (patellae). The credit "Anatomy: BodyParts3D © DBCLS, CC BY 4.0" is
+  drawn in the figure (required by CC BY).
+- Wording: "related values"; blood tests do not image organs.
 
 ## Earlier design (superseded)
 

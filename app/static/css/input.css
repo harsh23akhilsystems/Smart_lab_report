@@ -74,10 +74,9 @@
   .pill-CRITICAL { @apply pill bg-critical text-white; }
   .pill-UNKNOWN { @apply pill bg-slate-100 text-slate-700; }
   .val-abnormal { @apply font-bold text-red-700; }
-  /* Detailed results: value colour + a word under it (never colour alone) */
+  /* Detailed results: value colour; the Status column gives the word and icon (never colour alone) */
   .val-normal { @apply font-bold text-green-700; }
   .val-borderline { @apply font-bold text-amber-700; }
-  .val-note { @apply mt-0.5 block whitespace-nowrap text-[10px] font-semibold; }
 
   /* status accents for cards */
   .tone-NORMAL { --tone: var(--color-success); }
@@ -91,7 +90,8 @@
   .tone-soft { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 10%, white), rgb(255 255 255 / .85)); }
   .tone-text { color: color-mix(in srgb, var(--tone) 80%, black); }
 
-  .icon-badge { @apply inline-flex h-11 w-11 flex-none items-center justify-center rounded-2xl text-white; box-shadow: 0 8px 18px -8px rgb(11 31 77 / .5), 0 1px 0 rgb(255 255 255 / .35) inset; }
+  /* Flat, one colour for every badge: colour in the report means status only. */
+  .icon-badge { @apply inline-flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-royal/8 text-royal; }
 
   .section-title { @apply flex flex-wrap items-center gap-3 text-xl font-extrabold text-navy sm:text-2xl; }
   .section-num { @apply text-xs font-bold tracking-widest text-slate-400; }
@@ -118,17 +118,9 @@
 .anim-bar { transform-box: fill-box; transform-origin: left center; animation: bar-grow 1s cubic-bezier(.2,.7,.2,1) both; }
 .anim-marker { animation: marker-drop .7s .4s cubic-bezier(.2,.7,.2,1) both; }
 
-/* Hologram body map */
+/* Body map (medical illustration on a navy stage) */
 .hb-stage { background: #040B22; }
 .hb-svg { max-height: 82vh; margin: 0 auto; }
-.hb-float { animation: hb-float 6s ease-in-out infinite; }
-@keyframes hb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-.hb-scan { animation: hb-scan 5.5s linear infinite; }
-@keyframes hb-scan { from { transform: translateY(0); } to { transform: translateY(740px); } }
-.hb-ring { animation: hb-dash 14s linear infinite; }
-@keyframes hb-dash { to { stroke-dashoffset: -480; } }
-.bm-twinkle { animation: hb-twinkle 4s ease-in-out infinite; }
-@keyframes hb-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .hb-pulse { transform-box: fill-box; transform-origin: center; animation: bm-pulse 2.2s ease-out infinite; }
 .hb-hl { opacity: 0; transition: opacity .3s; pointer-events: none; }
 .hb-hl.is-active { opacity: 1; }
@@ -154,16 +146,28 @@
 .bm-organ.is-active { filter: brightness(1.12) drop-shadow(0 0 6px rgb(255 255 255 / .9)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .anim-ring, .anim-bar, .anim-marker, .hb-float, .hb-scan, .hb-ring, .bm-twinkle, .hb-pulse { animation: none !important; }
-  .hb-scan { display: none; }
+  .reveal, .anim-ring, .anim-bar, .anim-marker, .hb-pulse { animation: none !important; }
   .bm-pulse { display: none; }
   .lift:hover { transform: none; }
 }
+
+/* ── Report look: clean clinical (web report and PDF; other pages keep the glass style) ── */
+body:has(.report-section) { background-image: none; }
+.report-section .card { background: #fff; backdrop-filter: none; box-shadow: none; border: 1px solid var(--color-slate-200); border-radius: .625rem; }
+.report-section .section-title { border-bottom: 1px solid var(--color-slate-300); padding-bottom: .6rem; font-weight: 700; }
+.report-section .section-title > span:nth-child(2) { flex: 1; min-width: 0; }
+.report-section .tbl th { background: transparent; border-bottom: 1.5px solid var(--color-slate-300); color: var(--color-slate-600); font-size: .75rem; letter-spacing: 0; text-transform: none; }
+.report-section .tbl td { border-color: var(--color-slate-200); vertical-align: middle; }
+.report-section .tbl tbody tr:last-child td { border-bottom: 0; }
+.report-section .code-chip { background: transparent; padding-inline: .4rem; font-size: .75rem; }
+.report-section .notice { background: var(--color-slate-50); border-radius: .5rem; --tw-ring-color: var(--color-slate-200); }
 
 /* ── Print / PDF (A4) ── */
 .toc-marker { font-size: 1px; line-height: 1px; color: #fff; position: absolute; }
 @page { size: A4; }
 .print-root { font-size: 14px; }
+/* Smallest text in the PDF: about 8.5 pt */
+.print-doc .text-xs, .print-doc .pill, .print-doc .code-chip, .print-doc .report-section .tbl th, .print-doc [class*="text-[11px]"], .print-doc [class*="text-[10px]"] { font-size: 11.5px; }
 .print-root body { background: #fff; background-image: none; }
 .print-doc { width: 210mm; }
 /* Continuous flow: sections follow each other; cards, charts and tables rows never split. */
@@ -194,6 +198,8 @@
 .print-doc [data-section="followups"] .card,
 .print-doc [data-section="oor_summary"] .card,
 .print-doc [data-section="contents"] .card { break-inside: auto; }
+/* A panel with up to 10 tests stays on one page; only longer ones may continue. */
+.print-doc [data-section="detailed_results"] .card:not(:has(tbody tr:nth-child(11))) { break-inside: avoid; }
 .print-doc [data-section="detailed_results"] .card > div:first-of-type { break-after: avoid; }
 .print-doc li, .print-doc tr { break-inside: avoid; }
 .print-doc .card { backdrop-filter: none; background: #fff; box-shadow: none; border: 1px solid var(--color-slate-200); padding: 14px 16px; }
@@ -206,8 +212,7 @@
 .print-doc table tr, .print-doc .avoid-break { break-inside: avoid; }
 .print-doc thead { display: table-header-group; }
 .print-doc .disclosure > summary::after { content: none; }
-.print-doc .hb-float, .print-doc .hb-ring, .print-doc .bm-twinkle, .print-doc .hb-pulse { animation: none !important; }
-.print-doc .hb-scan, .print-doc .hb-pulse { display: none; }
+.print-doc .hb-pulse { animation: none !important; display: none; }
 .print-doc .hb-svg { max-height: none; }
 .print-doc svg.max-w-md { max-width: 16.5rem; }
 .print-doc svg.max-w-2xl { max-width: 30rem; }
@@ -215,6 +220,9 @@
 .print-doc .h-40 { height: 8.5rem; }
 .print-doc .disclosure { margin-top: .5rem; padding-top: .5rem; }
 .print-doc .text-4xl { font-size: 1.9rem; }
+.print-doc .diet-notes { break-after: avoid; }
+.print-doc [data-section="references"] ol { margin-top: 6px; row-gap: 3px; }
+.print-doc [data-section="followups"] ol > li { margin-block: 0 10px; }
 /* Section 10 diet: 3 cards per row, the 5 meals in one row (A4 width) */
 .print-doc .diet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .print-doc .diet-card { padding: 14px 12px; box-shadow: none; border: 1px solid rgb(11 31 77 / .07); }

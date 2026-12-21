@@ -60,6 +60,8 @@ class WizardDetails(_In):
     problems_other: str | None = Field(default=None, max_length=500)
     current_medicines: str | None = Field(default=None, max_length=1000)
     activity: Literal["sedentary", "light", "moderate", "active"] = "sedentary"
+    # Staff/admin: the hospital the report is made for (checked against the user's hospitals).
+    hospital_id: str | None = Field(default=None, max_length=32)
 
     @field_validator(
         "phone",
@@ -69,6 +71,7 @@ class WizardDetails(_In):
         "package_name",
         "problems_other",
         "current_medicines",
+        "hospital_id",
         mode="before",
     )
     @classmethod

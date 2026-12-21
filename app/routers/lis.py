@@ -14,6 +14,7 @@ from app.limiter import limiter
 from app.models import Role, User
 from app.security import CSRF, DB, require_role
 from app.services import lis_browser
+from app.services.hospitals.service import hospitals_for
 from app.services.latency_trace import collect
 from app.web import templates
 
@@ -30,13 +31,14 @@ def _back(q: str = "", page: int = 1) -> str:
 
 @router.get("/lis", response_class=HTMLResponse)
 @limiter.limit("60/minute")  # every view reads the organization database
-def lis_page(request: Request, user: Viewer, q: str = "", page: int = 1) -> Response:
+def lis_page(request: Request, user: Viewer, db: DB, q: str = "", page: int = 1) -> Response:
     data = lis_browser.browse(q, page)
     states = lis_browser.order_states([r.order_id for r in data.rows]) if data.rows else {}
     ctx = {
         "data": data,
         "states": states,
         "can_generate": user.role in (Role.STAFF, Role.ADMIN),
+        "hospitals": hospitals_for(db, user),
         "last_sync": lis_browser.last_sync(),
         "sync_minutes": get_etl_config().sync_minutes,
         "flash": request.session.pop(FLASH, None),
@@ -53,10 +55,11 @@ def generate_from_lis(
     db: DB,
     q: Annotated[str, Form(max_length=64)] = "",
     page: Annotated[int, Form(ge=1, le=10_000)] = 1,
+    hospital_id: Annotated[str, Form(alias="hospitalId", max_length=32)] = "",
 ) -> Response:
     try:
         with collect("generate"):
-            report_id = lis_browser.generate_for_order(db, user, order_id)
+            report_id = lis_browser.generate_for_order(db, user, order_id, hospital_id=hospital_id or None)
     except lis_browser.LisGenerateError as e:
         request.session[FLASH] = {"kind": "alert", "text": str(e)}
         return RedirectResponse(_back(q, page), status_code=303)

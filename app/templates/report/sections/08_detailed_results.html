@@ -11,7 +11,7 @@
     </div>
     <div class="mt-4">{{ v.group_visuals[g] }}</div>
     <details class="disclosure mt-3 border-t border-slate-200/70 pt-3" {% if v.mode == "print" %}open{% endif %}>
-      <summary>{{ t("panel.values") }}</summary>
+      <summary{% if v.mode == "print" %} class="hidden"{% endif %}>{{ t("panel.values") }}</summary>
       <div class="mt-2 overflow-x-auto">
       <table class="tbl">
         <thead><tr><th>{{ t("table.test") }}</th><th>{{ t("table.result") }}</th><th>{{ t("table.unit") }}</th><th>{{ t("table.range") }}</th><th>{{ t("table.status") }}</th></tr></thead>
@@ -19,9 +19,9 @@
         {% for r in rs %}{% set bad = r.status in OUT_OF_RANGE %}
           <tr><td class="font-medium text-navy">{{ r.display_name }}</td>
             {% set st = r.status.value %}
-            <td>{% if st == "NORMAL" %}<span class="val-normal">{{ value(r) }}</span><span class="val-note text-green-700"><span aria-hidden="true">✓ </span>{{ t("status.NORMAL") }}</span>
-              {%- elif bad %}<span class="val-abnormal">{{ value(r) }}</span><span class="val-note text-red-700"><span aria-hidden="true">{{ "↑ " if st == "HIGH" else ("↓ " if st == "LOW" else "‼ ") }}</span>{{ t("band.attention") }}</span>
-              {%- elif st == "BORDERLINE" %}<span class="val-borderline">{{ value(r) }}</span><span class="val-note text-amber-700"><span aria-hidden="true">⚠ </span>{{ t("status.BORDERLINE") }}</span>
+            <td>{% if st == "NORMAL" %}<span class="val-normal">{{ value(r) }}</span>
+              {%- elif bad %}<span class="val-abnormal">{{ value(r) }}</span>
+              {%- elif st == "BORDERLINE" %}<span class="val-borderline">{{ value(r) }}</span>
               {%- else %}<span class="font-semibold">{{ value(r) }}</span>{% endif %}</td>
             <td class="text-slate-600">{{ r.unit }}</td>
             <td class="whitespace-nowrap text-slate-600">{{ fmt_range(r.ref_low, r.ref_high) }}{% if r.range_source == "report" %}<span class="ml-1 text-[10px] text-slate-400">({{ t("range_source.report") }})</span>{% endif %}</td>

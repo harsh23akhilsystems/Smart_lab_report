@@ -218,7 +218,9 @@ class LisGenerateError(Exception):
     """Safe message for the page."""
 
 
-def generate_for_order(db: Any, user: Any, order_id: str, *, cfg: EtlConfig | None = None) -> str:
+def generate_for_order(
+    db: Any, user: Any, order_id: str, *, cfg: EtlConfig | None = None, hospital_id: str | None = None
+) -> str:
     """Import the LIS order (if needed), confirm its values and generate the Smart Report. Returns the
     project report id. An already generated report is returned as is (never regenerated here)."""
     from app.etl.pipeline import import_order
@@ -245,6 +247,14 @@ def generate_for_order(db: Any, user: Any, order_id: str, *, cfg: EtlConfig | No
         raise LisGenerateError("The order could not be imported.")
     if report.rules_snapshot is not None:
         return report_id  # already generated
+    from app.services.hospitals.service import HospitalNotFound, hospital_for_new_report
+
+    try:
+        chosen = hospital_for_new_report(db, user, hospital_id)
+    except HospitalNotFound:
+        raise LisGenerateError("This hospital was not found.") from None
+    if chosen is not None:
+        report.hospital_id = chosen
     if report.status == ReportStatus.EXTRACTED:
         rows = [r for r in db.find(LabResult, report_id=report_id) if r.is_current and not r.confirmed]
         for r in rows:

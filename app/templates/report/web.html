@@ -5,7 +5,7 @@
   <span class="pill-{{ 'NORMAL' if v.status == 'DOCTOR_APPROVED' else 'BORDERLINE' }}">{{ t("status_report." ~ v.status) }}</span>
   <div class="ml-auto flex flex-wrap gap-2">
     <a class="btn-secondary" href="?lang={{ 'en' if lang == 'hi' else 'hi' }}" lang="{{ 'en' if lang == 'hi' else 'hi' }}">{{ "English" if lang == "hi" else "हिन्दी" }}</a>
-    <a class="btn-primary" href="/report/{{ v.report_id }}/download?lang={{ lang }}">⬇ {{ t("ui.download_pdf") }}</a>
+    <a class="btn-primary" href="/report/{{ v.report_id }}/download?lang={{ lang }}" data-print-dialog>⬇ {{ t("ui.download_pdf") }}</a>
     {% if can_regenerate %}
     <form method="post" action="/api/reports/{{ v.report_id }}/regenerate-advice" data-confirm="{{ t('ui.regenerate_confirm') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-secondary">↻ {{ t("ui.regenerate") }}</button></form>
@@ -23,5 +23,6 @@
 <form class="no-print mt-8 text-right" method="post" action="/api/reports/{{ v.report_id }}/delete" data-confirm="{{ t('ui.delete_confirm') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-danger">{{ t("ui.delete") }}</button></form>
 {% endif %}
+{% include "partials/print_dialog.html" %}
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('js/common.js') }}" defer></script><script src="{{ static_url('js/report.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('js/common.js') }}" defer></script><script src="{{ static_url('js/report.js') }}" defer></script><script src="{{ static_url('js/print_dialog.js') }}" defer></script>{% endblock %}

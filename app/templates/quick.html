@@ -4,7 +4,7 @@
 {% block content %}
 {% if react_ui %}
 {# React screen: frontend/src/features/quick-report (build: make ui). Without the build, the form below is used. #}
-<script type="application/json" id="quick-props">{{ {"aiOn": ai_on, "maxUploadMb": max_upload_mb, "problems": problems} | tojson }}</script>
+<script type="application/json" id="quick-props">{{ {"aiOn": ai_on, "maxUploadMb": max_upload_mb, "problems": problems, "pickHospital": pick_hospital, "demo": demo} | tojson }}</script>
 <div id="quick-root" class="min-h-[40rem]"><noscript><p class="notice">Please turn on JavaScript to create a report.</p></noscript></div>
 {% else %}
 <div class="relative overflow-hidden rounded-[2rem] px-6 py-10 text-white shadow-2xl sm:px-10" style="background:radial-gradient(40rem 26rem at 100% 0%, rgb(6 182 212 / .45), transparent 60%), radial-gradient(34rem 24rem at 0% 100%, rgb(124 58 237 / .45), transparent 60%), linear-gradient(135deg, var(--color-ink), var(--color-navy) 55%, var(--color-royal))">
@@ -20,6 +20,16 @@
 </div>
 
 <form id="quick" class="card mt-6" novalidate>
+  {% if pick_hospital %}
+  <div class="mb-6 max-w-xl">
+    <label class="label" for="q-hospital">Select hospital for report generation</label>
+    <select class="input" id="q-hospital" required>
+      {% if hospitals | length != 1 %}<option value="">{{ "Select hospital…" if hospitals else "No hospital yet: standard branding" }}</option>{% endif %}
+      {% for h in hospitals %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}
+    </select>
+    <p class="mt-1 text-xs text-slate-500">The report prints this hospital's name, logo and lab details. Accreditation shows only after an admin verifies it.</p>
+  </div>
+  {% endif %}
   <div class="grid gap-6 lg:grid-cols-2">
     <div>
       <p class="label">Upload a lab report</p>

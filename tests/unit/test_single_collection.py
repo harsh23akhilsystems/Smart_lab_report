@@ -13,6 +13,13 @@ KINDS = {
     "report_trace",
     "etl_imports",  # organization import ledger (restored ETL)
     "etl_runs",  # organization import run summaries
+    # multi-hospital branding (docs/specs/hospitals.md)
+    "hospitals",
+    "hospital_labs",
+    "hospital_branding",
+    "hospital_accreditations",
+    "hospital_assets",
+    "report_templates",
 }
 
 

@@ -1,4 +1,4 @@
-"""Inline SVG icon set (stroke icons, 24×24, Lucide-style) + visual identity per body system / section.
+"""Inline SVG icon set (stroke icons, 24×24, Lucide-style) + icon per body system / section.
 
 Inline so the PDF renders offline and the CSP stays strict. Icons are decorative (aria-hidden);
 every use sits next to a text label.
@@ -50,57 +50,56 @@ def icon(name: str, cls: str = "h-5 w-5") -> Markup:
     )
 
 
-# Body-system identity: (icon, gradient-from, gradient-to). Gradients are decorative only.
-GROUP_STYLE: dict[str, tuple[str, str, str]] = {
-    "lipid": ("heart", "#F43F5E", "#FB923C"),
-    "cardiac_risk": ("activity", "#E11D48", "#F472B6"),
-    "thyroid": ("thyroid", "#7C3AED", "#A78BFA"),
-    "diabetes": ("flame", "#F59E0B", "#F97316"),
-    "liver": ("liver", "#B45309", "#F59E0B"),
-    "kidney": ("kidney", "#0EA5E9", "#22D3EE"),
-    "electrolytes": ("zap", "#0891B2", "#2DD4BF"),
-    "cbc": ("droplet", "#DC2626", "#F87171"),
-    "iron": ("shield", "#475569", "#94A3B8"),
-    "vitamins": ("sun", "#EAB308", "#F97316"),
-    "inflammation": ("flame", "#EA580C", "#FB7185"),
-    "urine": ("tube", "#0D9488", "#5EEAD4"),
-    "other": ("flask", "#1456A8", "#06B6D4"),
-    "general": ("sparkles", "#1456A8", "#06B6D4"),
+# Body-system identity: the icon. Every badge has the same flat colour (.icon-badge), so colour means status only.
+GROUP_STYLE: dict[str, str] = {
+    "lipid": "heart",
+    "cardiac_risk": "activity",
+    "thyroid": "thyroid",
+    "diabetes": "flame",
+    "liver": "liver",
+    "kidney": "kidney",
+    "electrolytes": "zap",
+    "cbc": "droplet",
+    "iron": "shield",
+    "vitamins": "sun",
+    "inflammation": "flame",
+    "urine": "tube",
+    "other": "flask",
+    "general": "sparkles",
 }
 
-SECTION_STYLE: dict[str, tuple[str, str, str]] = {
-    "how_to_read": ("book", "#1456A8", "#06B6D4"),
-    "contents": ("list", "#334155", "#64748B"),
-    "overview": ("layers", "#1456A8", "#7C3AED"),
-    "body_map": ("body", "#0EA5E9", "#7C3AED"),
-    "oor_summary": ("alert", "#E5484D", "#F59E0B"),
-    "oor_details": ("target", "#E11D48", "#7C3AED"),
-    "detailed_results": ("flask", "#0F766E", "#06B6D4"),
-    "weight": ("gauge", "#0891B2", "#22C55E"),
-    "diet": ("utensils", "#16A34A", "#84CC16"),
-    "nutrients": ("leaf", "#0D9488", "#84CC16"),
-    "eat_avoid": ("apple", "#DC2626", "#F59E0B"),
-    "lifestyle": ("activity", "#7C3AED", "#EC4899"),
-    "prescription": ("stethoscope", "#0B1F4D", "#1456A8"),
-    "followups": ("calendar", "#1456A8", "#0EA5E9"),
-    "references": ("book", "#475569", "#94A3B8"),
-    "disclaimer": ("info", "#475569", "#94A3B8"),
+SECTION_STYLE: dict[str, str] = {
+    "how_to_read": "book",
+    "contents": "list",
+    "overview": "layers",
+    "body_map": "body",
+    "oor_summary": "alert",
+    "oor_details": "target",
+    "detailed_results": "flask",
+    "weight": "gauge",
+    "diet": "utensils",
+    "nutrients": "leaf",
+    "eat_avoid": "apple",
+    "lifestyle": "activity",
+    "prescription": "stethoscope",
+    "followups": "calendar",
+    "references": "book",
+    "disclaimer": "info",
 }
 
-LIFESTYLE_STYLE: dict[str, tuple[str, str, str]] = {
-    "activity": ("activity", "#16A34A", "#22D3EE"),
-    "sleep": ("moon", "#4F46E5", "#7C3AED"),
-    "stress": ("sparkles", "#DB2777", "#F472B6"),
-    "hydration": ("droplet", "#0284C7", "#22D3EE"),
-    "sunlight": ("sun", "#EAB308", "#F97316"),
-    "habits": ("check", "#0F766E", "#14B8A6"),
+LIFESTYLE_STYLE: dict[str, str] = {
+    "activity": "activity",
+    "sleep": "moon",
+    "stress": "sparkles",
+    "hydration": "droplet",
+    "sunlight": "sun",
+    "habits": "check",
 }
 
 
-def badge(style: tuple[str, str, str], cls: str = "icon-badge", icon_cls: str = "h-5 w-5") -> Markup:
-    name, a, b = style
+def badge(name: str, cls: str = "icon-badge", icon_cls: str = "h-5 w-5") -> Markup:
     return Markup(  # noqa: S704 — static, trusted markup
-        f'<span class="{cls}" style="background:linear-gradient(135deg,{a},{b})">{icon(name, icon_cls)}</span>'
+        f'<span class="{cls}">{icon(name, icon_cls)}</span>'
     )
 
 
@@ -109,11 +108,11 @@ def group_badge(group: str, cls: str = "icon-badge", icon_cls: str = "h-5 w-5") 
 
 
 def section_badge(key: str, cls: str = "icon-badge", icon_cls: str = "h-5 w-5") -> Markup:
-    return badge(SECTION_STYLE.get(key, ("info", "#1456A8", "#06B6D4")), cls, icon_cls)
+    return badge(SECTION_STYLE.get(key, "info"), cls, icon_cls)
 
 
 def lifestyle_badge(cat: str) -> Markup:
-    return badge(LIFESTYLE_STYLE.get(cat, ("check", "#1456A8", "#06B6D4")))
+    return badge(LIFESTYLE_STYLE.get(cat, "check"))
 
 
 def icon_paths(name: str) -> str:

@@ -6,6 +6,754 @@ info:
     unknown request fields are refused. High, low and critical are calculated by the server.'
   version: v1
 paths:
+  /api/v1/hospitals:
+    get:
+      summary: List Hospitals
+      description: 'The hospitals this user may make reports for (patients: none).'
+      operationId: list_hospitals_api_v1_hospitals_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalList_'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+    post:
+      summary: Create Hospital
+      description: 'Add a hospital. Accreditation is saved as self-declared; an admin verifies it before any report
+
+        shows it. The creator becomes a member of the hospital.'
+      operationId: create_hospital_api_v1_hospitals_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_create_hospital_api_v1_hospitals_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+  /api/v1/hospitals/{hospital_id}:
+    get:
+      summary: Get Hospital
+      operationId: get_hospital_api_v1_hospitals__hospital_id__get
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+    put:
+      summary: Update Hospital
+      description: Edit details. Reports already generated keep the details they were made with.
+      operationId: update_hospital_api_v1_hospitals__hospital_id__put
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HospitalDetails'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/hospitals/{hospital_id}/logo:
+    post:
+      summary: Upload Logo
+      operationId: upload_logo_api_v1_hospitals__hospital_id__logo_post
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_logo_api_v1_hospitals__hospital_id__logo_post'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/hospitals/{hospital_id}/accreditations:
+    post:
+      summary: Add Accreditation
+      description: Added as self-declared, whoever adds it.
+      operationId: add_accreditation_api_v1_hospitals__hospital_id__accreditations_post
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_add_accreditation_api_v1_hospitals__hospital_id__accreditations_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/hospitals/{hospital_id}/accreditations/{accreditation_id}/status:
+    post:
+      summary: Set Accreditation Status
+      description: 'Admins only: mark accreditation as verified (after checking the certificate) or rejected.'
+      operationId: set_accreditation_status_api_v1_hospitals__hospital_id__accreditations__accreditation_id__status_post
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      - name: accreditation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Accreditation Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccreditationStatusIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_HospitalOut_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/hospitals/{hospital_id}/print-template:
+    get:
+      summary: Get Print Template
+      operationId: get_print_template_api_v1_hospitals__hospital_id__print_template_get
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_PrintTemplate_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+    put:
+      summary: Save Print Template
+      operationId: save_print_template_api_v1_hospitals__hospital_id__print_template_put
+      parameters:
+      - name: hospital_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Hospital Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrintRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_PrintTemplate_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/reports/{report_id}/print-preview:
+    post:
+      summary: Print Preview
+      description: The first pages of the PDF in this format; the download that follows reuses the same PDF.
+      operationId: print_preview_api_v1_reports__report_id__print_preview_post
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrintRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_PrintPreview_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
+  /api/v1/reports/{report_id}/print-link:
+    post:
+      summary: Print Link
+      description: A signed 5-minute download link for the PDF in this format.
+      operationId: print_link_api_v1_reports__report_id__print_link_post
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Sending the same request again within an hour returns the first answer.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrintRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success_PrintLink_'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Bad Request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failure'
+          description: Too Many Requests
   /api/v1/quick-report:
     post:
       summary: Quick Report
@@ -1130,6 +1878,66 @@ paths:
           pattern: ^[A-Za-z0-9_-]{8,128}$
 components:
   schemas:
+    AccreditationOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        kind:
+          type: string
+          title: Kind
+        name:
+          type: string
+          title: Name
+        certificateNo:
+          type: string
+          title: Certificateno
+        validUntil:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Validuntil
+        status:
+          type: string
+          enum:
+          - SELF_DECLARED
+          - VERIFIED
+          - REJECTED
+          title: Status
+        printed:
+          type: boolean
+          title: Printed
+        hasCertificate:
+          type: boolean
+          title: Hascertificate
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      - certificateNo
+      - validUntil
+      - status
+      - printed
+      - hasCertificate
+      title: AccreditationOut
+      description: '`status` says what may be claimed: only VERIFIED (by an admin) and unexpired is printed on reports.'
+    AccreditationStatusIn:
+      properties:
+        status:
+          type: string
+          enum:
+          - SELF_DECLARED
+          - VERIFIED
+          - REJECTED
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      title: AccreditationStatusIn
     ActivityChecks:
       properties:
         formatValid:
@@ -1363,6 +2171,112 @@ components:
       - group
       - qualitative
       title: Analyte
+    Body_add_accreditation_api_v1_hospitals__hospital_id__accreditations_post:
+      properties:
+        kind:
+          type: string
+          maxLength: 10
+          title: Kind
+        certificateNo:
+          type: string
+          maxLength: 60
+          title: Certificateno
+        name:
+          type: string
+          maxLength: 80
+          title: Name
+          default: ''
+        validUntil:
+          type: string
+          maxLength: 10
+          title: Validuntil
+          default: ''
+        certificate:
+          anyOf:
+          - type: string
+            contentMediaType: application/octet-stream
+          - type: 'null'
+          title: Certificate
+      type: object
+      required:
+      - kind
+      - certificateNo
+      title: Body_add_accreditation_api_v1_hospitals__hospital_id__accreditations_post
+    Body_create_hospital_api_v1_hospitals_post:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          title: Name
+          default: ''
+        address:
+          type: string
+          maxLength: 300
+          title: Address
+          default: ''
+        phone:
+          type: string
+          maxLength: 20
+          title: Phone
+          default: ''
+        email:
+          type: string
+          maxLength: 200
+          title: Email
+          default: ''
+        website:
+          type: string
+          maxLength: 200
+          title: Website
+          default: ''
+        labName:
+          type: string
+          maxLength: 120
+          title: Labname
+          default: ''
+        labAddress:
+          type: string
+          maxLength: 300
+          title: Labaddress
+          default: ''
+        labPhone:
+          type: string
+          maxLength: 20
+          title: Labphone
+          default: ''
+        labEmail:
+          type: string
+          maxLength: 200
+          title: Labemail
+          default: ''
+        brandColor:
+          type: string
+          maxLength: 7
+          title: Brandcolor
+          default: ''
+        noAccreditation:
+          type: boolean
+          title: Noaccreditation
+          default: false
+        accreditations:
+          type: string
+          maxLength: 5000
+          title: Accreditations
+          default: '[]'
+        hospitalLogo:
+          anyOf:
+          - type: string
+            contentMediaType: application/octet-stream
+          - type: 'null'
+          title: Hospitallogo
+        labLogo:
+          anyOf:
+          - type: string
+            contentMediaType: application/octet-stream
+          - type: 'null'
+          title: Lablogo
+      type: object
+      title: Body_create_hospital_api_v1_hospitals_post
     Body_quick_report_api_v1_quick_report_post:
       properties:
         file:
@@ -1419,6 +2333,11 @@ components:
             type: array
           - type: 'null'
           title: Problems
+        hospitalId:
+          type: string
+          maxLength: 32
+          title: Hospitalid
+          default: ''
       type: object
       title: Body_quick_report_api_v1_quick_report_post
     Body_upload_file_api_v1_reports__report_id__upload_post:
@@ -1441,6 +2360,21 @@ components:
       required:
       - file
       title: Body_upload_file_api_v1_reports__report_id__upload_post
+    Body_upload_logo_api_v1_hospitals__hospital_id__logo_post:
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+        kind:
+          type: string
+          pattern: ^(hospital|lab)$
+          title: Kind
+          default: hospital
+      type: object
+      required:
+      - file
+      title: Body_upload_logo_api_v1_hospitals__hospital_id__logo_post
     Catalog:
       properties:
         analytes:
@@ -1705,6 +2639,221 @@ components:
       - item
       - reason
       title: FoodItem
+    HospitalDetails:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Name
+        address:
+          type: string
+          maxLength: 300
+          minLength: 5
+          title: Address
+        phone:
+          type: string
+          maxLength: 20
+          title: Phone
+        email:
+          type: string
+          maxLength: 200
+          title: Email
+        website:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Website
+        labName:
+          type: string
+          maxLength: 120
+          minLength: 2
+          title: Labname
+        labAddress:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Labaddress
+        labPhone:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Labphone
+        labEmail:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Labemail
+        brandColor:
+          anyOf:
+          - type: string
+            maxLength: 7
+          - type: 'null'
+          title: Brandcolor
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - address
+      - phone
+      - email
+      - labName
+      title: HospitalDetails
+    HospitalList:
+      properties:
+        hospitals:
+          items:
+            $ref: '#/components/schemas/HospitalSummary'
+          type: array
+          title: Hospitals
+        canAdd:
+          type: boolean
+          title: Canadd
+      additionalProperties: false
+      type: object
+      required:
+      - hospitals
+      - canAdd
+      title: HospitalList
+    HospitalOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        address:
+          type: string
+          title: Address
+        phone:
+          type: string
+          title: Phone
+        email:
+          type: string
+          title: Email
+        website:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Website
+        brandColor:
+          type: string
+          title: Brandcolor
+        logoUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Logourl
+        isDemo:
+          type: boolean
+          title: Isdemo
+        canEdit:
+          type: boolean
+          title: Canedit
+        lab:
+          anyOf:
+          - $ref: '#/components/schemas/LabOut'
+          - type: 'null'
+        accreditations:
+          items:
+            $ref: '#/components/schemas/AccreditationOut'
+          type: array
+          title: Accreditations
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - address
+      - phone
+      - email
+      - website
+      - brandColor
+      - logoUrl
+      - isDemo
+      - canEdit
+      - lab
+      - accreditations
+      title: HospitalOut
+    HospitalSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        labName:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Labname
+        cityLine:
+          type: string
+          title: Cityline
+        logoUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Logourl
+        isDemo:
+          type: boolean
+          title: Isdemo
+        accreditations:
+          items:
+            $ref: '#/components/schemas/AccreditationOut'
+          type: array
+          title: Accreditations
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - labName
+      - cityLine
+      - logoUrl
+      - isDemo
+      - accreditations
+      title: HospitalSummary
+    LabOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Address
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phone
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        logoUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Logourl
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - address
+      - phone
+      - email
+      - logoUrl
+      title: LabOut
     LifestyleTip:
       properties:
         category:
@@ -1882,6 +3031,151 @@ components:
       - age
       - gender
       title: PatientSummary
+    PrintLink:
+      properties:
+        url:
+          type: string
+          title: Url
+      additionalProperties: false
+      type: object
+      required:
+      - url
+      title: PrintLink
+    PrintPreview:
+      properties:
+        pages:
+          items:
+            type: string
+          type: array
+          title: Pages
+        pageCount:
+          type: integer
+          title: Pagecount
+      additionalProperties: false
+      type: object
+      required:
+      - pages
+      - pageCount
+      title: PrintPreview
+      description: 'The first pages of the PDF as it would be downloaded and its page count. `pages` are image paths
+
+        on this server, valid for a few minutes and for this user only.'
+    PrintRequest:
+      properties:
+        kind:
+          type: string
+          enum:
+          - letterhead
+          - plain
+          - custom
+          title: Kind
+          default: plain
+        settings:
+          additionalProperties: true
+          type: object
+          maxProperties: 20
+          title: Settings
+        saveAsPreferred:
+          type: boolean
+          title: Saveaspreferred
+          default: false
+      additionalProperties: false
+      type: object
+      title: PrintRequest
+      description: 'A printing format: the preset `kind`, plus the custom settings (letterhead and plain take only
+
+        margins and notes; see print_template.resolve).'
+    PrintTemplate:
+      properties:
+        kind:
+          type: string
+          enum:
+          - letterhead
+          - plain
+          - custom
+          title: Kind
+          default: plain
+        showHospitalLogo:
+          type: boolean
+          title: Showhospitallogo
+          default: true
+        showLabLogo:
+          type: boolean
+          title: Showlablogo
+          default: false
+        showHospitalName:
+          type: boolean
+          title: Showhospitalname
+          default: true
+        showLabName:
+          type: boolean
+          title: Showlabname
+          default: true
+        showAccreditation:
+          type: boolean
+          title: Showaccreditation
+          default: true
+        showContact:
+          type: boolean
+          title: Showcontact
+          default: true
+        coverStyle:
+          type: string
+          enum:
+          - brand
+          - white
+          - none
+          title: Coverstyle
+          default: brand
+        showBackCover:
+          type: boolean
+          title: Showbackcover
+          default: true
+        topMm:
+          type: number
+          maximum: 90.0
+          minimum: 5.0
+          title: Topmm
+          default: 7
+        bottomMm:
+          type: number
+          maximum: 60.0
+          minimum: 5.0
+          title: Bottommm
+          default: 6
+        sideMm:
+          type: number
+          maximum: 30.0
+          minimum: 8.0
+          title: Sidemm
+          default: 14
+        logoHeightMm:
+          type: number
+          maximum: 30.0
+          minimum: 8.0
+          title: Logoheightmm
+          default: 12
+        logoAlign:
+          type: string
+          enum:
+          - left
+          - center
+          - right
+          title: Logoalign
+          default: left
+        headerNote:
+          type: string
+          maxLength: 120
+          title: Headernote
+          default: ''
+        footerNote:
+          type: string
+          maxLength: 160
+          title: Footernote
+          default: ''
+      additionalProperties: false
+      type: object
+      title: PrintTemplate
     Problem:
       properties:
         code:
@@ -2050,6 +3344,11 @@ components:
         activity:
           type: string
           title: Activity
+        hospitalId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Hospitalid
       additionalProperties: false
       type: object
       required:
@@ -2599,6 +3898,121 @@ components:
       - data
       - meta
       title: Success[Catalog]
+    Success_HospitalList_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/HospitalList'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[HospitalList]
+    Success_HospitalOut_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/HospitalOut'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[HospitalOut]
+    Success_PrintLink_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/PrintLink'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[PrintLink]
+    Success_PrintPreview_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/PrintPreview'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[PrintPreview]
+    Success_PrintTemplate_:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+          examples:
+          - req_8f2c1a9e0b7d4c11
+        status:
+          type: string
+          const: success
+          title: Status
+          default: success
+        data:
+          $ref: '#/components/schemas/PrintTemplate'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      type: object
+      required:
+      - requestId
+      - data
+      - meta
+      title: Success[PrintTemplate]
     Success_Problems_:
       properties:
         requestId:
@@ -3008,6 +4422,12 @@ components:
           - active
           title: Activity
           default: sedentary
+        hospitalId:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Hospitalid
       additionalProperties: false
       type: object
       required:

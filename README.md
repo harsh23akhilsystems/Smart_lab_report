@@ -33,7 +33,12 @@ make dev                     # http://localhost:8000
 Open this folder in VS Code and press **Ctrl+Shift+B**. The task *Run Augastam* (`.vscode/tasks.json`) builds the CSS,
 starts the server (MongoDB must be running; indexes are created on start) and opens http://localhost:8000. Stop it with Ctrl+C in the task terminal.
 
-### Demo: any lab report → Smart Lab Report (`DEMO_MODE=true`)
+### Home screen: any lab report → Smart Lab Report
+
+`/` opens the React upload screen (`frontend/`, built by `make ui`, and inside the Docker image by its `ui` stage)
+in every mode; there is no landing page. Signed out, `/` goes straight to sign-in (`AUTH_DISABLED=true` in development
+skips it). `/?mode=wizard` opens the step-by-step wizard; `DEMO_MODE=true` adds the "See a sample report" button.
+The Docker image builds React, the page CSS and Chromium (PDF export) itself, so it serves the same screens as local.
 
 The home page is a single screen. **Upload a PDF or photo from any lab, or type values** (e.g. `TSH 13.4`,
 `Total cholesterol 302`, one per line), then click **Generate Smart Lab Report**.

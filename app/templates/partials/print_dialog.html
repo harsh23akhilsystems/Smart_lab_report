@@ -1,0 +1,79 @@
+{#- "Choose your report printing format" (report.js opens it from the Download button; without JavaScript
+    the button is a plain link that prints the hospital's preferred format). Values are bounded again on the
+    server (hospitals/print_template.py). -#}
+{% set P = print_prefs %}
+{% macro num(name, label, lo, hi, value, step=1) -%}
+<label class="block text-sm"><span class="label">{{ label }}</span>
+  <input class="input" type="number" name="{{ name }}" min="{{ lo }}" max="{{ hi }}" step="{{ step }}" value="{{ value | round(1) }}" inputmode="decimal">
+  <span class="mt-1 block text-xs text-slate-500">{{ t("print.range", a=lo, b=hi) }}</span></label>
+{%- endmacro %}
+{% macro check(name, label, on) -%}
+<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="{{ name }}" class="size-4 accent-royal" {{ "checked" if on }}> {{ label }}</label>
+{%- endmacro %}
+<dialog id="print-dialog" class="no-print m-auto max-h-[94vh] w-[min(64rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-0 shadow-2xl backdrop:bg-navy/50" aria-labelledby="print-title"
+  data-report="{{ v.report_id }}" data-lang="{{ lang }}">
+  <form id="print-form" class="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_20rem]" novalidate>
+    <div class="space-y-5">
+      <div>
+        <h2 id="print-title" class="text-xl font-extrabold text-navy">{{ t("print.title") }}</h2>
+        <p class="mt-1 text-sm text-slate-600">{{ t("print.intro") }}</p>
+        {% if not v.brand %}<p class="mt-2 text-xs text-slate-500">{{ t("print.no_hospital") }}</p>{% endif %}
+      </div>
+      <fieldset class="grid gap-3 sm:grid-cols-3">
+        <legend class="sr-only">{{ t("print.title") }}</legend>
+        {% for kind, letter in (("letterhead", "A"), ("plain", "B"), ("custom", "C")) %}
+        <label class="print-kind flex cursor-pointer flex-col rounded-xl bg-white p-4 ring-1 ring-slate-200 transition has-[:checked]:bg-royal/5 has-[:checked]:ring-2 has-[:checked]:ring-royal">
+          <span class="flex items-center gap-2"><input type="radio" name="kind" value="{{ kind }}" class="size-4 accent-royal" {{ "checked" if P.kind == kind }}>
+            <span class="font-heading text-sm font-bold text-navy">{{ letter }} · {{ t("print." ~ kind) }}</span></span>
+          <span class="mt-2 text-xs text-slate-600">{{ t("print." ~ kind ~ "_hint") }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+
+      <div data-for="letterhead custom" class="grid gap-4 sm:grid-cols-3">
+        {{ num("topMm", t("print.top"), 5, 90, P.top_mm) }}
+        {{ num("bottomMm", t("print.bottom"), 5, 60, P.bottom_mm) }}
+        {{ num("sideMm", t("print.side"), 8, 30, P.side_mm) }}
+      </div>
+
+      <div data-for="custom" class="space-y-4">
+        <fieldset><legend class="label">{{ t("print.show") }}</legend>
+          <div class="grid gap-2 sm:grid-cols-3">
+            {{ check("showHospitalLogo", t("print.hospital_logo"), P.show_hospital_logo) }}
+            {{ check("showLabLogo", t("print.lab_logo"), P.show_lab_logo) }}
+            {{ check("showHospitalName", t("print.hospital_name"), P.show_hospital_name) }}
+            {{ check("showLabName", t("print.lab_name"), P.show_lab_name) }}
+            {{ check("showAccreditation", t("print.accreditation"), P.show_accreditation) }}
+            {{ check("showContact", t("print.contact"), P.show_contact) }}
+          </div>
+        </fieldset>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <label class="block text-sm"><span class="label">{{ t("print.cover") }}</span>
+            <select class="input" name="coverStyle">{% for c in ("brand", "white", "none") %}<option value="{{ c }}" {{ "selected" if P.cover_style == c }}>{{ t("print.cover_" ~ c) }}</option>{% endfor %}</select></label>
+          {{ num("logoHeightMm", t("print.logo_size"), 8, 30, P.logo_height_mm) }}
+          <label class="block text-sm"><span class="label">{{ t("print.align") }}</span>
+            <select class="input" name="logoAlign">{% for a in ("left", "center", "right") %}<option value="{{ a }}" {{ "selected" if P.logo_align == a }}>{{ t("print.align_" ~ a) }}</option>{% endfor %}</select></label>
+        </div>
+        {{ check("showBackCover", t("print.back_cover"), P.show_back_cover) }}
+      </div>
+
+      <div data-for="letterhead plain custom" class="grid gap-4 sm:grid-cols-2">
+        <label class="block text-sm"><span class="label">{{ t("print.header_note") }}</span><input class="input" name="headerNote" maxlength="120" value="{{ P.header_note }}"></label>
+        <label class="block text-sm"><span class="label">{{ t("print.footer_note") }}</span><input class="input" name="footerNote" maxlength="160" value="{{ P.footer_note }}"></label>
+      </div>
+
+      {% if can_save_print %}{{ check("saveAsPreferred", t("print.save"), false) }}{% endif %}
+      <p id="print-error" class="notice-alert hidden" role="alert"></p>
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="btn-secondary" data-close>{{ t("print.cancel") }}</button>
+        <button type="button" class="btn-secondary" id="print-preview-btn">{{ t("print.preview") }}</button>
+        <button type="submit" class="btn-primary" id="print-download-btn">⬇ {{ t("print.download") }}</button>
+      </div>
+    </div>
+    <aside aria-live="polite" class="min-h-48 rounded-xl bg-canvas p-3 ring-1 ring-slate-200">
+      <p id="print-status" class="text-center text-xs text-slate-600"></p>
+      <div id="print-pages" class="mt-2 grid grid-cols-2 gap-2"></div>
+    </aside>
+  </form>
+  <template id="print-msgs" data-previewing="{{ t('print.previewing') }}" data-downloading="{{ t('print.downloading') }}" data-error="{{ t('print.error') }}" data-pages="{{ t('print.pages', n='{n}') }}"></template>
+</dialog>

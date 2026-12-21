@@ -18,7 +18,7 @@ from app.config import BASE_DIR, get_settings
 from app.db import SessionLocal, ensure_indexes
 from app.limiter import limiter
 from app.logging_setup import setup_logging
-from app.routers import admin, auth, doctor, lis, pages, reports_api
+from app.routers import admin, auth, doctor, hospitals_api, lis, pages, reports_api
 from app.services.rules.catalog import load_catalog
 from app.theme_preview import router as theme_preview_router
 from app.theme_preview import theme_preview_middleware
@@ -45,6 +45,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
         with SessionLocal() as db:
             ensure_local_users(db)
+    if settings.demo_mode and settings.is_dev:  # ten fictional hospitals to try the branding with
+        from app.services.hospitals.demo import seed_demo_hospitals
+        from app.services.local_users import local_users
+
+        with SessionLocal() as db:
+            seed_demo_hospitals(db, members=local_users(db))
     from app.etl import scheduler  # automatic LIS sync when ORG_SYNC_MINUTES > 0
 
     scheduler.start()
@@ -93,6 +99,8 @@ async def security_headers(request: Request, call_next: Callable[[Request], Awai
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")
 app.include_router(auth.router)
 app.include_router(pages.router)
+app.include_router(hospitals_api.router)  # before reports_api: its catch-all route must stay last
+app.include_router(hospitals_api.assets_router)
 app.include_router(reports_api.router)
 app.include_router(doctor.router)
 app.include_router(admin.router)
