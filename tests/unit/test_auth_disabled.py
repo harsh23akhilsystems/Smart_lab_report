@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings, get_settings
-from app.db import SessionLocal
+from app.core.config import Settings, get_settings
+from app.core.db import SessionLocal
 from app.main import app
-from app.routers import pages
+from app.routers.pages import reports as pages
 from app.services.local_users import ensure_local_users
 
 

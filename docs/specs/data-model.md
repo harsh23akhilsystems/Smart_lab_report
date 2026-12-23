@@ -1,8 +1,8 @@
 # Spec — Data Model
 
 MongoDB is the only database (`MONGODB_URL` / `MONGODB_DB`). Models are keyword-only dataclasses in
-`app/models/__init__.py`, one kind each (`@model("reports")`) in the database `smart_lab_report`, one collection per kind
-(`app/connections/app_db.py`). `app/db.py` maps them to documents (`_id` = the model's `id`, a 32-char hex UUID;
+`src/app/models/__init__.py`, one kind each (`@model("reports")`) in the database `smart_lab_report`, one collection per kind
+(`src/app/core/connections/app_db.py`). `src/app/core/db.py` maps them to documents (`_id` = the model's `id`, a 32-char hex UUID;
 enums stored as their value; `date` as ISO text; timestamps UTC) and provides the session: changes stay in memory
 until `commit()`, reads see the session's own unsaved changes, one Python object per document per session, links
 (`report.patient`, `report.results`, …) read through the session in insertion order (`_seq`).
@@ -70,10 +70,10 @@ id, report_id, output (JSON `ConsultationOutput`), input_hash (sha256 of de-iden
 is_fallback, guard_triggered, doctor_edited, is_active, created_at. At most one active row per report.
 
 ### `ai_activity`
-id, report_id, record (JSON `ActivityRecord`, `app/api/schemas.py`), created_at. One row per AI step (advice
+id, report_id, record (JSON `ActivityRecord`, `src/app/routers/api/schemas.py`), created_at. One row per AI step (advice
 generation, quality review) for the staff "Request & Response" panel: our own typed input, the checked result, two
 checks and a simple error. Built field by field, never from the provider's request or answer. Blocked advice is not
-stored. Deleted with the report. Reports without rows get them rebuilt on reading (`app/services/ai/activity.py`).
+stored. Deleted with the report. Reports without rows get them rebuilt on reading (`src/app/services/ai/monitoring/activity.py`).
 
 ### `ai_usage`
 id, report_id? (kept after the report is deleted, so tokens stay counted),
@@ -99,5 +99,5 @@ to all their reports.
 
 - No migrations: add the field with a default to the model; documents saved before simply get that default
   when loaded. Renaming or removing a field needs a one-off script that updates the documents.
-- A new query pattern used often → add an index in `app/db.py` `ensure_indexes()`.
+- A new query pattern used often → add an index in `src/app/core/db.py` `ensure_indexes()`.
 - Update this doc in the same change.

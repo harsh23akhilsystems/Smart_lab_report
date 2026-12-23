@@ -1,9 +1,9 @@
 # Spec — Rules Engine
 
-Code: `app/services/rules/`. Pure, deterministic functions with no I/O, no randomness and no clock reads
+Code: `src/app/services/rules/`. Pure, deterministic functions with no I/O, no randomness and no clock reads
 (the report date is passed in). The output is a `RulesResult` Pydantic model stored on `Report.rules_snapshot`.
 
-## 1. Analyte catalog (`app/data/analytes.json`)
+## 1. Analyte catalog (`src/app/data/analytes.json`)
 
 ```jsonc
 {
@@ -30,7 +30,7 @@ Code: `app/services/rules/`. Pure, deterministic functions with no I/O, no rando
 }
 ```
 
-Authored in `scripts/build_catalog.py` (compact, reviewable) → generated `app/data/analytes.json` (runtime source of truth).
+Authored in `scripts/build_catalog.py` (compact, reviewable) → generated `src/app/data/analytes.json` (runtime source of truth).
 Loaded and validated once at startup (`catalog.py`, Pydantic). An invalid catalog fails app startup and
 `make test`. Required seed: full CBC, HbA1c, fasting glucose, lipid profile (TC, TG, HDL, LDL, VLDL,
 non-HDL), liver (AST, ALT, AST:ALT, GGT, ALP, bilirubin T/D/I, total protein, albumin, globulin, A:G),
@@ -79,7 +79,7 @@ Evaluated in this order for a numeric value `v` with range `[lo, hi]`:
 
 ### 3b. Urgency (`urgency.py`)
 
-`routine | see_doctor_soon | urgent` from `app/data/urgency_rules.json` (all conditions of a rule must hold;
+`routine | see_doctor_soon | urgent` from `src/app/data/urgency_rules.json` (all conditions of a rule must hold;
 `op`/`value` in the catalog unit, or `status`); any CRITICAL result → urgent; the highest level wins. Rules carry
 warning-sign keys; the patient text for both lines is in the same file (en, hi).
 

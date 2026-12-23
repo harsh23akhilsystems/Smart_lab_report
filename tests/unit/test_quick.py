@@ -10,13 +10,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.db import SessionLocal
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.security import hash_password
 from app.main import app
 from app.models import Report, ResultSource, Role, User
-from app.routers import pages
-from app.security import hash_password
-from app.services.ai.extract_values import ai_extract
+from app.routers.pages import reports as pages
+from app.services.ai.reading.extract_values import ai_extract
 from app.services.quick import QuickError, build_quick_report, typed_lines
 
 REPORTS = Path(__file__).parents[1] / "fixtures" / "reports"
@@ -319,7 +319,7 @@ def test_ai_reader_skips_parsed_codes_and_caches() -> None:
 
 
 def test_same_input_reuses_advice_only_for_the_same_patient(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai import service
+    from app.services.ai.advice import service
 
     payload: dict[str, Any] = {}
     calls = {"n": 0}

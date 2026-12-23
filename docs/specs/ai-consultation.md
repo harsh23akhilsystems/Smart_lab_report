@@ -1,6 +1,6 @@
 # Spec — AI Consultation (Anthropic Claude)
 
-Code: `app/services/ai/`. The AI writes **consultation text only**. It never produces numbers, flags,
+Code: `src/app/services/ai/`. The AI writes **consultation text only**. It never produces numbers, flags,
 layout or medicines.
 
 ## 1. Configuration
@@ -40,7 +40,7 @@ layout or medicines.
 calculated in code (N normal, B borderline, L/H low/high, CL/CH critical, U unchecked). `normalSummary` holds
 only NORMAL results: an UNKNOWN result (unrecognised unit, implausible value) goes to `unverified` and is never
 presented as normal. **Urgency** (`routine | see_doctor_soon | urgent`) comes from
-`app/services/rules/urgency.py` and the configurable rules in `app/data/urgency_rules.json` (e.g. platelets
+`src/app/services/rules/urgency.py` and the configurable rules in `src/app/data/urgency_rules.json` (e.g. platelets
 < 100, WBC < 4 with high CRP; any CRITICAL → urgent). When it is not routine, postprocess guarantees two habits
 tips (doctor-visit line and warning signs, code-owned text from the same file) and replaces hard exercise.
 
@@ -81,7 +81,7 @@ non-doctor-edited advice (`_shared_advice`); "Regenerate advice" always calls th
 (`extract_values.py`) is told which codes the built-in parser already read (their values win) and caches
 its reading in memory by hash of the de-identified text, skip list and model.
 
-**Timing logs.** `perf.stage` lines (`app/services/timing.py`) give the duration of each stage:
+**Timing logs.** `perf.stage` lines (`src/app/services/timing.py`) give the duration of each stage:
 `quick.read_file`, `quick.parse`, `quick.ai_extract`, `report.rules`, `report.consultation`,
 `ai.postprocess_guard`, `quick.generate_report`, `quick.total`, `pdf.export`; `ai.consultation` gives
 `parts_ms` per part. Only names, durations and counts are logged, never content.
@@ -172,7 +172,7 @@ A report **always** generates. Fallback text is pre-reviewed static content (per
 ## 6. Medicine guard (`guard.py`)
 
 Runs over every **patient-facing** string (everything except `doctorOnlyConsiderations`):
-- Blocklist (`app/data/medicine_blocklist.txt`): common generic and brand drug names (levothyroxine, thyronorm,
+- Blocklist (`src/app/data/medicine_blocklist.txt`): common generic and brand drug names (levothyroxine, thyronorm,
   eltroxin, metformin, atorvastatin, rosuvastatin, statin, insulin, glimepiride, telmisartan, amlodipine,
   aspirin, …) plus supplement-dose phrases.
 - Dose regex: `\b\d+(\.\d+)?\s?(mg|mcg|µg|ug|iu|units?|tablets?|tabs?|capsules?|caps?|sachets?)\b`.
@@ -213,7 +213,7 @@ Clients add each response to their `UsageMeter` (per thread); `call_json` return
 and calls `save()`. Totals also go on the latency trace (`ai_tokens_<purpose>`) and, via `make mongo-sync`,
 on each `report_trace` document (`ai_tokens`). `make ai-usage [DAYS=30]` prints totals per model and purpose.
 
-## 11. Independent evaluation before the patient sees it (`app/ai_evaluation/`)
+## 11. Independent evaluation before the patient sees it (`src/app/services/ai/evaluation/`)
 
 Every AI-written advice is checked by a separate evaluator before it is saved for the patient. Only an
 approved advice (decision `PASS`) is used. Anything else is replaced by the reviewed static fallback, and the

@@ -1,29 +1,29 @@
 ---
 name: mongodb-tracing
-description: Use when changing MongoDB storage (app/db.py, the smart_lab_report collection, kinds), the report_trace view or the latency traces - scripts/mongo_sync.py (make mongo-sync), app/services/latency_trace.py, app/services/timing.py (stage/note), trace fields (tenant_id, facility_id, model, status, latency_ms, error), or when adding timing to a new route or pipeline step. Keeps traces free of patient data and the report_trace view from ever touching the app collections.
+description: Use when changing MongoDB storage (src/app/core/db.py, the smart_lab_report collection, kinds), the report_trace view or the latency traces - scripts/mongo_sync.py (make mongo-sync), src/app/services/latency_trace.py, src/app/services/timing.py (stage/note), trace fields (tenant_id, facility_id, model, status, latency_ms, error), or when adding timing to a new route or pipeline step. Keeps traces free of patient data and the report_trace view from ever touching the app collections.
 ---
 
 # MongoDB data, report_trace view and latency traces
 
-MongoDB is the app's **only database** (`app/db.py`): the database **`smart_lab_report`**, with one collection per kind
+MongoDB is the app's **only database** (`src/app/core/db.py`): the database **`smart_lab_report`**, with one collection per kind
 (users, patients, reports, lab_results, consultations, ai_usage, report_trace). Uploaded files are never stored
 (only the values read from them). On top of that, **`report_trace`** is the readable view for MongoDB Compass:
 one document per report (`_id` = report id) with patient basics, values, counts, AI token totals (`ai_tokens`,
 from `ai_usage`), advice facts, a timeline and a `latency` list of every traced request. Requests that never made
 a report go to the one document `_id = "requests-without-report"`. There are no other derived kinds (the report
 ETL, prescriptions, audit log and file kinds were removed, see `docs/specs/data-model.md`). Do not add view kinds.
-Data changes go through the session (`app/db.py`), never raw writes from request code.
+Data changes go through the session (`src/app/core/db.py`), never raw writes from request code.
 
 | Piece | File | Writes |
 |---|---|---|
-| Settings | `app/config.py` (`mongodb_url`, `mongodb_db`, `latency_trace`, `tenant_id`, `facility_id`) | from `.env.local` |
-| Connections | `app/connections/app_db.py` (the database, one collection per kind) | one shared MongoClient per URL |
-| Step timer | `app/services/timing.py` (`stage()`, `note()`) | `perf.stage` log + the active trace |
-| Request trace | `app/services/latency_trace.py` (`collect()`, `save_update()`) | pushes into `report_trace.<report>.latency` live (+ `slowest_request_s`), background thread |
+| Settings | `src/app/core/config.py` (`mongodb_url`, `mongodb_db`, `latency_trace`, `tenant_id`, `facility_id`) | from `.env.local` |
+| Connections | `src/app/core/connections/app_db.py` (the database, one collection per kind) | one shared MongoClient per URL |
+| Step timer | `src/app/services/timing.py` (`stage()`, `note()`) | `perf.stage` log + the active trace |
+| Request trace | `src/app/services/latency_trace.py` (`collect()`, `save_update()`) | pushes into `report_trace.<report>.latency` live (+ `slowest_request_s`), background thread |
 | Report view | `scripts/mongo_sync.py` (`make mongo-sync`) | rebuilds `report_trace` from the app collections (all fields except `latency` / `slowest_request_s`); reads every other collection, never changes it |
 
-Traced requests: `quick_report`, `generate`, `regenerate_advice` (`app/routers/reports_api.py`), `pdf_export`
-(`app/routers/pages.py`). Trace fields: `tenant_id`, `facility_id`, `kind`, `status` (success / fallback /
+Traced requests: `quick_report`, `generate`, `regenerate_advice` (`src/app/routers/api/v1/reports.py`), `pdf_export`
+(`src/app/routers/pages/reports.py`). Trace fields: `tenant_id`, `facility_id`, `kind`, `status` (success / fallback /
 error), `model`, `latency_ms`, `error`, `stages`, `ms_by_stage`, `ai` (part latencies, cache hits, AI error types).
 
 ## Rules

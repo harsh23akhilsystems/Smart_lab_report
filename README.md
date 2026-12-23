@@ -43,14 +43,14 @@ The Docker image builds React, the page CSS and Chromium (PDF export) itself, so
 The home page is a single screen. **Upload a PDF or photo from any lab, or type values** (e.g. `TSH 13.4`,
 `Total cholesterol 302`, one per line), then click **Generate Smart Lab Report**.
 
-- **AI reads the data** (`app/services/ai/extract_values.py`, Anthropic Claude) from any report layout and maps each test to
+- **AI reads the data** (`src/app/services/ai/reading/extract_values.py`, Anthropic Claude) from any report layout and maps each test to
   the catalog. Guards: personal details are removed before the AI call; a value is kept only if that number
   appears in the report; unknown tests are dropped.
 - The **built-in reader always runs too**. AI only fills in tests it missed, so the demo works without a key.
   Add `ANTHROPIC_API_KEY` to `.env.local` to turn AI reading on (the page shows "AI reading: on").
 - **The report format never changes.** Status, ranges, trends, visuals and layout come from the rules engine and
   the fixed template; AI also writes the diet and lifestyle text, as before.
-- Missing "About you" details fall back to the demo patient (`DEMO_PATIENT` in `app/services/demo.py`).
+- Missing "About you" details fall back to the demo patient (`DEMO_PATIENT` in `src/app/services/demo.py`).
 - `/?mode=wizard` opens the step-by-step wizard, where you can review every value before generating.
 
 ### No sign-in in development (`AUTH_DISABLED=true`)

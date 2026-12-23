@@ -9,13 +9,13 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.config import Settings, get_settings
-from app.db import SessionLocal
+from app.core.config import Settings, get_settings
+from app.core.db import SessionLocal
 from app.main import app
 from app.models import Role, User
-from app.routers import pages
-from app.services.ai import inspector
-from app.services.ai.client import call_json
+from app.routers.pages import reports as pages
+from app.services.ai.monitoring import inspector
+from app.services.ai.providers.client import call_json
 from app.services.local_users import ensure_local_users
 
 
@@ -127,8 +127,8 @@ def test_panel_and_route_for_staff_only(inspector_on: None, monkeypatch: pytest.
 
 def test_rebuilds_requests_when_memory_is_empty(inspector_on: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """After a restart/reload the boxes still show each request (rebuilt exactly) and the saved advice."""
-    from app.services.ai.inspector_rebuild import rebuilt_calls
-    from app.services.ai.service import active_consultation
+    from app.services.ai.advice.service import active_consultation
+    from app.services.ai.monitoring.inspector_rebuild import rebuilt_calls
 
     s = get_settings()
     monkeypatch.setattr(s, "auth_disabled", True)
@@ -169,8 +169,8 @@ def _chat(handler: Any) -> Any:
     import httpx2 as httpx
     from anthropic import Anthropic
 
-    from app.services.ai.anthropic_chat import AnthropicChat
-    from app.services.ai.usage import UsageMeter
+    from app.services.ai.monitoring.usage import UsageMeter
+    from app.services.ai.providers.anthropic_chat import AnthropicChat
 
     chat = object.__new__(AnthropicChat)
     chat._client = Anthropic(

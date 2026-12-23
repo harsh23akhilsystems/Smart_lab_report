@@ -36,7 +36,7 @@ DRAFT ──upload──▶ EXTRACTED ──generate──▶ GENERATED ──(a
 3. **AI clinical considerations** panel, labelled with a badge: **"AI-generated, for clinician review only"**. Read-only.
 4. **Advice editor:** diet principles, meal plan, eat/avoid and lifestyle tips are editable. Saving creates a new
    active `Consultation` with `doctor_edited=True`. Form parsing, the medicine-guard warnings and the changed-field
-   list live in `app/services/ai/doctor_edit.py`; the route only saves.
+   list live in `src/app/services/ai/advice/doctor_edit.py`; the route only saves.
 5. **Approve:** confirmation → stores `approved_at` and the doctor's name and registration number on the profile
    → status `DOCTOR_APPROVED`. The patient report then shows **Consultation: Yes**.
    **Reopen** clears `approved_at` → **Consultation: No** until approved again.

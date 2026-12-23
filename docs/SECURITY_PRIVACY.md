@@ -30,7 +30,7 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
    Inline *styles* are allowed (server-rendered SVG uses `style="fill:var(--color-…)"`); inline *scripts* are not.
    Page data for scripts is passed via `<script type="application/json">` with Jinja `tojson`.
 10. **CSRF:** token on all state-changing requests made with the browser session. Requests with `X-API-Key` need none: they never use the session.
-11. **API responses:** allowlisted models only (`app/api/schemas.py`). Model, provider, token counts, prompt version, upstream ids, stack traces and paths never leave the server; `tests/unit/test_api_contract.py` checks every endpoint. Unknown routes answer like real ones (401 signed out, 404 signed in). CORS is off unless `CORS_ORIGINS` lists sites. API keys are stored only as SHA-256 hashes (`API_KEYS`).
+11. **API responses:** allowlisted models only (`src/app/routers/api/schemas.py`). Model, provider, token counts, prompt version, upstream ids, stack traces and paths never leave the server; `tests/unit/test_api_contract.py` checks every endpoint. Unknown routes answer like real ones (401 signed out, 404 signed in). CORS is off unless `CORS_ORIGINS` lists sites. API keys are stored only as SHA-256 hashes (`API_KEYS`).
 11a. **Logging:** phone numbers, emails and the patient names of the current request are masked, query strings are dropped. Structured logs with request ID, user ID, route, status and latency. **Never** log report contents, extracted text, AI prompts or outputs, file names, patient names or secrets. Error tracebacks are scrubbed of local variables.
 12. **API inspector (development only):** with `AI_INSPECTOR` =true (off by default), the report page
     has a right-side drawer showing each AI call's real HTTP exchange, live while it runs: method, endpoint, request
@@ -41,7 +41,7 @@ limitation, minimisation, erasure) and HIPAA-style safeguards.
     stored. With real sign-in only staff, doctors and admins see it (a response can hold doctor-only notes).
     Production refuses to start with it on.
 12a. **"Request & Response" panel (all environments, staff and admin only):** a separate, allowlisted record of each AI
-    step (`app/services/ai/activity.py`). No provider, usage or instruction details; the patient's name, phone numbers and
+    step (`src/app/services/ai/monitoring/activity.py`). No provider, usage or instruction details; the patient's name, phone numbers and
     emails are masked; a word that names our internals is shown as `[hidden]`. Deleted with the report.
 12b. **Hospitals (`specs/hospitals.md`):** staff and doctors see only reports of their own hospitals (and
     reports made without a hospital); a hospital or report outside their scope answers 404. Only admins

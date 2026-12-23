@@ -44,6 +44,7 @@ def server() -> Iterator[str]:
         "LATENCY_TRACE": "false",
         "ANTHROPIC_API_KEY": "",  # e2e never calls the real AI
         "APP_BASE_URL": f"http://127.0.0.1:{port}",
+        "PYTHONPATH": str(ROOT / "src"),
     }
     py = sys.executable
     subprocess.run([py, "-m", "app.cli.seed"], cwd=ROOT, env=env, check=True, capture_output=True)

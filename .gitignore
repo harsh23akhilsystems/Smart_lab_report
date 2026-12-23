@@ -17,8 +17,8 @@ __pycache__/
 generated_pdfs/
 
 # Build output
-app/static/css/app.css
-app/static/react/
+src/app/static/css/app.css
+src/app/static/react/
 node_modules/
 
 # Test artifacts

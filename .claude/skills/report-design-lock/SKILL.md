@@ -17,23 +17,23 @@ design change, and approving it means running `make design-lock-update`.
 
 | Locked | Defines |
 |---|---|
-| `app/static/css/input.css` | Colours, glass cards, fonts, spacing, animations, print/PDF rules |
-| `app/templates/report/**` | All 17 section templates, web + PDF wrappers, cover, contents, header/footer |
-| `app/templates/partials/macros.html`, `logo.html` | Status pills, trend arrows, empty states, logo |
-| `app/services/report/sections.py` | The 17 sections and their order (contents is section 2) |
-| `app/services/report/svg_charts.py` | Zone scale, nutrient tank, lipid profile, thyroid gauges, panel dots, trend, 3-result compare, BMI gauge |
-| `app/services/report/icons.py` | Icon set and colour identity of each body system and section |
-| `app/services/report/visuals.py` | Which visual each test type gets |
-| `app/services/bodymap/stage.py`, `illustrated.py`, `categories.py` | Body map (medical illustration), 14 categories, positions, colours |
-| `app/services/pdf/export.py` | A4 layout, covers, header/footer, "Page X of Y", contents page numbers |
+| `src/app/static/css/input.css` | Colours, glass cards, fonts, spacing, animations, print/PDF rules |
+| `src/app/templates/report/**` | All 17 section templates, web + PDF wrappers, cover, contents, header/footer |
+| `src/app/templates/partials/macros.html`, `logo.html` | Status pills, trend arrows, empty states, logo |
+| `src/app/services/report/sections.py` | The 17 sections and their order (contents is section 2) |
+| `src/app/services/report/svg_charts.py` | Zone scale, nutrient tank, lipid profile, thyroid gauges, panel dots, trend, 3-result compare, BMI gauge |
+| `src/app/services/report/icons.py` | Icon set and colour identity of each body system and section |
+| `src/app/services/report/visuals.py` | Which visual each test type gets |
+| `src/app/services/bodymap/stage.py`, `illustrated.py`, `categories.py` | Body map (medical illustration), 14 categories, positions, colours |
+| `src/app/services/pdf/export.py` | A4 layout, covers, header/footer, "Page X of Y", contents page numbers |
 
 ## What is free to change (no approval needed)
 
-Everything that produces **data** for the design: extraction and OCR (`app/services/extraction/`), the AI
-reader and advice (`app/services/ai/`, prompts, models via `ANTHROPIC_MODEL`), the analyte catalog
-(`app/data/analytes.json` via `scripts/build_catalog.py`), the rules engine (`app/services/rules/`), the quick
+Everything that produces **data** for the design: extraction and OCR (`src/app/services/extraction/`), the AI
+reader and advice (`src/app/services/ai/`, prompts, models via `ANTHROPIC_MODEL`), the analyte catalog
+(`src/app/data/analytes.json` via `scripts/build_catalog.py`), the rules engine (`src/app/services/rules/`), the quick
 upload flow, the database, APIs, the wizard and other non-report pages, tests and docs. The report context
-(`app/services/report/context.py`) may change **only to supply data** to existing template slots.
+(`src/app/services/report/context.py`) may change **only to supply data** to existing template slots.
 
 ## Steps for every request
 

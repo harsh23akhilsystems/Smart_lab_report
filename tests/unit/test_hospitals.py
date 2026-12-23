@@ -17,8 +17,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
 
-from app.api.envelope import ErrorCode
-from app.db import SessionLocal
+from app.core.db import SessionLocal
+from app.core.security import hash_password
 from app.models import (
     AccreditationKind,
     AccreditationStatus,
@@ -29,7 +29,7 @@ from app.models import (
     Role,
     User,
 )
-from app.security import hash_password
+from app.routers.api.envelope import ErrorCode
 from app.services.hospitals import printing
 from app.services.hospitals import service as hs
 from app.services.hospitals.assets import AssetError, make_logo

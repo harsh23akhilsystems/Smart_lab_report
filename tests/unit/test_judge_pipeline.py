@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from app.ai_evaluation import EvalConfig, gate, llm_judge, precheck, repair
-from app.ai_evaluation.schemas import JudgeFinding, JudgeOutput
-from app.services.ai.anthropic_chat import reply_text
-from app.services.ai.fallback import build_fallback
-from app.services.ai.input_builder import build_consultation_input
-from app.services.ai.postprocess import postprocess
-from app.services.ai.prompts.consultation import PROMPT_VERSION, SYSTEM_PROMPT, build_messages
-from app.services.ai.schemas import AdviceLifestyle, AIAbnormal, ConsultationInput, ConsultationOutput
-from app.services.ai.service import generate_output, review_output
+from app.services.ai.advice.fallback import build_fallback
+from app.services.ai.advice.input_builder import build_consultation_input
+from app.services.ai.advice.prompts.consultation import PROMPT_VERSION, SYSTEM_PROMPT, build_messages
+from app.services.ai.advice.schemas import AdviceLifestyle, AIAbnormal, ConsultationInput, ConsultationOutput
+from app.services.ai.advice.service import generate_output, review_output
+from app.services.ai.evaluation import EvalConfig, gate, llm_judge, precheck, repair
+from app.services.ai.evaluation.schemas import JudgeFinding, JudgeOutput
+from app.services.ai.providers.anthropic_chat import reply_text
+from app.services.ai.safety.postprocess import postprocess
 from app.services.rules.catalog import load_catalog
 from app.services.rules.engine import run_rules
 from app.services.rules.models import PatientInput, ResultInput, RulesInput, RulesResult, Status
@@ -392,7 +392,7 @@ def test_judge_input_is_under_budget_on_average() -> None:
 
 
 def test_judge_logs_tokens_per_call(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger="app.ai_evaluation.llm_judge")
+    caplog.set_level(logging.INFO, logger="app.services.ai.evaluation.llm_judge")
     llm_judge.judge(FakeJudge(judge_ok()), case_input(), raw_advice().patient_view())
     rec = [r for r in caplog.records if r.getMessage() == "ai.judge.tokens"]
     assert rec and hasattr(rec[0], "input_tokens") and hasattr(rec[0], "output_tokens")
@@ -404,7 +404,7 @@ def test_judge_logs_tokens_per_call(caplog: pytest.LogCaptureFixture) -> None:
 def _judge_chat() -> Any:
     import threading
 
-    from app.services.ai.anthropic_chat import AnthropicChat
+    from app.services.ai.providers.anthropic_chat import AnthropicChat
 
     chat = object.__new__(AnthropicChat)
     chat.model, chat.effort, chat.max_tokens = (
@@ -450,11 +450,12 @@ def test_judge_schema_fits_structured_outputs() -> None:
 
 
 def test_judge_providers_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai import anthropic_chat, providers
+    from app.services.ai.providers import anthropic_chat
+    from app.services.ai.providers import registry as providers
 
     seen: dict[str, Any] = {}
     monkeypatch.setattr(anthropic_chat, "AnthropicChat", lambda **kw: seen.update(kw) or object())
-    from app.config import get_settings
+    from app.core.config import get_settings
 
     providers._anthropic(get_settings(), "judge")
     assert seen["max_tokens"] == 1500 and seen["effort"] == "low" and seen["cache_system"] is True
@@ -577,7 +578,7 @@ def test_by_default_one_rewrite_for_high_never_for_critical(
 
 
 def test_medium_and_low_findings_are_sent_and_logged(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger="app.ai_evaluation.gate")
+    caplog.set_level(logging.INFO, logger="app.services.ai.evaluation.gate")
     medium = judge_ok(findings=[{**critical("diet"), "severity": "medium", "description": "Vague."},
                                 {**critical("eat"), "severity": "low", "description": "Wordy."}])  # fmt: skip
     gen = FakeGen(good_dict())
@@ -682,7 +683,7 @@ def test_at_most_three_causes() -> None:
     ],
 )
 def test_guard_false_positives_fixed_real_ones_kept(text: str, medicine: bool, product: bool) -> None:
-    from app.services.ai.guard import has_medicine, mentions_product
+    from app.services.ai.safety.guard import has_medicine, mentions_product
 
     assert (has_medicine(text), mentions_product(text)) == (medicine, product)
 
@@ -741,7 +742,7 @@ def test_section_payload_has_labs_and_only_the_asked_sections() -> None:
 
 
 def test_judge_logs_estimated_saving_and_budget(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger="app.ai_evaluation.llm_judge")
+    caplog.set_level(logging.INFO, logger="app.services.ai.evaluation.llm_judge")
     adv = ConsultationOutput.model_validate(good_dict()).patient_view()
     llm_judge.judge(FakeJudge(judge_ok()), _routine_input(), adv, budget=100)
     rec = next(r for r in caplog.records if r.getMessage() == "ai.judge.tokens")
@@ -777,8 +778,8 @@ def test_advice_status(is_fallback: bool, decision: str | None, evaluation: Any,
 
 
 def test_budget_and_regeneration_come_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.ai_evaluation.config import load_config
-    from app.config import get_settings
+    from app.core.config import get_settings
+    from app.services.ai.evaluation.config import load_config
 
     monkeypatch.setattr(get_settings(), "ai_judge_input_token_budget", 2800)
     monkeypatch.setattr(get_settings(), "ai_eval_max_regenerations", 0)

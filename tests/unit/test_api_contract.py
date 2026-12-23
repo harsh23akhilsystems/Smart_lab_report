@@ -17,18 +17,18 @@ import pytest
 from fastapi.testclient import TestClient
 from pymongo.errors import ServerSelectionTimeoutError
 
-from app.ai_evaluation.evaluator import evaluate_output
-from app.api import middleware
-from app.api import review as review_api
-from app.api.envelope import HTTP_STATUS, ErrorCode
-from app.config import get_settings
-from app.db import SessionLocal
-from app.limiter import limiter
-from app.logging_setup import ExtraFormatter, _NoQueryString, mask
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.limiter import limiter
+from app.core.logging_setup import ExtraFormatter, _NoQueryString, mask
+from app.core.request_context import begin, end, keep_private
 from app.main import app
 from app.models import AIUsage, Consultation, Role
-from app.request_context import begin, end, keep_private
-from app.services.ai.usage import Tokens, UsageMeter
+from app.routers.api import middleware
+from app.routers.api import review as review_api
+from app.routers.api.envelope import HTTP_STATUS, ErrorCode
+from app.services.ai.evaluation.evaluator import evaluate_output
+from app.services.ai.monitoring.usage import Tokens, UsageMeter
 from tests.unit.test_ai_evaluation import FakeJudge, judge_ok
 from tests.unit.test_api_flow import DETAILS, REPORTS, _client, _user
 from tests.unit.test_judge_pipeline import FakeGen, critical, good_dict
@@ -308,7 +308,7 @@ def test_unexpected_errors_are_generic_and_logged(
     patient: Signed, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
     error: Exception, code: ErrorCode,
 ) -> None:  # fmt: skip
-    from app.routers import reports_api
+    from app.routers.api.v1 import reports as reports_api
 
     def boom(*_: Any) -> None:
         raise error
@@ -449,7 +449,7 @@ def test_a_failed_request_can_be_retried_with_its_key(
 
 def test_pages_and_scripts_do_not_name_the_provider(patient: Signed, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "demo_mode", True)
-    monkeypatch.setattr("app.routers.pages.REACT_HOME", Path("/not-built"))
+    monkeypatch.setattr("app.routers.pages.reports.REACT_HOME", Path("/not-built"))
     c, h = patient
     url = success(c.post(f"{V1}/quick-report", data={"text": "TSH 13.4"}, headers=h))["url"]
     for page in ("/", "/?mode=wizard", "/reports", url):
@@ -457,7 +457,7 @@ def test_pages_and_scripts_do_not_name_the_provider(patient: Signed, monkeypatch
         assert r.status_code == 200
         assert not re.search(r"anthropic|claude|openai|msg_|sk-ant", r.text, re.I), page
     root = Path(__file__).parents[2]
-    for f in [*(root / "app/static/js").glob("*.js"), *(root / "frontend/src").rglob("*.ts*")]:
+    for f in [*(root / "src/app/static/js").glob("*.js"), *(root / "frontend/src").rglob("*.ts*")]:
         assert not re.search(
             r"anthropic|claude|openai|sk-ant|https?://(?!www\.w3\.org)", f.read_text(), re.I
         ), f

@@ -37,7 +37,7 @@ CREDIT = (
     "BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International"
 )
 
-FRAME_W, HEAD_TOP, FEET = 400.0, 19.0, 684.0  # the body map frame (app/services/bodymap/stage.py)
+FRAME_W, HEAD_TOP, FEET = 400.0, 19.0, 684.0  # the body map frame (src/app/services/bodymap/stage.py)
 
 _LIMBS = [
     f"{s} {b}"

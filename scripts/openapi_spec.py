@@ -15,9 +15,9 @@ SPEC = ROOT / "docs" / "openapi.yaml"
 
 
 def build() -> dict[str, Any]:
-    sys.path.insert(0, str(ROOT))
-    from app.routers.hospitals_api import router as hospitals
-    from app.routers.reports_api import router
+    sys.path.insert(0, str(ROOT / "src"))
+    from app.routers.api.v1.hospitals import router as hospitals
+    from app.routers.api.v1.reports import router
 
     spec = get_openapi(
         title="Smart Lab Report API",

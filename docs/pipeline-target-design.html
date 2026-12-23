@@ -222,15 +222,15 @@ document.getElementById('tree').textContent=`app/pipeline/
   runner.py        runs stages in order; refuses AI while
                    block/review issues are open
   ingest/
-    lis.py         wraps app/etl (transform + load)
+    lis.py         wraps src/app/integrations/etl (transform + load)
     upload.py      wraps services/quick + extraction
   quality/
     checks.py      one pure function per check -> [Issue]
     gate.py        severity -> continue | review | block
   stages.py        thin wrappers:
                      rules      -> services/rules/engine
-                     advice     -> services/ai/service
-                     evaluation -> ai_evaluation/evaluator
+                     advice     -> services/ai/advice/service
+                     evaluation -> services/ai/evaluation/evaluator
   mapping_queue.py unmatched names, counted (no values)
   rematch.py       re-match stored rows after a catalog change
 tests/

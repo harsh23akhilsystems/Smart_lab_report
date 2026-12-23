@@ -1,12 +1,9 @@
 import json
 from typing import Any
 
-from app.services.ai.client import call_json
-from app.services.ai.fallback import build_fallback
-from app.services.ai.guard import SAFE_SUPPLEMENT_SENTENCE, guard_advice, has_medicine
-from app.services.ai.input_builder import build_consultation_input, input_hash
-from app.services.ai.postprocess import postprocess, trim_words
-from app.services.ai.schemas import (
+from app.services.ai.advice.fallback import build_fallback
+from app.services.ai.advice.input_builder import build_consultation_input, input_hash
+from app.services.ai.advice.schemas import (
     ADVICE_PARTS,
     MEAL_SLOTS,
     NESTED_PART_KEYS,
@@ -14,7 +11,10 @@ from app.services.ai.schemas import (
     ConsultationOutput,
     Diet,
 )
-from app.services.ai.service import generate_output
+from app.services.ai.advice.service import generate_output
+from app.services.ai.providers.client import call_json
+from app.services.ai.safety.guard import SAFE_SUPPLEMENT_SENTENCE, guard_advice, has_medicine
+from app.services.ai.safety.postprocess import postprocess, trim_words
 from app.services.rules.engine import run_rules
 from app.services.rules.models import RulesInput
 
@@ -228,8 +228,8 @@ def test_advice_written_in_parallel_parts(sample_input: RulesInput) -> None:
 
 
 def test_each_part_gets_only_its_own_notes(sample_input: RulesInput) -> None:
-    from app.services.ai.prompts.consultation import build_messages
-    from app.services.ai.schemas import AdviceDayPlan, AdviceFoods
+    from app.services.ai.advice.prompts.consultation import build_messages
+    from app.services.ai.advice.schemas import AdviceDayPlan, AdviceFoods
 
     inp = _inp(sample_input)
     foods = build_messages(inp, AdviceFoods)[0]["content"]
@@ -304,8 +304,8 @@ def test_diet_cards_filtered(sample_input: RulesInput) -> None:
 
 
 def test_kidney_results_switch_off_protein_and_fluid_cards(sample_input: RulesInput) -> None:
-    from app.services.ai.postprocess import doctor_guided_diet
-    from app.services.ai.schemas import AIAbnormal
+    from app.services.ai.advice.schemas import AIAbnormal
+    from app.services.ai.safety.postprocess import doctor_guided_diet
 
     inp = _inp(sample_input)
     inp = inp.model_copy(
@@ -370,7 +370,7 @@ def test_fallback_has_linked_diet_cards_and_five_meals(sample_input: RulesInput)
 
 
 def test_guard_covers_diet_cards_and_dishes(sample_input: RulesInput) -> None:
-    from app.services.ai.guard import guard_advice
+    from app.services.ai.safety.guard import guard_advice
 
     inp = _inp(sample_input)
     data = _valid(inp)
@@ -449,9 +449,9 @@ def test_trim_words() -> None:
 
 
 def test_explanations_split_by_code(sample_input: RulesInput) -> None:
-    from app.services.ai.prompts.consultation import build_messages
-    from app.services.ai.schemas import AdviceExplain
-    from app.services.ai.service import _advice_jobs
+    from app.services.ai.advice.prompts.consultation import build_messages
+    from app.services.ai.advice.schemas import AdviceExplain
+    from app.services.ai.advice.service import _advice_jobs
 
     inp = _inp(sample_input)
     codes = [a.code for a in inp.abnormal]

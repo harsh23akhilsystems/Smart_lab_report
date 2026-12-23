@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
-from app.config import get_settings
-from app.services.ai.service import default_client
+from app.core.config import get_settings
+from app.services.ai.advice.service import default_client
 
 
 def test_no_key_means_no_ai_client(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -20,7 +20,7 @@ def test_no_key_means_no_ai_client(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_log_format_shows_extra_fields() -> None:
     import logging
 
-    from app.logging_setup import ExtraFormatter
+    from app.core.logging_setup import ExtraFormatter
 
     rec = logging.LogRecord("app.x", logging.INFO, "", 0, "ai.param_unsupported", None, None)
     rec.param = "temperature"
@@ -36,7 +36,7 @@ def _anthropic(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_anthropic_selected_and_tuned_per_purpose(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai.anthropic_chat import AnthropicChat
+    from app.services.ai.providers.anthropic_chat import AnthropicChat
 
     s = _anthropic(monkeypatch)
     extract, advice = default_client("extract"), default_client()
@@ -48,7 +48,7 @@ def test_anthropic_selected_and_tuned_per_purpose(monkeypatch: pytest.MonkeyPatc
 
 
 def test_anthropic_request_shape_and_json_unwrap(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai.anthropic_chat import AnthropicChat
+    from app.services.ai.providers.anthropic_chat import AnthropicChat
 
     _anthropic(monkeypatch)
     c = AnthropicChat()
@@ -69,7 +69,7 @@ def test_anthropic_request_shape_and_json_unwrap(monkeypatch: pytest.MonkeyPatch
 
 
 def test_anthropic_refusal_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai.anthropic_chat import AnthropicChat, AnthropicRefusal
+    from app.services.ai.providers.anthropic_chat import AnthropicChat, AnthropicRefusal
 
     _anthropic(monkeypatch)
     c = AnthropicChat()

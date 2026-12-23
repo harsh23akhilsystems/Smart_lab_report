@@ -4,7 +4,7 @@
 > so the patient report shows counts (in range / borderline / outside) instead. The doctor dashboard still
 > shows the index as an internal triage aid. Decided in the Smart Lab Intelligence redesign (2026-12-02).
 
-Code: `app/services/rules/score.py`. Deterministic, documented and explainable on the report.
+Code: `src/app/services/rules/score.py`. Deterministic, documented and explainable on the report.
 
 ## Formula
 
@@ -46,7 +46,7 @@ Only results with a known status count. `UNKNOWN` and `NORMAL` contribute 0.
 | 50–69 | Needs attention | alert |
 | 0–49 | Needs prompt medical review | critical |
 
-Rounding is round-half-up on the final score. Intermediate values stay unrounded. Formula lives in `app/services/rules/score.py`.
+Rounding is round-half-up on the final score. Intermediate values stay unrounded. Formula lives in `src/app/services/rules/score.py`.
 
 ## Worked example: the fixture patient
 

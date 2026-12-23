@@ -1,6 +1,6 @@
 # Spec — Extraction Pipeline
 
-Code: `app/services/extraction/`. Output: unconfirmed `LabResult` rows. The user must review and confirm
+Code: `src/app/services/extraction/`. Output: unconfirmed `LabResult` rows. The user must review and confirm
 them in wizard step 4 before anything is built from them.
 
 ## 1. Intake (`routers/upload.py`)
@@ -57,7 +57,7 @@ Line regex, tolerant of spacing and of `H`/`L`/`*` flags:
   at those labels. For each test the newest dated result is current, and older ones are previous.
 - Previous values become `LabResult(is_current=False)` with the previous date (or null), so the rules
   engine computes trends and the report draws trend charts. A previous point is never dated on or after
-  the current test. Quick upload: `quick.py`; wizard: `reports_api.extract`.
+  the current test. Quick upload: `quick.py`; wizard: `extract` in `src/app/routers/api/v1/reports.py`.
 
 ### 4b. Number and range rules (QA fixes)
 

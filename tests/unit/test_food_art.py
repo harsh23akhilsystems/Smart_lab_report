@@ -2,7 +2,7 @@
 
 from typing import get_args
 
-from app.services.ai.schemas import FoodImage
+from app.services.ai.advice.schemas import FoodImage
 from app.services.report.food_art import _ART, food_svg, pick
 
 
@@ -24,7 +24,7 @@ def test_food_svg_is_inline_and_safe() -> None:
 
 
 def test_doctor_card_lines_parse() -> None:
-    from app.services.ai.doctor_edit import diet_cards_from_form
+    from app.services.ai.advice.doctor_edit import diet_cards_from_form
 
     text = (
         "swap :: Swap white rice for millets :: Slower sugar rise :: Ragi, Jowar :: White rice\n"

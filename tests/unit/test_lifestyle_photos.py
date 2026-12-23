@@ -6,7 +6,7 @@ from typing import get_args
 import pytest
 from PIL import Image
 
-from app.services.ai.schemas import LifestyleCategory
+from app.services.ai.advice.schemas import LifestyleCategory
 from app.services.report import lifestyle_photos as lp
 
 

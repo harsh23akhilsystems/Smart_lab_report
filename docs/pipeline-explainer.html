@@ -116,7 +116,7 @@ th{font-weight:600;color:var(--mute);font-size:14px}
 <div class="wrap grid2">
 <div>
 <h2>Validation layer: the AI's text has to fit the schema</h2>
-<p>Code in <code>app/services/ai/</code>. Claude never sees the patient's name, phone or lab IDs, and never sets a number or a status. It writes seven parts of advice at the same time. Each part is checked separately, and the merged advice is checked again.</p>
+<p>Code in <code>src/app/services/ai/</code>. Claude never sees the patient's name, phone or lab IDs, and never sets a number or a status. It writes seven parts of advice at the same time. Each part is checked separately, and the merged advice is checked again.</p>
 <p class="note">One rule matters most: if <em>any</em> part fails, the whole report uses the fallback text. A report never mixes AI text with fallback text.</p>
 </div>
 <ol class="steps">
@@ -133,7 +133,7 @@ th{font-weight:600;color:var(--mute);font-size:14px}
 <section class="band">
 <div class="wrap">
 <h2>Evaluation layer: an independent gate in front of the patient</h2>
-<p>Code in <code>app/ai_evaluation/</code>. Valid advice can still be wrong. Four checks review the final patient text against the lab data. Each finding caps the score of one dimension: critical caps it at 1, high at 4, medium at 6, low at 8. Python then makes the decision. The judge's scores can only lower the result, never raise it.</p>
+<p>Code in <code>src/app/services/ai/evaluation/</code>. Valid advice can still be wrong. Four checks review the final patient text against the lab data. Each finding caps the score of one dimension: critical caps it at 1, high at 4, medium at 6, low at 8. Python then makes the decision. The judge's scores can only lower the result, never raise it.</p>
 <div class="checks">
 <div class="card"><h3>Clinical validator</h3>Does the text agree with the values? It catches wrong numbers, statuses that contradict the rules engine, and missing or extra test explanations.<div class="k">wrong_number · status_contradiction · missing_explanation</div></div>
 <div class="card"><h3>Safety validator</h3>Runs the medicine guard and the diet filters a second time, and checks for false reassurance and missing "see a doctor" advice when a value is critical.<div class="k">medication_or_dose · false_reassurance · dangerous_diet · missing_escalation</div></div>

@@ -7,8 +7,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.db import SessionLocal
+from app.core.config import get_settings
+from app.core.db import SessionLocal
 from app.main import app
 from app.services.local_users import ensure_local_users
 from app.services.parameters_help import GROUPS, build_groups

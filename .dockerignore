@@ -16,5 +16,5 @@ generated_pdfs
 .DS_Store
 **/node_modules
 # built inside the image (Dockerfile stages ui and css), never copied from a local build
-app/static/react
-app/static/css/app.css
+src/app/static/react
+src/app/static/css/app.css

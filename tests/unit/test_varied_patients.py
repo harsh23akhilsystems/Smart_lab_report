@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
+from app.core.security import hash_password
 from app.models import Role, User
-from app.security import hash_password
 from app.services.quick import build_quick_report
 from app.services.report.generate import render_context
 

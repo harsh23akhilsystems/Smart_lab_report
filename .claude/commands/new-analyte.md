@@ -3,11 +3,11 @@ description: Add an analyte to the catalog with tests (usage — /new-analyte <C
 argument-hint: <CODE> <display name>
 ---
 
-Add the analyte **$ARGUMENTS** to `app/data/analytes.json`, following the `lab-report-parsing` skill (section B).
+Add the analyte **$ARGUMENTS** to `src/app/data/analytes.json`, following the `lab-report-parsing` skill (section B).
 
 1. Read `docs/specs/rules-engine.md` §1 for the required fields, and look at 2–3 existing entries in the same group for style.
 2. Draft the full entry: `code`, `displayName`, `synonyms` (lower-case), `group`, `bodyRegion` (must exist in
-   `app/services/bodymap/regions.py`), `defaultUnit`, `unitAliases`, `unitConversions`, `referenceRanges` (with gender/age
+   `src/app/services/bodymap/regions.py`), `defaultUnit`, `unitAliases`, `unitConversions`, `referenceRanges` (with gender/age
    splits if clinically relevant), `criticalLow`/`criticalHigh`, `plausibleMin`/`plausibleMax`, `direction`,
    `followUpTests`, `staticDescription`, `staticImpactHigh`, `staticImpactLow`.
 3. **Show me the reference range and its source before writing it.** Don't guess clinical thresholds; ask if unsure.

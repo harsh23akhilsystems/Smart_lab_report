@@ -34,6 +34,7 @@ package = false
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+src = ["src", "tests"]
 extend-exclude = ["docs", ".claude", "*.md"]
 
 [tool.ruff.lint]
@@ -43,17 +44,18 @@ ignore = ["S101", "UP047", "SIM108"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501"]
 "scripts/build_catalog.py" = ["E501"]
-"app/services/report/svg_charts.py" = ["E501"]
-"app/services/report/icons.py" = ["E501"]
-"app/services/bodymap/stage.py" = ["E501"]
-"app/services/bodymap/categories.py" = ["E501"]
-"app/cli/seed.py" = ["S105"]
+"src/app/services/report/svg_charts.py" = ["E501"]
+"src/app/services/report/icons.py" = ["E501"]
+"src/app/services/bodymap/stage.py" = ["E501"]
+"src/app/services/bodymap/categories.py" = ["E501"]
+"src/app/cli/seed.py" = ["S105"]
 "tests/conftest.py" = ["E402"]
 "scripts/**" = ["E501"]
 
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
+mypy_path = "src"
 packages = ["app"]
 
 [[tool.mypy.overrides]]
@@ -62,6 +64,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-q"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient"]

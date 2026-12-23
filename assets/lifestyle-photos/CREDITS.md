@@ -2,7 +2,7 @@
 
 Real photographs for the Lifestyle Recommendations cards (section 13). One photo per category,
 reused for every report. What each photo should show: `SHOWS` in
-`app/services/report/lifestyle_photos.py`. Build: `uv run python scripts/build_diet_photos.py --set lifestyle`.
+`src/app/services/report/lifestyle_photos.py`. Build: `uv run python scripts/build_diet_photos.py --set lifestyle`.
 
 ## Photo brief (all photos)
 

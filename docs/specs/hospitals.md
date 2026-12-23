@@ -4,7 +4,7 @@ A report can be made for a hospital. Its web page and PDF then carry that hospit
 contact details and *verified* accreditation instead of the standard Smart Lab branding. On download the
 user chooses the paper: pre-printed letterhead, plain white paper, or a custom format.
 
-Code: `app/services/hospitals/` (rules), `app/routers/hospitals_api.py` (JSON), `app/routers/admin.py`
+Code: `src/app/services/hospitals/` (rules), `src/app/routers/api/v1/hospitals.py` (JSON), `src/app/routers/pages/admin.py`
 (`/hospitals` page), templates `report/partials/brand.html`, `report/print_cover.html`,
 `report/print_overlay.html`, `partials/print_dialog.html`, scripts `static/js/print_dialog.js` and
 `frontend/src/features/hospitals/`.

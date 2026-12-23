@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import SessionLocal
+from app.core.db import SessionLocal
+from app.core.security import hash_password
 from app.main import app
 from app.models import Consultation, Report, Role, User
-from app.security import hash_password
 from app.services.report.generate import render_context
 from app.services.report.sections import SECTIONS
 

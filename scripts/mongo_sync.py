@@ -8,7 +8,7 @@ This script only READS those collections and (re)writes `report_trace`: one docu
 (`_id` = report id) with patient basics, the values read, counts, the advice (model / fallback / guard /
 doctor edits), AI token totals, a timeline in time order and `latency` (every upload / generate /
 regenerate / PDF download with each step's milliseconds). The app appends those latency entries live
-(app/services/latency_trace.py); this script keeps them and never overwrites them. Reports deleted in
+(src/app/services/latency_trace.py); this script keeps them and never overwrites them. Reports deleted in
 the app are removed from `report_trace` too. It never deletes or changes any other collection.
 
 Never copied into report_trace: password hashes.
@@ -22,13 +22,13 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
 
 import app.models  # noqa: E402,F401  (registers every model with Base)
-from app.config import get_settings  # noqa: E402
-from app.connections.app_db import app_database, kind_database  # noqa: E402
-from app.db import Base, collection  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
+from app.core.connections.app_db import app_database, kind_database  # noqa: E402
+from app.core.db import Base, collection  # noqa: E402
 
 TENANT = ["default", "default"]  # set in main() from TENANT_ID / FACILITY_ID
 SKIP_FIELDS = {"password_hash": 0, "_seq": 0}

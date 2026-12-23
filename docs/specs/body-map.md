@@ -5,7 +5,7 @@
 The owner chose the medical illustration as the only body map: the web report and the PDF show the same
 figure. The hologram figure, the line drawing and the web style switch were removed.
 
-Code: `app/services/bodymap/categories.py` (what), `illustrated.py` (the figure; `render_body_map`),
+Code: `src/app/services/bodymap/categories.py` (what), `illustrated.py` (the figure; `render_body_map`),
 `stage.py` (stage, category icons, links, colours), `anatomy.py` (assets),
 `templates/report/sections/05_body_map.html` (panels), `static/js/report.js` (interaction).
 
@@ -33,7 +33,7 @@ Code: `app/services/bodymap/categories.py` (what), `illustrated.py` (the figure;
 ## Earlier design (superseded)
 
 
-Code: `app/services/bodymap/regions.py` (fixed coordinates) and `render.py` (SVG string).
+Code: `src/app/services/bodymap/regions.py` (fixed coordinates) and `render.py` (SVG string).
 Template: `report/sections/05_body_map.html`.
 
 ## Figure (3D-style)

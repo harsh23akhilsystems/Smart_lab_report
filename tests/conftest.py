@@ -68,7 +68,7 @@ def fixture_to_rules_input(fx: dict[str, Any]) -> RulesInput:
 @pytest.fixture(scope="session", autouse=True)
 def _test_database() -> Iterator[None]:
     import app.models  # noqa: F401
-    from app.db import ensure_indexes, mongo_database
+    from app.core.db import ensure_indexes, mongo_database
 
     ensure_indexes()
     yield
@@ -77,7 +77,7 @@ def _test_database() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _no_retry_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.services.ai.client as client
+    import app.services.ai.providers.client as client
 
     # Only the AI client's own `time` (a stand-in module): patching `client.time.sleep` would switch off
     # time.sleep for the whole process, and pymongo's background threads would then spin and starve the tests.

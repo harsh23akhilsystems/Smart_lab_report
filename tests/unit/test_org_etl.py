@@ -1,4 +1,4 @@
-"""Organization ETL (app/etl): read-only extract → transform → load, with a MOCK organization database.
+"""Organization ETL (src/app/integrations/etl): read-only extract → transform → load, with a MOCK organization database.
 
 The "organization" here is a throwaway local database seeded by a separate client; the real organization
 database is never contacted. Local MongoDB has no users, so the privilege check is tested on its own
@@ -15,14 +15,14 @@ from typing import Any
 import pytest
 from pymongo import MongoClient
 
-from app.connections.org_db import OrgAccessError, OrgReader, OrgSettings, check_privileges
-from app.db import SessionLocal, mongo_database
-from app.etl import loader as loading
-from app.etl.config import EtlConfig, FieldMap
-from app.etl.extractor import Extractor, SourceRecord, freeze
-from app.etl.loader import stable_id
-from app.etl.pipeline import run
-from app.etl.transformer import Invalid, to_date, transform
+from app.core.db import SessionLocal, mongo_database
+from app.integrations.etl import loader as loading
+from app.integrations.etl.config import EtlConfig, FieldMap
+from app.integrations.etl.extractor import Extractor, SourceRecord, freeze
+from app.integrations.etl.loader import stable_id
+from app.integrations.etl.pipeline import run
+from app.integrations.etl.transformer import Invalid, to_date, transform
+from app.integrations.org_db import OrgAccessError, OrgReader, OrgSettings, check_privileges
 from app.models import LabResult, Patient, Report, ReportStatus, ResultSource
 from app.services.report.generate import generate_report
 
@@ -479,7 +479,7 @@ def test_staff_review_and_generate_an_imported_report_through_the_api(org: MockO
 
 
 def test_tests_never_see_the_real_organization_connection() -> None:
-    from app.etl.config import get_etl_config
+    from app.integrations.etl.config import get_etl_config
 
     get_etl_config.cache_clear()
     assert not get_etl_config().has_url()  # .env.local's MONGODB_URL_ETL is masked by ORG_MONGODB_URL=""
@@ -496,7 +496,7 @@ def test_a_host_is_not_accepted_as_the_database_name(name: str) -> None:
 
 @pytest.fixture
 def lis(org: MockOrg, monkeypatch: pytest.MonkeyPatch) -> Iterator[EtlConfig]:
-    from app.services import lis_browser
+    from app.integrations import lis_browser
 
     cfg = EtlConfig(_env_file=None, mongodb_url=URL, mongodb_db=org.name, tenant_id="T1")
     monkeypatch.setattr(lis_browser, "get_etl_config", lambda: cfg)
@@ -506,7 +506,7 @@ def lis(org: MockOrg, monkeypatch: pytest.MonkeyPatch) -> Iterator[EtlConfig]:
 
 
 def test_lis_browser_refuses_a_user_that_is_not_read_only(lis: EtlConfig) -> None:
-    from app.services import lis_browser
+    from app.integrations import lis_browser
 
     page = (
         lis_browser.browse()
@@ -517,7 +517,7 @@ def test_lis_browser_refuses_a_user_that_is_not_read_only(lis: EtlConfig) -> Non
 def test_lis_browser_lists_and_searches(
     org: MockOrg, lis: EtlConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.services import lis_browser
+    from app.integrations import lis_browser
 
     monkeypatch.setattr(OrgReader, "verify_read_only", lambda self: [])  # local server has no users
     before = _snapshot(org.db)
@@ -601,7 +601,7 @@ def test_incremental_sync_reads_only_new_and_changed_documents(org: MockOrg, cfg
 
 
 def test_automatic_sync_starts_only_when_configured(org: MockOrg, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.etl import scheduler
+    from app.integrations.etl import scheduler
 
     assert scheduler.start(EtlConfig(_env_file=None, sync_minutes=5)) is False  # no source configured
     cfg = EtlConfig(
@@ -654,7 +654,7 @@ def test_generate_smart_report_from_the_lis_page(
 
 
 def test_sync_now_button(org: MockOrg, lis: EtlConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.etl import scheduler
+    from app.integrations.etl import scheduler
     from app.models import Role
     from tests.unit.test_api_flow import _client, _user
 

@@ -1,12 +1,12 @@
 ---
 name: ai-consultation
-description: Use when changing the AI consultation (the advice the AI writes; uses Anthropic Claude, the only provider) - the system prompt, the ConsultationOutput schema or its parallel parts, the input builder, retries/fallbacks, caching or the medicine guard (app/services/ai/). Ensures PII rules, determinism, caching and re-validation stay correct.
+description: Use when changing the AI consultation (the advice the AI writes; uses Anthropic Claude, the only provider) - the system prompt, the ConsultationOutput schema or its parallel parts, the input builder, retries/fallbacks, caching or the medicine guard (src/app/services/ai/). Ensures PII rules, determinism, caching and re-validation stay correct.
 ---
 
 # Change the AI consultation safely
 
 The app uses one provider: Anthropic Claude (`AI_PROVIDER=anthropic`).
-Spec: `docs/specs/ai-consultation.md`. Code: `app/services/ai/`. Switching or adding a provider → `ai-provider` skill.
+Spec: `docs/specs/ai-consultation.md`. Code: `src/app/services/ai/`. Switching or adding a provider → `ai-provider` skill.
 
 ## How it works now (read before changing)
 
@@ -36,14 +36,14 @@ Spec: `docs/specs/ai-consultation.md`. Code: `app/services/ai/`. Switching or ad
    - Update the fallback JSON so every field has static content, and the template slots + `report-template.md`.
 4. **Input** (`input_builder.py`): only typed, de-identified fields. Never names, contacts, IDs, ORM objects,
    free text or current medicines. The PII test in `tests/unit/test_ai.py` must pass.
-5. **Guard** (`guard.py`, `app/data/medicine_blocklist.txt`): lower-case terms, one per line. Add a test that
+5. **Guard** (`guard.py`, `src/app/data/medicine_blocklist.txt`): lower-case terms, one per line. Add a test that
    strips a medicine/dose **and** keeps a safe food word (e.g. "dal", "methi").
 6. **Offline tests** (no network, clients are faked):
    ```bash
    uv run pytest tests/unit/test_ai.py tests/unit/test_ai_provider.py tests/unit/test_quick.py
    ```
 7. **Live check (costs money, needs a key in `.env.local`):**
-   `make ai-check` (one tiny call), then `uv run python -m app.cli.test_report --ai` (full report; prints the
+   `make ai-check` (one tiny call), then `PYTHONPATH=src uv run python -m app.cli.test_report --ai` (full report; prints the
    model used, fallback yes/no, guard hits, PDF path). Never print the advice text into logs.
 
 ## Checklist

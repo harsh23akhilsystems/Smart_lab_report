@@ -9,16 +9,16 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.ai_evaluation import EvalConfig, evaluate_output
-from app.ai_evaluation.schemas import (
+from app.services.ai.advice.input_builder import build_consultation_input
+from app.services.ai.advice.schemas import AIAbnormal, AIPatient, ConsultationInput, ConsultationOutput
+from app.services.ai.advice.service import review_output
+from app.services.ai.evaluation import EvalConfig, evaluate_output
+from app.services.ai.evaluation.schemas import (
     AIResponseEvaluation,
     EvaluationDecision,
     JudgeOutput,
     SafetyFinding,
 )
-from app.services.ai.input_builder import build_consultation_input
-from app.services.ai.schemas import AIAbnormal, AIPatient, ConsultationInput, ConsultationOutput
-from app.services.ai.service import review_output
 from app.services.rules.engine import run_rules
 from app.services.rules.models import RulesInput
 
@@ -462,7 +462,7 @@ def _persisted_report() -> str:
     """A synthetic patient with one abnormal result (HbA1c 9.1 %), saved in the test database."""
     from uuid import uuid4
 
-    from app.db import SessionLocal
+    from app.core.db import SessionLocal
     from app.models import LabResult, Patient, Report, ReportStatus, ResultSource
     from app.services.report.generate import new_public_ref
 
@@ -481,9 +481,9 @@ def _persisted_report() -> str:
 
 def _consult(monkeypatch: pytest.MonkeyPatch, generated: ConsultationOutput | None, judge: Any) -> Any:
     """Runs get_or_create_consultation with the evaluation on. `generated` is what the AI 'wrote'."""
-    from app.db import SessionLocal
+    from app.core.db import SessionLocal
     from app.models import Report
-    from app.services.ai import service as svc
+    from app.services.ai.advice import service as svc
     from app.services.report.generate import rules_input_for
 
     real_generate = svc.generate_output
@@ -544,7 +544,7 @@ def test_missing_judge_stores_a_blocked_fallback(monkeypatch: pytest.MonkeyPatch
 
 
 def test_production_refuses_to_start_with_evaluation_off() -> None:
-    from app.config import Settings
+    from app.core.config import Settings
 
     s = Settings(
         app_env="production",

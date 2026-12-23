@@ -2,7 +2,7 @@
 
 A single **FastAPI** service renders the HTML pages (Jinja2) and runs all the logic. There is no separate
 frontend app. Interactivity (wizard steps, upload progress, editable table, body-map popovers) is **plain
-JavaScript** in `app/static/js/` — no framework and no `eval`, so the CSP can stay `script-src 'self'`.
+JavaScript** in `src/app/static/js/` — no framework and no `eval`, so the CSP can stay `script-src 'self'`.
 The same section partials render the web report and the A4 print report, and Playwright prints the print
 HTML to PDF.
 
@@ -44,7 +44,7 @@ Everything the app keeps lives in the **`smart_lab_report` database**, one colle
 `patients`, `reports`, `lab_results`, `consultations`, `ai_usage`, `report_trace`, and for hospital branding
 `hospitals`, `hospital_labs`, `hospital_branding`, `hospital_accreditations`, `hospital_assets`,
 `report_templates` (`docs/specs/hospitals.md`). Documents keep their plain ids.
-`app/connections/app_db.py` gives each kind a collection object.
+`src/app/core/connections/app_db.py` gives each kind a collection object.
 See `docs/specs/data-model.md`.
 
 ## Request routes
@@ -78,14 +78,14 @@ See `docs/specs/data-model.md`.
 | `/api/v1/reports/{id}/activity` | GET | staff/admin | Sanitised record of each AI step (the report page's "Request & Response" panel) |
 | `/api/reports/{id}/regenerate-advice`, `/api/reports/{id}/delete` | POST | as above | Browser form versions for the report page's buttons (redirect; `report/web.html` is design-locked) |
 
-### API format (`app/api/`)
+### API format (`src/app/routers/api/`)
 
 Full contract: `docs/openapi.yaml` (`make openapi`; a test fails when it is out of date).
 
 - One envelope: `{requestId, status, data | error, meta}`, camelCase, `meta.apiVersion` = `v1`. `error` is
-  `{code, message, details: [{field, issue}]}`; codes and HTTP statuses are in `app/api/envelope.py`.
-- `app/api/schemas.py` is the allowlist: a route returns `ok(<model>)`, so a field that is not in a model cannot
-  leave. `app/api/review.py` turns the internal evaluation into the public review.
+  `{code, message, details: [{field, issue}]}`; codes and HTTP statuses are in `src/app/routers/api/envelope.py`.
+- `src/app/routers/api/schemas.py` is the allowlist: a route returns `ok(<model>)`, so a field that is not in a model cannot
+  leave. `src/app/routers/api/review.py` turns the internal evaluation into the public review.
 - Requests refuse unknown fields. Status and flags are always calculated by the rules engine.
 - `Idempotency-Key` (optional, POST): the same request sent again within an hour gets the first answer. Kept in
   process memory, like the rate limits, so several workers need a shared store first.
@@ -107,32 +107,48 @@ Full contract: `docs/openapi.yaml` (`make openapi`; a test fails when it is out 
 
 ## Folder structure
 
+The Python package `app` lives in `src/` (src layout). Dependencies point one way:
+routers → services → models / core.
+
 ```
-app/
-  main.py                  app factory, middleware (sessions, rate limit), router includes
-  config.py                pydantic-settings (secrets as SecretStr)
-  db.py                    MongoDB session (unit of work) + model ↔ document mapping + indexes
-  connections/app_db.py    the database, one collection per kind
+src/app/
+  main.py                  app setup, middleware (sessions, rate limit), router includes
+  web.py                   Jinja environment + filters
+  core/                    config (pydantic-settings, secrets as SecretStr), db (MongoDB session + model ↔ document
+                           mapping + indexes), connections/app_db (one collection per kind), security, limiter,
+                           logging_setup, request_context
   models/                  data models (one kind each)
-  schemas/                 Pydantic request/response models
-  routers/                 pages, auth, reports_api, doctor, admin
+  schemas/                 Pydantic request/response models; common.CamelModel
+  routers/
+    api/                   /api/v1 envelope, errors, schemas (allowlist), serializer, review, middleware
+      v1/                  reports, hospitals
+    pages/                 reports (home, wizard, report web/print, PDF), auth, doctor, admin, lis, theme_preview
   services/
     extraction/            pdf_text, ocr, parser, normalize, deidentify, store (results only)
     rules/                 catalog, status, trends, bmi, score, followup, engine
-    ai/                    client, providers (provider table), schemas, input_builder, postprocess,
-                           guard, doctor_edit, fallback, usage, prompts/consultation.py
+    ai/
+      providers/           client, registry (provider table), anthropic_chat
+      advice/              service, schemas, input_builder, fallback, doctor_edit, prompts/consultation.py
+      reading/             structure, extract_values
+      safety/              guard, postprocess
+      evaluation/          evaluator, gate, llm_judge, policies, validators
+      monitoring/          usage, inspector, activity
     bodymap/               categories, illustrated (the body map), stage, anatomy
     report/                sections.py (fixed order), context.py, svg_charts.py, generate.py
+    hospitals/             branding, accreditation, printing
     pdf/                   export.py
     quick.py               one-step report
     demo.py                demo patient (DEMO_MODE)
+  integrations/            org_db (read-only organization DB), etl/, lis_browser
   data/analytes.json       analyte catalog
   i18n/                    en.json, hi.json
   templates/               base.html, wizard/, report/{web,print}.html, report/sections/NN_*.html, doctor/
-  static/                  css/input.css → css/app.css (built), js/ (wizard, report, doctor, common)
+  static/                  css/input.css → css/app.css (built), js/, react/ (built)
+frontend/                  React + TypeScript source (built into src/app/static/react/)
 content/fallbacks/         static consultation text per analyte / section
 tests/unit · tests/e2e · tests/fixtures
-docs/                      PRD, ARCHITECTURE, specs/, DESIGN_SYSTEM, SECURITY_PRIVACY
+tools/postman/             Postman collection for /api/v1
+docs/                      PRD, ARCHITECTURE, specs/, DESIGN_SYSTEM, SECURITY_PRIVACY, prototypes/
 .claude/                   skills/, commands/
 ```
 

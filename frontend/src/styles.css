@@ -1,6 +1,6 @@
-/* Design tokens come from app/static/css/input.css (single source of truth, design-locked).
+/* Design tokens come from src/app/static/css/input.css (single source of truth, design-locked).
    `reference` reads its @theme without emitting its styles again. */
-@import "../../app/static/css/input.css" reference;
+@import "../../src/app/static/css/input.css" reference;
 @import "tailwindcss/utilities.css" layer(utilities) source("./");
 
 .progress-slide { animation: progress-slide 1.6s ease-in-out infinite; }

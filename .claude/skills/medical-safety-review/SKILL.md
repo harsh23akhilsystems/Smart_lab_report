@@ -5,7 +5,7 @@ description: Mandatory checklist before shipping any patient-facing text — sta
 
 # Medical safety review
 
-Run this before merging anything a patient will read: `app/i18n/*.json`, `content/fallbacks/`, catalog
+Run this before merging anything a patient will read: `src/app/i18n/*.json`, `content/fallbacks/`, catalog
 `static*` fields, report templates, the consultation prompt, and the disclaimer.
 
 ## Steps
@@ -15,7 +15,7 @@ Run this before merging anything a patient will read: `app/i18n/*.json`, `conten
 3. Run the automated checks:
    ```bash
    uv run pytest tests/unit -k "guard or safety or fallback"
-   uv run python -m app.services.ai.guard --scan content/fallbacks app/i18n app/data/analytes.json
+   PYTHONPATH=src uv run python -m app.services.ai.safety.guard --scan content/fallbacks src/app/i18n src/app/data/analytes.json
    ```
    The scan must report 0 medicine or dose hits.
 4. For catalog or reference-range changes, confirm a cited source exists.

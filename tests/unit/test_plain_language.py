@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from app.services.ai.prompts.consultation import SYSTEM_PROMPT
+from app.services.ai.advice.prompts.consultation import SYSTEM_PROMPT
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,11 +35,11 @@ def _strings(obj: Any) -> Iterator[str]:
 
 
 def _patient_text() -> Iterator[tuple[str, str]]:
-    yield from (("en.json", s) for s in _strings(json.loads((ROOT / "app/i18n/en.json").read_text())))
+    yield from (("en.json", s) for s in _strings(json.loads((ROOT / "src/app/i18n/en.json").read_text())))
     fallback = json.loads((ROOT / "content/fallbacks/consultation.json").read_text())
     fallback.pop("_comment", None)
     yield from (("fallback", s) for s in _strings(fallback))
-    catalog = json.loads((ROOT / "app/data/analytes.json").read_text())
+    catalog = json.loads((ROOT / "src/app/data/analytes.json").read_text())
     for a in catalog["analytes"] if isinstance(catalog, dict) else catalog:
         for key in ("staticDescription", "staticImpactHigh", "staticImpactLow"):
             yield from ((f"analytes:{a['code']}", s) for s in _strings(a.get(key)))

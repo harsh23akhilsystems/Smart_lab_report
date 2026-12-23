@@ -1,7 +1,7 @@
 # Diet photo library: sources and licences
 
 Real food photographs for the Diet Recommendations cards (section 10). One photo per theme, reused
-for every report. Themes and what each photo should show: `app/services/report/diet_photos.py`
+for every report. Themes and what each photo should show: `src/app/services/report/diet_photos.py`
 (`THEMES`). Build: `uv run python scripts/build_diet_photos.py`.
 
 ## Photo brief (all photos)

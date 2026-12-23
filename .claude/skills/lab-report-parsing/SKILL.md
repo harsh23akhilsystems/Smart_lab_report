@@ -1,16 +1,16 @@
 ---
 name: lab-report-parsing
-description: Use when a lab report format isn't parsed correctly, when adding a new analyte or synonym to app/data/analytes.json, or when changing unit conversions or reference ranges. Covers the extraction → parse → normalise steps and the tests that guard them.
+description: Use when a lab report format isn't parsed correctly, when adding a new analyte or synonym to src/app/data/analytes.json, or when changing unit conversions or reference ranges. Covers the extraction → parse → normalise steps and the tests that guard them.
 ---
 
 # Lab report parsing
 
 Specs: `docs/specs/extraction-pipeline.md`, `docs/specs/rules-engine.md` §1–3.
-Code: `app/services/extraction/`, `app/data/analytes.json`, `app/services/rules/catalog.py`.
+Code: `src/app/services/extraction/`, `src/app/data/analytes.json`, `src/app/services/rules/catalog.py`.
 
 ## A. Add a synonym (a lab prints a known test under a new name)
 
-1. Find the analyte in `app/data/analytes.json` by `code`.
+1. Find the analyte in `src/app/data/analytes.json` by `code`.
 2. Add the new name to `synonyms`, **lower-case, without method suffixes** (the normaliser strips `(CLIA)`, `, serum`, etc.).
 3. Make sure the synonym isn't already used by another analyte: run `uv run pytest tests/unit/test_catalog.py` (it checks synonym uniqueness).
 4. Add a case to `tests/unit/test_normalize.py::SYNONYM_CASES`: `("raw printed name", "CODE")`.
@@ -19,9 +19,9 @@ Code: `app/services/extraction/`, `app/data/analytes.json`, `app/services/rules/
 
 Use `/new-analyte` (`.claude/commands/new-analyte.md`). In short:
 1. Add a full catalog entry. Every field in the rules-engine spec §1 is required, including `direction`,
-   `bodyRegion` (must exist in `app/services/bodymap/regions.py`), `plausibleMin/Max`, and the three `static*` fallback texts.
+   `bodyRegion` (must exist in `src/app/services/bodymap/regions.py`), `plausibleMin/Max`, and the three `static*` fallback texts.
 2. Cite the reference-range source in the PR description (lab kit insert, guideline).
-3. If it needs a combination follow-up rule, add a function to `COMBINATION_RULES` in `app/services/rules/followup.py` **and** the table in `rules-engine.md` §6.
+3. If it needs a combination follow-up rule, add a function to `COMBINATION_RULES` in `src/app/services/rules/followup.py` **and** the table in `rules-engine.md` §6.
 4. Run the medical-safety checklist on the `static*` texts (skill `medical-safety-review`).
 
 ## C. Support a new lab report layout
@@ -33,8 +33,8 @@ Use `/new-analyte` (`.claude/commands/new-analyte.md`). In short:
    - a unit alias or synonym (catalog)
    - a tolerant tweak to the row regex in `parser.py`, with a test for the new line shape **and** the old ones
    - layout-specific pre-processing (e.g. merging wrapped names) in `parser.py::preprocess_lines`
-5. Don't add AI structuring for something the regex can reasonably handle. The AI reader (`app/services/ai/extract_values.py`, any provider) only fills what the parser missed: it is told the codes already read, its numbers must appear in the source text, and its reading is cached.
-6. If OCR quality is the problem, adjust preprocessing in `app/services/extraction/pipeline.py` (`_prep` / `ocr_lines`: DPI, threshold), not the parser.
+5. Don't add AI structuring for something the regex can reasonably handle. The AI reader (`src/app/services/ai/reading/extract_values.py`, any provider) only fills what the parser missed: it is told the codes already read, its numbers must appear in the source text, and its reading is cached.
+6. If OCR quality is the problem, adjust preprocessing in `src/app/services/extraction/pipeline.py` (`_prep` / `ocr_lines`: DPI, threshold), not the parser.
 
 ## D. Units and conversions
 

@@ -17,18 +17,18 @@ LOCK_FILE = ROOT / "design-lock.json"
 # Files and folders whose content IS the report format/design. Data, rules and AI code are NOT here,
 # so value extraction, ranges and advice can keep improving without touching the look.
 LOCKED: tuple[str, ...] = (
-    "app/static/css/input.css",
-    "app/templates/report",  # every section template, web + print wrappers
-    "app/templates/partials/macros.html",
-    "app/templates/partials/logo.html",
-    "app/services/report/sections.py",  # the 18 sections and their order
-    "app/services/report/svg_charts.py",  # gauges, scales, charts
-    "app/services/report/icons.py",  # icon set + colour identities
-    "app/services/report/visuals.py",  # which visual each test type gets
-    "app/services/bodymap/stage.py",  # body map stage: icons, links, colours
-    "app/services/bodymap/illustrated.py",  # body map figure: the medical illustration
-    "app/services/bodymap/categories.py",  # body-map test categories and positions
-    "app/services/pdf/export.py",  # PDF page layout, header/footer, numbering
+    "src/app/static/css/input.css",
+    "src/app/templates/report",  # every section template, web + print wrappers
+    "src/app/templates/partials/macros.html",
+    "src/app/templates/partials/logo.html",
+    "src/app/services/report/sections.py",  # the 18 sections and their order
+    "src/app/services/report/svg_charts.py",  # gauges, scales, charts
+    "src/app/services/report/icons.py",  # icon set + colour identities
+    "src/app/services/report/visuals.py",  # which visual each test type gets
+    "src/app/services/bodymap/stage.py",  # body map stage: icons, links, colours
+    "src/app/services/bodymap/illustrated.py",  # body map figure: the medical illustration
+    "src/app/services/bodymap/categories.py",  # body-map test categories and positions
+    "src/app/services/pdf/export.py",  # PDF page layout, header/footer, numbering
 )
 
 

@@ -264,7 +264,7 @@ All examples were captured from a test run of this code (temporary database, fak
 
 - **Headers in:** session cookie + `X-CSRF-Token`, or `X-API-Key`. Optional `Idempotency-Key` on POST.
 - **Headers out:** `X-Request-Id` (same as `requestId`), `Cache-Control: no-store`.
-- **Envelope:** `Success[T]` or `Failure` from `app/api/envelope.py`.
+- **Envelope:** `Success[T]` or `Failure` from `src/app/routers/api/envelope.py`.
 - A 500 can happen anywhere and always has the same generic text.
 
 ### POST /api/v1/quick-report
@@ -272,7 +272,7 @@ All examples were captured from a test run of this code (temporary database, fak
 | | |
 |---|---|
 | Sent by | React home screen (`frontend/src/lib/api.ts`), plain form (`quick.js`) |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | patient, staff, admin |
 | Request schema | multipart form: `file`, `text`, `name`, `age`, `gender`, `heightCm`, `weightKg`, `dietPreference`, `problems` (no Pydantic model; `Form()` parameters) |
 | Response schema | `QuickReport` |
@@ -332,12 +332,12 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | Wizard step 4 |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | any signed-in user |
 | Request schema | none |
 | Response schema | `Catalog` → `Analyte` |
 | Error statuses | 401, 429 |
-| Data flow | `app/data/analytes.json` → response. No database, no AI. |
+| Data flow | `src/app/data/analytes.json` → response. No database, no AI. |
 
 **Request:** no body.
 
@@ -389,7 +389,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | No screen calls it (pages get the list from Jinja); external clients |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | any signed-in user |
 | Request schema | none |
 | Response schema | `Problems` → `Problem` |
@@ -443,7 +443,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | Wizard step 2 |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | patient, staff, admin |
 | Request schema | `WizardDetails` |
 | Response schema | `ReportCreated` |
@@ -528,7 +528,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | External clients (the HTML list is `/reports`) |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | any signed-in user |
 | Request schema | none |
 | Response schema | `ReportList` → `ReportListItem` |
@@ -583,7 +583,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | Wizard, when a draft is resumed |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin (doctor gets 404, see P2-3) |
 | Request schema | none |
 | Response schema | `ReportDraft` → `ReportDetails`, `ResultRow` |
@@ -675,7 +675,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | Wizard, when details are changed |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin |
 | Request schema | `WizardDetails` |
 | Response schema | `ReportSaved` |
@@ -755,7 +755,7 @@ text=TSH 13.4\nLDL 184 mg/dL
 | | |
 |---|---|
 | Sent by | Wizard step 3, once per file |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin |
 | Request schema | multipart form: `file`, `isCurrent`, `sampleDate` |
 | Response schema | `UploadResult` → `ResultRow` |
@@ -835,7 +835,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | Wizard step 4 |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin |
 | Request schema | `ResultsIn` → `ResultRowIn` |
 | Response schema | `ResultsSaved` |
@@ -917,7 +917,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | Wizard, last step |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin |
 | Request schema | none |
 | Response schema | `ReportLink` |
@@ -965,7 +965,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | External clients (the report page uses the form version) |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | staff, doctor, admin |
 | Request schema | none |
 | Response schema | `ReportLink` |
@@ -1013,7 +1013,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | External clients (the report page uses the form version) |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | owner, staff, admin |
 | Request schema | none |
 | Response schema | `ReportDeleted` |
@@ -1062,7 +1062,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | External clients; no screen shows it |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | staff, doctor, admin |
 | Request schema | none |
 | Response schema | `ReviewData` → `Review`, `ReviewScores`, `ReviewFinding` |
@@ -1125,7 +1125,7 @@ sampleDate=2026-11-20 (optional)
 | | |
 |---|---|
 | Sent by | External clients |
-| Handled by | `app/routers/reports_api.py` |
+| Handled by | `src/app/routers/api/v1/reports.py` |
 | Allowed roles | staff, doctor, admin |
 | Request schema | `ReviewRequest` → `ReviewPatient`, `ReviewLab`, `ReviewOptions` |
 | Response schema | `ReviewData` |
@@ -1319,7 +1319,7 @@ ai_drafts      new: every AI draft, insert only, never updated: report_id, reque
 
 ## 8. Every Pydantic model
 
-**Envelope, `app/api/envelope.py`**
+**Envelope, `src/app/routers/api/envelope.py`**
 
 | Model | Purpose |
 |---|---|
@@ -1327,7 +1327,7 @@ ai_drafts      new: every AI draft, insert only, never updated: report_id, reque
 | `Success[T]`, `Failure` | The two response shapes |
 | `Meta`, `ErrorBody`, `ErrorDetail` | API version and time; error code and text; one invalid field |
 
-**API responses and review request, `app/api/schemas.py`**
+**API responses and review request, `src/app/routers/api/schemas.py`**
 
 | Model | Purpose |
 |---|---|
@@ -1342,7 +1342,7 @@ ai_drafts      new: every AI draft, insert only, never updated: report_id, reque
 | `ReviewRequest`, `ReviewPatient`, `ReviewLab`, `ReviewOptions` | Values to review; no name or contact fields |
 | `ReviewData`, `Review`, `ReviewScores`, `ReviewFinding` | Public view of the evaluation |
 
-**Wizard requests, `app/schemas/__init__.py`**
+**Wizard requests, `src/app/schemas/__init__.py`**
 
 | Model | Purpose |
 |---|---|
@@ -1350,7 +1350,7 @@ ai_drafts      new: every AI draft, insert only, never updated: report_id, reque
 | `WizardDetails` | Patient and health details (steps 1–2) |
 | `ResultsIn`, `ResultRowIn` | Confirmed values (step 4) |
 
-**Rules engine, `app/services/rules/`**
+**Rules engine, `src/app/services/rules/`**
 
 | Model | Purpose |
 |---|---|
@@ -1364,9 +1364,9 @@ ai_drafts      new: every AI draft, insert only, never updated: report_id, reque
 | `UrgencyResult` | How soon to see a doctor |
 | `Catalog`, `Analyte`, `RefRange`, `UnitConversion`, `FollowUpRule`, `Converted` | The test catalogue and unit conversion |
 
-The names `Analyte` and `Catalog` exist both here and in `app/api/schemas.py` with different fields.
+The names `Analyte` and `Catalog` exist both here and in `src/app/routers/api/schemas.py` with different fields.
 
-**AI input and advice, `app/services/ai/`**
+**AI input and advice, `src/app/services/ai/`**
 
 | Model | Purpose |
 |---|---|
@@ -1378,7 +1378,7 @@ The names `Analyte` and `Catalog` exist both here and in `app/api/schemas.py` wi
 | `AdviceExplain`, `AdviceDiet`, `DietPrinciples`, `AdviceDayPlan`, `AdviceDietCards`, `AdviceNutrients`, `AdviceLifestyle`, `AdviceFoods` | What each parallel call returns |
 | `_Out`, `_Item` (`extract_values.py`); `_Rows`, `_Row` (`structure.py`) | What the two readers return |
 
-**Evaluation, `app/ai_evaluation/`**
+**Evaluation, `src/app/services/ai/evaluation/`**
 
 | Model | Purpose |
 |---|---|
@@ -1395,8 +1395,8 @@ The names `Analyte` and `Catalog` exist both here and in `app/api/schemas.py` wi
 
 | Model | Purpose |
 |---|---|
-| `Settings` (`app/config.py`) | App settings and secrets |
-| `EtlConfig`, `FieldMap` (`app/etl/config.py`) | LIS connection and field mapping |
+| `Settings` (`src/app/core/config.py`) | App settings and secrets |
+| `EtlConfig`, `FieldMap` (`src/app/integrations/etl/config.py`) | LIS connection and field mapping |
 
 **Not Pydantic:** `User`, `Patient`, `Report`, `LabResult`, `Consultation` and `AIUsage` are dataclasses, one MongoDB
 collection each. MongoDB documents are not validated when they are loaded. `ParsedRow`, `ExtractionResult`,

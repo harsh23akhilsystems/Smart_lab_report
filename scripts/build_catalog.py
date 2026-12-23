@@ -1,4 +1,4 @@
-"""Generates app/data/analytes.json.
+"""Generates src/app/data/analytes.json.
 
 The JSON file is the source of truth at runtime; this script is a compact way to author/review it.
 Run: uv run python scripts/build_catalog.py
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-OUT = Path(__file__).resolve().parent.parent / "app" / "data" / "analytes.json"
+OUT = Path(__file__).resolve().parent.parent / "src" / "app" / "data" / "analytes.json"
 
 
 def r(lo: float | None, hi: float | None, gender: str = "any", age=(0, 200)) -> dict[str, Any]:

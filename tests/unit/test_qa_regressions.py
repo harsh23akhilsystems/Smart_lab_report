@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 
 from app.schemas import ResultRowIn
-from app.services.ai.guard import has_medicine, mentions_product
-from app.services.ai.postprocess import _allergen
+from app.services.ai.safety.guard import has_medicine, mentions_product
+from app.services.ai.safety.postprocess import _allergen
 from app.services.extraction.deidentify import deidentify
 from app.services.extraction.normalize import match_code, normalize_rows
 from app.services.extraction.parser import _first_date, parse_line
@@ -81,7 +81,7 @@ def test_patient_details() -> None:
 
 
 def test_two_patients_in_one_file_are_refused() -> None:
-    from app.db import SessionLocal
+    from app.core.db import SessionLocal
     from app.services.quick import build_quick_report
 
     from .test_varied_patients import _user

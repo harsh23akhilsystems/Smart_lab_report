@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from app.api.envelope import ErrorCode
-from app.config import get_settings
-from app.db import SessionLocal
+from app.core.config import get_settings
+from app.core.db import SessionLocal
 from app.models import AIActivity, Consultation, Role
-from app.services.ai import service as svc
+from app.routers.api.envelope import ErrorCode
+from app.services.ai.advice import service as svc
 from tests.unit.test_ai_evaluation import FakeJudge, judge_ok
 from tests.unit.test_api_contract import V1, Broken, MeteredGen, Signed, failure, success
 from tests.unit.test_api_flow import DETAILS, _client, _user
@@ -225,6 +225,6 @@ def test_panel_source_is_clean(staff: Signed, patient: Signed) -> None:
     m = re.search(r'<aside id="activity".*?</aside>', page, re.S)
     assert m
     assert_safe(m.group(0))
-    js = (ROOT / "app/static/js/activity.js").read_text()
+    js = (ROOT / "src/app/static/js/activity.js").read_text()
     assert_safe(js)
     assert "innerHTML =" not in js and "eval(" not in js

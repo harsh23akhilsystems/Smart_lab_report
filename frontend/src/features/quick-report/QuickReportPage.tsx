@@ -131,7 +131,7 @@ export function QuickReportPage({
             </Disclosure>
             <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-700">
               <input type="checkbox" name="consent" className="mt-0.5 size-5 flex-none accent-royal" />
-              {/* Same wording as wizard step 1 (app/templates/wizard/wizard.html): keep them in step. */}
+              {/* Same wording as wizard step 1 (src/app/templates/wizard/wizard.html): keep them in step. */}
               <span>
                 I consent to Augastam reading my lab report to prepare this Smart Report. The file itself is not stored; only the
                 test values read from it are kept. De-identified clinical values (no name or contact details) are sent to an AI

@@ -7,13 +7,14 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from app.config import get_settings
-from app.db import SessionLocal
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.security import hash_password
 from app.models import AIUsage, Role, User
-from app.security import hash_password
-from app.services.ai import service, usage
-from app.services.ai.client import call_json
-from app.services.ai.usage import Tokens, UsageMeter, anthropic_tokens
+from app.services.ai.advice import service
+from app.services.ai.monitoring import usage
+from app.services.ai.monitoring.usage import Tokens, UsageMeter, anthropic_tokens
+from app.services.ai.providers.client import call_json
 
 
 class MeteredAI:
@@ -55,7 +56,7 @@ def test_call_json_counts_the_corrective_retry_too() -> None:
 
 
 def test_declined_anthropic_request_is_still_counted(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services.ai.anthropic_chat import AnthropicChat, AnthropicRefusal
+    from app.services.ai.providers.anthropic_chat import AnthropicChat, AnthropicRefusal
 
     s = get_settings()
     monkeypatch.setattr(s, "ai_provider", "anthropic")

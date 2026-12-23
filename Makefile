@@ -1,13 +1,16 @@
 .PHONY: api-key openapi mongo-sync install css ui ui-watch css-watch dev stop ai-check ai-usage design-lock design-lock-update test e2e lint format typecheck seed sample-pdf check
 
+# The Python package `app` lives in src/ (src layout): every command below imports it from there.
+export PYTHONPATH := $(CURDIR)/src
+
 install:
 	uv sync
 	uv run playwright install chromium
 
 css:
-	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --minify
+	uv run tailwindcss -i src/app/static/css/input.css -o src/app/static/css/app.css --minify
 
-# React screens (frontend/ → app/static/react/). Needs Node; without it the plain HTML screen is used.
+# React screens (frontend/ → src/app/static/react/). Needs Node; without it the plain HTML screen is used.
 ui:
 	cd frontend && npm ci && npm run build
 
@@ -15,14 +18,14 @@ ui-watch:
 	cd frontend && npm run watch
 
 css-watch:
-	uv run tailwindcss -i app/static/css/input.css -o app/static/css/app.css --watch
+	uv run tailwindcss -i src/app/static/css/input.css -o src/app/static/css/app.css --watch
 
 # MongoDB (MONGODB_URL / MONGODB_DB) is the only database; indexes are created on start-up.
 # Closes an older copy of this server first, so the port is free.
 PORT ?= 8000
 dev: css
 	@sh scripts/free_port.sh $(PORT)
-	uv run uvicorn app.main:app --reload --port $(PORT) --no-server-header
+	uv run uvicorn app.main:app --app-dir src --reload --port $(PORT) --no-server-header
 
 test:
 	uv run pytest tests/unit

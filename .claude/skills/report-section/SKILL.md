@@ -1,6 +1,6 @@
 ---
 name: report-section
-description: Use when adding, changing or restyling any of the 17 fixed Smart Report sections (Jinja templates in app/templates/report/sections/, SECTIONS in app/services/report/sections.py). Keeps the section order, the web/print parity and the data-source rules intact.
+description: Use when adding, changing or restyling any of the 17 fixed Smart Report sections (Jinja templates in src/app/templates/report/sections/, SECTIONS in src/app/services/report/sections.py). Keeps the section order, the web/print parity and the data-source rules intact.
 ---
 
 # Modify a fixed report section safely
@@ -19,13 +19,13 @@ Spec: `docs/specs/report-template.md`. Design: `docs/DESIGN_SYSTEM.md`. Rules: `
 
 ## Steps
 
-1. Read the section's row in `report-template.md` and its partial `app/templates/report/sections/NN_key.html`.
+1. Read the section's row in `report-template.md` and its partial `src/app/templates/report/sections/NN_key.html`.
 2. If you need new data, add it to the **rules engine output** (deterministic) or the **context builder**
-   `app/services/report/context.py::build_patient_context` (allow-list based). Never add doctor-only keys to the patient context.
+   `src/app/services/report/context.py::build_patient_context` (allow-list based). Never add doctor-only keys to the patient context.
 3. Edit the partial using the design-system macros (`partials/macros.html`): `card`, `status_pill`, `trend`, `chip`, `empty_state`.
    Use token classes only (no raw hex).
-4. Add new static strings to `app/i18n/en.json` **and** `hi.json`. If you can't provide Hindi, use the English string and add the key to `docs/i18n-todo.md`.
-5. Charts: add a pure function in `app/services/report/svg_charts.py` that returns an SVG string, with a unit test on the output. No JS chart libraries.
+4. Add new static strings to `src/app/i18n/en.json` **and** `hi.json`. If you can't provide Hindi, use the English string and add the key to `docs/i18n-todo.md`.
+5. Charts: add a pure function in `src/app/services/report/svg_charts.py` that returns an SVG string, with a unit test on the output. No JS chart libraries.
 6. Print check: `make dev`, open `/report/<id>/print`, then run `/test-report` to produce the PDF. Check page breaks (`.avoid-break`), the header and footer, and that the table of contents page numbers still match.
 7. Update the spec row if the content changed.
 

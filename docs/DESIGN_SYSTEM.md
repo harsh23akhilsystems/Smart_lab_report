@@ -15,7 +15,7 @@ The body map (medical illustration, web and PDF) keeps its dark stage. Other pag
    doctors see it. The patient overview shows counts (in range / borderline / outside).
 5. Status is never colour alone: always a word plus an icon.
 
-## Visual components (`app/services/report/svg_charts.py`, chosen in `report/visuals.py`)
+## Visual components (`src/app/services/report/svg_charts.py`, chosen in `report/visuals.py`)
 
 | Component | Used for |
 |---|---|
@@ -33,7 +33,7 @@ The body map (medical illustration, web and PDF) keeps its dark stage. Other pag
 Icons: an inline SVG set in `report/icons.py`, one icon per body system and per section, all in the same flat royal tint.
 
 
-Tokens are defined once in `app/static/css/input.css` (`@theme`) and used through Tailwind classes.
+Tokens are defined once in `src/app/static/css/input.css` (`@theme`) and used through Tailwind classes.
 **Never hard-code hex values in templates.**
 
 ## Colour

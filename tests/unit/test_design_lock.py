@@ -26,6 +26,6 @@ def test_report_design_is_unchanged() -> None:
 
 def test_lock_covers_the_whole_report() -> None:
     files = set(design_lock.fingerprints())
-    assert "app/static/css/input.css" in files
-    assert "app/services/report/sections.py" in files
-    assert sum(f.startswith("app/templates/report/sections/") for f in files) == 17
+    assert "src/app/static/css/input.css" in files
+    assert "src/app/services/report/sections.py" in files
+    assert sum(f.startswith("src/app/templates/report/sections/") for f in files) == 17

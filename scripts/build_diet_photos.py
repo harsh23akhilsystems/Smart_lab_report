@@ -1,4 +1,4 @@
-"""Build the curated diet photo library: assets/diet-photos/<theme>.(jpg|png|webp) → app/static/img/diet/<theme>.webp.
+"""Build the curated diet photo library: assets/diet-photos/<theme>.(jpg|png|webp) → src/app/static/img/diet/<theme>.webp.
 
 Each source must be a licensed real-food photograph (overhead or slightly angled, several ingredients,
 light neutral background) and must have a line in assets/diet-photos/CREDITS.md naming the theme,
@@ -7,10 +7,10 @@ the source URL and the licence. Sources without a credit line are skipped.
 Output: square centre crop (or the crop centre given in CREDITS.md as `focus=x,y`, 0–1), 480×480,
 WebP quality 80, metadata stripped.
 
-Run: uv run python scripts/build_diet_photos.py        (themes: app/services/report/diet_photos.py)
+Run: uv run python scripts/build_diet_photos.py        (themes: src/app/services/report/diet_photos.py)
      uv run python scripts/build_diet_photos.py --set lifestyle
-        (assets/lifestyle-photos/<category>.jpg → app/static/img/lifestyle/; categories in
-         app/services/report/lifestyle_photos.py)
+        (assets/lifestyle-photos/<category>.jpg → src/app/static/img/lifestyle/; categories in
+         src/app/services/report/lifestyle_photos.py)
 """
 
 import re
@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 
 from app.services.report import lifestyle_photos  # noqa: E402
 from app.services.report.diet_photos import PHOTO_DIR, SIZE, THEMES  # noqa: E402

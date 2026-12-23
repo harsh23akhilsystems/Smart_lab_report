@@ -1,6 +1,6 @@
 """Everything the app stores lives in the app database (smart_lab_report), one collection per kind."""
 
-from app.connections.app_db import app_database, kind_collection
+from app.core.connections.app_db import app_database, kind_collection
 
 KINDS = {
     "users",

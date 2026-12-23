@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from app.services.ai.guard import scan_paths
+from app.services.ai.safety.guard import scan_paths
 from app.services.report.sections import SECTIONS
 
-TEMPLATES = Path(__file__).parents[2] / "app" / "templates"
+TEMPLATES = Path(__file__).parents[2] / "src" / "app" / "templates"
 EXPECTED = [
     "cover",
     "contents",
@@ -52,8 +52,8 @@ def test_static_patient_text_has_no_medicines() -> None:
     hits = scan_paths(
         [
             str(root / "content" / "fallbacks"),
-            str(root / "app" / "i18n"),
-            str(root / "app" / "data" / "analytes.json"),
+            str(root / "src" / "app" / "i18n"),
+            str(root / "src" / "app" / "data" / "analytes.json"),
         ]
     )
     assert hits == [], hits
